@@ -3,7 +3,7 @@
 > Înlocuiește foaia din 23 octombrie. Sunt doar lucrurile pe care nu le putem
 > afla singuri din ofertele, listele și facturile voastre. La cele mai multe
 > ajunge o bifă. Cele cu ★ mută bani sau blochează ceva: dacă timpul e scurt,
-> răspundeți doar la ele (sunt 18).
+> răspundeți doar la ele (sunt 19).
 >
 > Exemplele cu „Ex. 1” și „Ex. 2” sunt din cele două lucrări de probă pe care
 > vi le arătăm în aplicație.
@@ -227,3 +227,16 @@ singură multe, dar la cele de mai jos trebuie să știm cum faceți voi.
 49. **Materiale › De cumpărat:** tabelul trebuie să se poată modifica pe loc
     (cantități, rânduri), sau rămâne doar de citit, ca în ofertă?
     [ ] se modifică  [ ] doar de citit
+
+## I. Adăugate după testele din 15 noiembrie, noaptea
+
+50. **Numărul ofertei.** Aplicația scrie „Nr. RAD286 / data”. Ofertele voastre
+    scriu „Nr. 284 / data”. [ ] fără serie, ca la noi  [ ] cu serie e bine
+
+51. ★ **Factura furnizorului.** Vine câte o factură pentru fiecare aviz, și
+    când comanda a venit doar pe jumătate? [ ] da  [ ] nu, una la sfârșit
+    Se întâmplă ca o factură să acopere mai multe avize? [ ] da  [ ] nu
+
+52. **„Casetă armături DN80”, fără „cu flanșe”:** se ofertează ca o casetă de
+    robinet / flanșă (prețul pe metru × 2)? [ ] da  [ ] altfel: ……………
+

@@ -368,6 +368,53 @@ Teste noi: `tests/demo-16-noiembrie.test.ts`. Testele vechi schimbate cu motiv,
 
 - Distribuitorul „De verificat” în loc de „Gata” (un clic în plus pe TRANSAVIA).
 - C1: dacă firma chiar nu are grosimi uzuale, butonul „Pune grosimea uzuală” pleacă.
+## 15 noiembrie 2026 (noaptea târziu) · Adrian (popescuadi15) · `main`
+
+Calculatorul: **fără Docker**; testat în browser pe izorep.onrender.com (`main`
+la `d82af7e`, cu modelul real) și local cu `npx vite` (fără server). **Niciun
+cod schimbat.**
+
+### Făcut
+
+| Unde | Ce |
+|---|---|
+| `docs/plan-teste.md` | planul de teste pe cele două lucrări de probă (T1–T8) |
+| `docs/constatari.md` | evidența constatărilor, C-01 … C-35, cu starea fiecăreia și rulările |
+| `docs/ghid-prezentare.md` | scenariul pentru prezentarea din 16 noiembrie, pas cu pas |
+| `docs/intrebari-firma-3.md` | întrebările 50–52 (numărul ofertei, factura pe aviz, caseta fără „cu flanșe”) |
+
+### Verificat (pe Render, cap-coadă, exemplul 1)
+
+- Importul cu modelul: 22 Gata · 8 De verificat · 2 Fără preț · 2 Lăsate afară,
+  **niciun preț greșit „Gata”**; cele patru reparații din audit se văd în ecran.
+- Corecturile din ecran → oferta 59.750,36 €, cu discount 57.957,85 €, identică
+  cu oferta de probă; 18 materiale; 3 ciorne; comanda trimisă; avizul și factura
+  citite din PDF; situația 1 = 22.625,17 €, cumulat după „Tot restul” =
+  57.957,85 €; „Șterge lucrarea” a curățat tot (57 de mișcări, 3 comenzi).
+- Exemplul 2: citit în 9 s, 31 · 5 · 3 · 3.
+- Lucrările mele de probă sunt șterse de pe Render. A rămas lucrarea „test”
+  (nu e a mea).
+
+### Neverificat
+
+- Închiderea efectivă, avizul de tablă la kg, exemplul 2 dincolo de import,
+  telefonul și tema închisă pe Render, fișierul dublu. Lista e la sfârșitul
+  rulării din `constatari.md`.
+
+### Pentru cine urmează
+
+1. **C-25**: factura pe o comandă primită parțial (azi nu se poate trece).
+2. **C-24**: „Casetă armături” fără „cu flanșe” rămâne pe metru după ce alegi
+   materialul (39,26 în loc de 78,52 €, „Gata”).
+3. **C-30**: ✓ pe Materiale și „Închide șantierul” cu 12 materiale cu minus.
+4. C-26, C-27 (factura pe două avize, rândul fără UM de pe aviz), C-29 (eroarea
+   `setStart` la clic pe un rând „Gata”), apoi restul celor deschise din
+   `constatari.md` și lista lui Andrei de mai jos.
+
+### De hotărât de oameni
+
+- Lucrarea „test” de pe Render: se șterge înainte de prezentare?
+- `RENDER_PASSWORD` din `.env`-ul lui Adrian e refuzată: de corectat.
 
 ## 15 noiembrie 2026 (noaptea) · Andrei (neagoeandrei23) · `main`
 
