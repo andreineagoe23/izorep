@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
 import { existsSync } from "node:fs";
-import { CLIENTI } from "./conditii.js";
+import { CLIENTI, areClienti } from "./conditii.js";
 import { parseFoiBuffer } from "../src/import/parse-workbook.js";
 import { proceseazaRegistru } from "../src/import/nucleu.js";
 import { importaFisier } from "../src/import/pipeline.js";
@@ -70,7 +70,8 @@ describe("diametrul în coloana lui (N4)", () => {
 const SUN = `${CLIENTI}/demo-16-nov/1. I-OFFER REQUEST_OFM_P&C Sun Plaza_ izolatii.xlsx`;
 
 describe("Sun Plaza, fișierul de la demo", () => {
-  it.skipIf(!existsSync(SUN))("Spiro: 9 diametre din „Size”; Rectang: Conlit pe clasă, plenumul, cantitatea goală e 0", async () => {
+  // Fișierul demo-ului stă lângă celelalte fișiere ale clienților (`../attachments`), nu în repo.
+  it.skipIf(!areClienti || !existsSync(SUN))("Spiro: 9 diametre din „Size”; Rectang: Conlit pe clasă, plenumul, cantitatea goală e 0", async () => {
     const r = await importaFisier(SUN, { faraModel: true, stoc: stocInMemorie() });
     const pe = (foaie: string) => r.linii.filter((l) => l.bruta.foaie === foaie && l.extras.sistem !== null);
     expect(pe("Spiro").map((l) => [l.extras.diametru_valoare, l.bruta.cantitate])).toEqual([
