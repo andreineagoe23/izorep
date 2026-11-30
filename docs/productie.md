@@ -55,3 +55,29 @@ Aplicația se conectează la bază cu un rol dedicat, `NOBYPASSRLS`, niciodată 
 cel de administrator. Cu rolul greșit, separarea datelor între firme nu mai
 funcționează și niciun test nu semnalează. Detalii în `.claude/backend.md` și
 în migrarea 0002.
+
+## Backup: ce avem și cum se restaurează
+
+Baza de pe Render e pe planul plătit (`basic-256mb`, din 15 noiembrie 2026), care are:
+
+- **Recuperare la un moment dat** (ultimele zile, din pagina bazei › Recovery): face o **bază nouă**, plătită
+  separat, cu datele de la ora aleasă. De folosit doar la un accident; apoi aplicația se leagă de baza nouă.
+- **Export** (pagina bazei › Exports, sau `POST /v1/postgres/<id>/export` din API): un `pg_dump` în format
+  director, arhivat, descărcabil. Nu costă.
+
+**Proba din 30 noiembrie 2026:** export făcut din API, descărcat (6 MB), restaurat în Postgres-ul local, comparat
+tabel cu tabel cu baza de pe Render (numărul de rânduri și o amprentă `md5` a conținutului): **27 de tabele, toate
+identice**. Pașii, de refăcut din când în când (cheia Render în `.env`; IP-ul se pune și se scoate imediat):
+
+```bash
+# 1. exportul (după un minut apare în listă, cu `url`)
+curl -X POST -H "Authorization: Bearer $RENDER_API_KEY" https://api.render.com/v1/postgres/$DB/export
+curl -H "Authorization: Bearer $RENDER_API_KEY" https://api.render.com/v1/postgres/$DB/export
+# 2. descărcat și dezarhivat: un director `<data>/izorep/` cu toc.dat (directorul are „:” în nume:
+#    redenumește-l înainte de `docker cp`)
+# 3. restaurat
+createdb izorep_restaurat && pg_restore -d izorep_restaurat --no-owner --no-privileges <director>
+# 4. comparat cu baza de pe Render (cu `app.tenant_id` pus: și proprietarul e supus RLS-ului);
+#    sortarea după `md5(rând)`, nu după text: colația diferă între Render și local
+# 5. copia locală ștearsă (are datele firmei)
+```
