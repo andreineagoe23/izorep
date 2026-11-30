@@ -73,6 +73,8 @@ export const ETICHETE_BLOCAJ: Record<CodBlocaj, { eticheta: string; intrebare?: 
   lipseste_materialul: { eticheta: "rândul spune izolație, dar nu spune materialul" },
   tabla_fara_material: { eticheta: "rândul spune protecție cu tablă, dar nu din ce" },
   demontare: { eticheta: "demontarea izolației: preț după beneficiar" },
+  protectie_foc_fara_clasa: { eticheta: "protecție la foc a tubulaturii fără clasa EI (EI60, EI120, EI180)" },
+  protectie_foc_fara_pret: { eticheta: "protecție la foc: lista Conlit n-are preț pe clasa cerută (Setări › Liste de prețuri)" },
   fara_pret_pe_mp: { eticheta: "nu există preț pe mp pentru grosimea cerută" },
   gol_fara_dimensiuni: { eticheta: "închidere de gol fără dimensiunile golului" },
   gol_dimensiuni_invalide: { eticheta: "dimensiunile golului nu sunt pozitive" },

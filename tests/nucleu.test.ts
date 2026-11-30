@@ -641,13 +641,19 @@ describe("protecția la foc a tubulaturii nu se tarifează din listele de izola�
     expect((r.pret as RezultatTarifare).motiveDeVerificat).toContain("protectie_foc");
   });
 
-  it("tubulatura circulara in ml: 48 €/m² × suprafata pe metru", () => {
-    const text = "Circular duct insulated with basalt mineral wool with a thickness of 60 mm, fire-resistant, Ø450 mm";
-    const r = tarifeazaExtras(extrasa({
-      index: 1, sistem: "vata_minerala", diametru_valoare: 450, diametru_tip: "exterior", grosime_mm: 60, forma: "ml",
-    }), 10, "rezidential", text);
-    // (450 + 2 × 60) / 1000 × 3,14 = 1,79 m²/ml
+  it("tubulatura circulara in ml: prețul Conlit al clasei × suprafata pe metru; fără clasă, întrebare; clasă fără preț, de mână", () => {
+    const duct = (ei: string) => `Circular duct insulated with basalt mineral wool with a thickness of 60 mm, fire-resistant${ei}, Ø450 mm`;
+    const e = extrasa({ index: 1, sistem: "vata_minerala", diametru_valoare: 450, diametru_tip: "exterior", grosime_mm: 60, forma: "ml" });
+    // (450 + 2 × 60) / 1000 × 3,14 = 1,79 m²/ml; EI60 = 48 €/m² în lista de pornire
+    const r = tarifeazaExtras(e, 10, "rezidential", duct(" EI60"));
     expect(r.pret!.pret_unitar).toBe(85.92);
+    expect(r.pret!.motiveDeVerificat).toEqual(["protectie_foc"]);
+    expect(tarifeazaExtras(e, 10, "rezidential", duct(""))).toMatchObject({ codEroare: "protectie_foc_fara_clasa" });
+    expect(tarifeazaExtras(e, 10, "rezidential", duct(" EI 120"))).toMatchObject({ codEroare: "protectie_foc_fara_pret" });
+    // Lista firmei, cu EI120 scris: prețul ei.
+    const lista = { valabil: "2026-12-01", pe_mp: { 60: 50, 120: 70, 180: null } };
+    expect(tarifeazaExtras(e, 10, "rezidential", duct(" EI 120"), undefined, lista).pret!.pret_unitar).toBe(125.3);
+    expect(tarifeazaExtras(e, 10, "rezidential", duct(" EI60"), undefined, lista).pret!.pret_unitar).toBe(89.5);
   });
 
   it("tubulatura izolată obișnuit, fără clasă de foc, se tarifează", () => {

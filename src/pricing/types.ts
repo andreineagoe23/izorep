@@ -159,7 +159,7 @@ export type MotivVerificare =
   | "grosime_extrapolata"
   /** Clientul a dat grosimea ca interval: s-a luat capatul de sus. */
   | "grosime_interval"
-  /** Protectia la foc a tubulaturii: pretul pe m² din singura oferta semnata (EI60). */
+  /** Protectia la foc a tubulaturii: pretul pe m² din lista Conlit a firmei (dovedit din 30 noiembrie 2026). */
   | "protectie_foc"
   /** Livrarea tevii cu izolatia inclusa: s-a tarifat doar izolatia. */
   | "doar_izolatia"
@@ -223,7 +223,10 @@ export type CodNetarifare =
   | "lipseste_materialul"
   /* --- de intrebat clientul (firma, 23 noiembrie 2026) --- */
   | "tabla_fara_material"      // „protectie cu tabla”, fara material
-  | "demontare";               // demontarea izolatiei vechi: pret dupa beneficiar
+  | "demontare"                // demontarea izolatiei vechi: pret dupa beneficiar
+  /* --- protectia la foc a tubulaturii, lista Conlit (30 noiembrie 2026) --- */
+  | "protectie_foc_fara_clasa" // randul nu scrie clasa EI: de intrebat clientul
+  | "protectie_foc_fara_pret"; // lista n-are pret pe clasa scrisa: pretul de mana
 
 export class PozitieNetarifata extends Error {
   constructor(

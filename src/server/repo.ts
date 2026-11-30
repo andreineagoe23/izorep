@@ -11,10 +11,11 @@
 import { and, asc, desc, eq, inArray, isNotNull, max, ne, sql } from "drizzle-orm";
 import type { Baza } from "../db/client.js";
 import {
-  ambalaj, anexaSantier, articol, cerere, comanda, depozit, documentFurnizor, firma, masuratoare, miscare, necesar, oferta,
-  santier, situatie,
+  ambalaj, anexaSantier, articol, cerere, comanda, depozit, documentFurnizor, firma, listaPreturi, masuratoare, miscare, necesar,
+  oferta, santier, situatie,
 } from "../db/schema.js";
 import { ceSeSterge, type Stergere, type TintaStergere } from "../../web/stergere.js";
+import { CONLIT_IMPLICIT, SISTEM_CONLIT, valideazaConlit, type ListaConlit } from "../pricing/conlit.js";
 import { aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PozitieNoua, type Situatie, type PlanSantier, type StareSituatie } from "../lucrari/situatii.js";
 import { valideazaMiscare, type Ambalaj, type Miscare } from "../stoc/registru.js";
 import type { Categorie } from "../stoc/necesar.js";
@@ -882,4 +883,37 @@ export async function fisierDocument(tx: Baza, id: string): Promise<{ nume: stri
   const [r] = await tx.select({ nume: documentFurnizor.nume, tip: documentFurnizor.tipFisier, fisier: documentFurnizor.fisier })
     .from(documentFurnizor).where(eq(documentFurnizor.id, id));
   return r ?? null;
+}
+
+/* --------------------------------------------- lista Conlit (Etapa 2, N7) */
+
+/**
+ * Lista Conlit (protecția la foc a tubulaturii) a firmei: activa din
+ * `lista_preturi`, sistemul `protectie_foc`. O singură listă pentru ambele tipuri
+ * de ofertă (firma n-a spus altfel). Fără nicio listă scrisă: cea de pornire.
+ */
+export async function listaConlit(tx: Baza): Promise<ListaConlit> {
+  const [l] = await tx.select({ c: listaPreturi.continut }).from(listaPreturi)
+    .where(and(eq(listaPreturi.sistem, SISTEM_CONLIT), eq(listaPreturi.status, "activa"))).limit(1);
+  return l ? (l.c as ListaConlit) : CONLIT_IMPLICIT;
+}
+
+/**
+ * Prețuri noi: versiune nouă, activă, iar cea de dinainte arhivată, cu
+ * valabilitatea închisă (lista activă nu se editează: trigger, 0001). Ofertele
+ * salvate își păstrează prețul: e copiat în liniile lor.
+ */
+export async function schimbaConlit(tx: Baza, ctx: Context, x: unknown): Promise<ListaConlit> {
+  const problema = valideazaConlit(x);
+  if (problema) throw new Refuz(400, problema);
+  const l = x as ListaConlit;
+  const lista: ListaConlit = { valabil: l.valabil, pe_mp: { 60: l.pe_mp[60], 120: l.pe_mp[120], 180: l.pe_mp[180] } };
+  await tx.update(listaPreturi).set({ status: "arhivata", valabilPanaLa: lista.valabil })
+    .where(and(eq(listaPreturi.sistem, SISTEM_CONLIT), eq(listaPreturi.status, "activa")));
+  await tx.insert(listaPreturi).values({
+    tenantId: ctx.tenantId, sistem: SISTEM_CONLIT, destinatie: "rezidential", denumire: "Conlit, protecție la foc a tubulaturii",
+    contine: "material + manopera", moneda: "EUR", valabilDeLa: lista.valabil, status: "activa", sursa: "scrisă în aplicație",
+    continut: lista, creatDe: ctx.utilizatorId,
+  });
+  return lista;
 }

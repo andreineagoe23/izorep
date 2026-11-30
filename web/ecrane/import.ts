@@ -31,6 +31,7 @@ import {
 } from "../santier-din.js";
 import {
   incarca, puneCurent, salveaza, salveazaOferta, citesteOferte, urmatorulNumar,
+  citesteConlit,
 } from "../date.js";
 import type { EditareCelula, SesiuneImport } from "../istoric.js";
 import {
@@ -196,6 +197,7 @@ async function optiuniCererii(s: SesiuneImport): Promise<OptiuniNucleu> {
     stoc: await stocSabloane(), mapari: (await mapariImport(s.mapari)).mapari, prag: info?.prag ?? 0.85, destinatie: s.destinatie ?? "rezidential",
     grosimiPropuse: new Map(s.grosimiPropuse ?? []), descrieriSchimbate: new Set(s.descrieriSchimbate ?? []),
     preturiManuale: new Map(s.preturiManuale ?? []), necitite: new Set(s.necitite ?? []),
+    conlit: await citesteConlit(),
   };
 }
 
@@ -302,6 +304,8 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   let mi = await mapariImport();
   const prag = info?.prag ?? 0.85;
   const stoc = await stocSabloane();
+  /** Lista Conlit a firmei, o dată la deschidere (Etapa 2): protecția la foc a tubulaturii. */
+  const conlit = await citesteConlit();
 
   /* --------------------------------------------------------------- stare */
   let destinatie: Destinatie = "rezidential";
@@ -386,7 +390,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   let ceasMesaj: ReturnType<typeof setTimeout> | undefined;
   let ceasSalvare: ReturnType<typeof setTimeout> | undefined;
 
-  const optiuni = () => ({ stoc, mapari: mi.mapari, prag, destinatie, grosimiPropuse, descrieriSchimbate, preturiManuale, necitite });
+  const optiuni = () => ({ stoc, mapari: mi.mapari, prag, destinatie, grosimiPropuse, descrieriSchimbate, preturiManuale, necitite, conlit });
 
   const coloane = controlColoane({
     foi: () => sesiune?.foi ?? [],

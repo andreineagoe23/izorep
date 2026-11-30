@@ -24,6 +24,7 @@
 import type { CursBnr } from "../src/server/curs.js";
 import type { Eu, Stare, DateComune, CererePeFir, Mutare, RezultatMutare, OfertaSalvata } from "../src/server/contract.js";
 import type { RandJurnal } from "../src/server/jurnal.js";
+import { CONLIT_IMPLICIT, type ListaConlit } from "../src/pricing/conlit.js";
 import {
   aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PlanSantier, type PozitieNoua, type Situatie,
 } from "../src/lucrari/situatii.js";
@@ -274,6 +275,22 @@ const situatiaDin = (planId: string, id: string): { p: PlanSantier; s: Situatie 
   if (eAprobata(s)) return `Situația nr. ${s.nr} e aprobată: nu se mai schimbă.`;
   return { p, s };
 };
+
+/**
+ * Lista Conlit a firmei (Etapa 2, N7): pe server, cea activă din bază; pe linkul
+ * demo, cea de pornire. Un server care nu răspunde acum: tot cea de pornire,
+ * iar importul o spune în nota prețului („de pornire”).
+ */
+export async function citesteConlit(): Promise<ListaConlit> {
+  if (mod !== "server") return CONLIT_IMPLICIT;
+  try { return await api<ListaConlit>("/api/liste/conlit"); } catch { return CONLIT_IMPLICIT; }
+}
+
+/** Prețuri noi pe lista Conlit: versiune nouă pe server. Întoarce motivul refuzului, sau null. */
+export async function scrieConlit(l: ListaConlit): Promise<string | null> {
+  if (mod !== "server") return "Lista Conlit se schimbă doar în aplicația de pe server, nu pe linkul demo.";
+  try { await api("/api/liste/conlit", "PUT", l); return null; } catch (e) { return e instanceof Error ? e.message : String(e); }
+}
 
 /** O lucrare în plus față de ofertă, la sfârșitul planului (N11). Întoarce numărul ei, sau motivul. */
 export function adaugaPozitiePeste(planId: string, x: PozitieNoua): number | string {

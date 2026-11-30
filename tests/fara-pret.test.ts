@@ -54,7 +54,9 @@ describe("cererile de ofertă ale clienților", () => {
     // se întreabă clientul sau se pune de mână; niciuna fără cauză.
     cuClienti(`pe ${destinatie}: o poziție fără preț are doar o cauză de întrebat clientul`, async () => {
       const DE_INTREBAT = new Set(["grosime_ambigua", "gol_fara_dimensiuni", "tabla_fara_material", "lipseste_materialul",
-        "demontare", "fara_pret_pe_mp", "fara_diametru", "livrare_teava", "echipament", "grosime_inexistenta"]);
+        "demontare", "fara_pret_pe_mp", "fara_diametru", "livrare_teava", "echipament", "grosime_inexistenta",
+        // Lista Conlit (30 noiembrie 2026): fără clasă se întreabă clientul; clasa fără preț se pune de mână.
+        "protectie_foc_fara_clasa", "protectie_foc_fara_pret"]);
       const fara: string[] = [];
       for (const f of readdirSync(DIR).filter((x) => x.endsWith(".xlsx") && !x.startsWith("~$"))) {
         const r = await importaFisier(join(DIR, f), { faraModel: true, destinatie, stoc: stocInMemorie() });

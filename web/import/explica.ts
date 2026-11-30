@@ -143,15 +143,8 @@ function propozitie(l: LinieProcesata, m: CodMotiv): Explicatie {
       return { text: `Grosimea e scrisă ca interval: am luat ${mm(e.grosime_mm)}, capătul de sus.`, camp: "gros" };
     case "grosime_jacheta_apropiata":
       return { text: `Tabla n-are grosimea obișnuită aici: am luat ${mm(jacheta?.grosime_mm)}.`, camp: "prot" };
-    case "protectie_foc": {
-      const ei = /\bEI\s*(\d{2,3})/i.exec(text)?.[1];
-      return {
-        text: ei && ei !== "60"
-          ? `Preț de mână: 48 €/m² e doar pentru EI60, aici scrie EI${ei}. Am pus ${pret}.`
-          : `Preț de mână: 48 €/m² e doar pentru EI60. Am pus ${pret}.`,
-        camp: "pret",
-      };
-    }
+    case "protectie_foc":
+      return { text: `Prețul e din lista Conlit, pe clasa scrisă pe rând: ${pret}.`, camp: "pret" };
     case "doar_izolatia":
       return { text: `E livrarea țevii cu izolația: am pus doar izolația, ${pret}.`, camp: "pret" };
     case "peste_lista":

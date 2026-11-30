@@ -24,6 +24,7 @@ import { valoareOferta, type CerereOferta } from "../web/oferta.js";
 import type { Miscare } from "../src/stoc/registru.js";
 import type { IntrareIstoric } from "../web/istoric.js";
 import type { PlanSantier } from "../src/lucrari/situatii.js";
+import { CONLIT_IMPLICIT } from "../src/pricing/conlit.js";
 
 const app$ = conecteaza();
 const prop = conecteaza(URL_PROPRIETAR);
@@ -181,6 +182,28 @@ describe("izolarea dintre firme, pe tabelele noi", () => {
   daca()("fără context de tenant, aplicația nu vede niciun rând nou", async () => {
     const r = await app$.db.execute(sql`select count(*)::int as n from miscare`);
     expect((r as unknown as { n: number }[])[0]!.n).toBe(0);
+  });
+});
+
+describe("lista Conlit (Etapa 2, N7)", () => {
+  daca()("fără listă scrisă, cea de pornire; scrisă, versiune nouă, una singură activă, doar pe firma ei; refuză ce nu e bun", async () => {
+    expect((await cere("/api/liste/conlit", "A")).corp).toEqual(CONLIT_IMPLICIT);
+    const rau = await cere("/api/liste/conlit", "A", { method: "PUT", body: { valabil: "2026-12-01", pe_mp: { 60: -1, 120: null, 180: null } } });
+    expect(rau.status).toBe(400);
+    expect((rau.corp as { eroare: string }).eroare).toContain("EI60");
+    const l1 = { valabil: "2026-12-01", pe_mp: { 60: 50, 120: 70, 180: null } };
+    expect((await cere("/api/liste/conlit", "A", { method: "PUT", body: l1 })).corp).toEqual(l1);
+    const l2 = { valabil: "2027-01-15", pe_mp: { 60: 52, 120: 72, 180: 95.5 } };
+    expect((await cere("/api/liste/conlit", "A", { method: "PUT", body: { ...l2, implicita: true, alt: 1 } })).corp).toEqual(l2);
+    expect((await cere("/api/liste/conlit", "A")).corp).toEqual(l2);
+    // Firma B nu vede lista lui A.
+    expect((await cere("/api/liste/conlit", "B")).corp).toEqual(CONLIT_IMPLICIT);
+    const liste = await caTenant(app$.db, tenantA, (tx) => tx.execute(sql`select status, valabil_pana_la::text as pana, continut
+      from lista_preturi where sistem = 'protectie_foc' order by creat_la`));
+    expect(liste.map((x) => [x["status"], x["pana"]])).toEqual([["arhivata", "2027-01-15"], ["activa", null]]);
+    // Jurnalul o spune.
+    const j = (await cere("/api/jurnal", "A")).corp as { actiune: string }[];
+    expect(j.some((x) => x.actiune === "a schimbat prețurile Conlit")).toBe(true);
   });
 });
 

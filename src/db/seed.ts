@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { and, eq, ilike, sql } from "drizzle-orm";
+import { and, eq, ilike, ne, sql } from "drizzle-orm";
 import { caTenant, conecteaza, URL_PROPRIETAR, type Baza } from "./client.js";
 import {
   client, depozit, firma, furnizor, listaPreturi, sectiuneRectangulara, serieDiametre, tenant,
@@ -19,6 +19,7 @@ const FIRME = [
 /** Furnizorii spusi de firma la intalnirea din 5 octombrie 2026 (S25). */
 
 import { catalogDinFisiere } from "../pricing/lists.js";
+import { SISTEM_CONLIT } from "../pricing/conlit.js";
 import { FURNIZORI } from "../stoc/furnizori.js";
 import type { Sistem } from "../pricing/types.js";
 
@@ -136,8 +137,9 @@ async function main(): Promise<void> {
 
       // Listele se refac. Cele active nu se sterg (trigger): trec intai in draft,
       // explicit, ca ocolirea sa se vada in cod.
-      await tx.update(listaPreturi).set({ status: "draft" });
-      await tx.delete(listaPreturi);
+      // Lista Conlit nu: o scrie firma din aplicație (Setări › Liste de prețuri), nu vine din fișiere.
+      await tx.update(listaPreturi).set({ status: "draft" }).where(ne(listaPreturi.sistem, SISTEM_CONLIT));
+      await tx.delete(listaPreturi).where(ne(listaPreturi.sistem, SISTEM_CONLIT));
 
       const catalog = catalogDinFisiere();
       const liste = [

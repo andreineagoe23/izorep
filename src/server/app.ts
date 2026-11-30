@@ -350,6 +350,12 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
     const consum = await inTenant(c, (tx, ctx) => repo.adaugaSituatie(tx, ctx, c.req.param("id"), { ...corp, stare: "de_trimis" } as never));
     return c.json({ ok: true, consum });
   });
+  // Lista Conlit (Etapa 2, N7): o citesc importul și ecranul de liste; o schimbă omul.
+  app.get("/api/liste/conlit", async (c) => c.json(await inTenant(c, (tx) => repo.listaConlit(tx))));
+  app.put("/api/liste/conlit", async (c) => {
+    const corp = await c.req.json();
+    return c.json(await inTenant(c, (tx, ctx) => repo.schimbaConlit(tx, ctx, corp)));
+  });
   // O lucrare in plus fata de oferta (N11): la sfarsitul planului, chiar dupa prima situatie.
   app.post("/api/santiere/:id/pozitii", async (c) => {
     const x = PozitieNouaZ.parse(await c.req.json());

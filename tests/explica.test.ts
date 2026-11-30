@@ -74,13 +74,13 @@ describe("propoziția de la „De verificat”", () => {
     expect(explicaRand(conducta)!.camp).toBe("gros");
   });
 
-  it("protecția la foc: prețul e doar pentru EI60, iar rândul spune altă clasă", () => {
+  it("protecția la foc: prețul e din lista Conlit, pe clasa de pe rând", () => {
     const l = rand({
       extras: extrasa({ sistem: "vata_minerala", diametru_valoare: null, diametru_tip: null }),
       pret: { straturi: [], pret_unitar: 48, multiplicator: 1, cantitate: 1, total: 48, moneda: "EUR",
         motiveDeVerificat: ["protectie_foc"] } as unknown as NonNullable<LinieProcesata["pret"]>,
-    }, "Protectie la foc EI120 a tubulaturii din tabla zincata");
-    expect(explicaRand(l)).toEqual({ text: "Preț de mână: 48 €/m² e doar pentru EI60, aici scrie EI120. Am pus 48,00 €.", camp: "pret" });
+    }, "Protectie la foc EI60 a tubulaturii din tabla zincata");
+    expect(explicaRand(l)).toEqual({ text: "Prețul e din lista Conlit, pe clasa scrisă pe rând: 48,00 €.", camp: "pret" });
   });
 
   it("rândul necitit: fără „Schimb”, trimite la „Încearcă din nou”", () => {

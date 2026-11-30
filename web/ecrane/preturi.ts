@@ -5,6 +5,10 @@ import {
   type BandaMultiplicator, type Destinatie, type ListaPreturi,
 } from "../../src/pricing/lists.js";
 import type { MaterialConducta, Sistem, SistemMatrice } from "../../src/pricing/types.js";
+import { valideazaConlit, type ListaConlit } from "../../src/pricing/conlit.js";
+import { cardConlit, type StareCardConlit } from "../conlit-vizual.js";
+import { citesteConlit, modDate, scrieConlit } from "../date.js";
+import { numarScris } from "../celula.js";
 
 const SISTEME: { id: Sistem; eticheta: string }[] = [
   { id: "elastomer", eticheta: "Elastomer" },
@@ -267,7 +271,8 @@ export const ecran: Ecran = {
         "Lista industrială <strong>nu e</strong> lista rezidențială plus un procent: diferența variază pe " +
         "material și pe grosime (vata +25 %, elastomerul +25 % sau +20 %). De aceea sunt liste separate.",
       )) +
-      `<div class="filtre" role="group" aria-label="Tipul ofertei">
+      `<div id="conlit"></div>
+       <div class="filtre" role="group" aria-label="Tipul ofertei">
          ${DESTINATII.map((d) => `<button class="filtru" data-dest="${d}" aria-pressed="${d === dest}">
            ${esc(ETICHETA_DEST[d])} <span class="hint">${nr(inventarPe(d).length)}</span></button>`).join("")}
        </div>
@@ -316,5 +321,44 @@ export const ecran: Ecran = {
 
     select.addEventListener("change", deseneaza);
     deseneaza();
+    void montezaConlit(root.querySelector<HTMLDivElement>("#conlit")!);
   },
 };
+
+/**
+ * Lista Conlit (Etapa 2, N7): se citește de pe server, se schimbă pe loc. O
+ * schimbare e o versiune nouă (ofertele salvate rămân cu prețurile lor).
+ */
+async function montezaConlit(loc: HTMLElement): Promise<void> {
+  const st: StareCardConlit = { lista: await citesteConlit(), editare: false, poateSchimba: modDate() === "server" };
+  const deseneaza = (): void => { loc.innerHTML = cardConlit(st); };
+  loc.addEventListener("click", (e) => {
+    const act = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-act]")?.dataset["act"];
+    if (act === "conlit-schimba") { st.editare = true; delete st.eroare; delete st.info; deseneaza(); loc.querySelector<HTMLInputElement>("input")?.focus(); }
+    if (act === "conlit-renunta") { st.editare = false; delete st.eroare; deseneaza(); }
+  });
+  loc.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target as HTMLFormElement);
+    const pret = (c: string): number | null => {
+      const t = String(f.get(`ei${c}`) ?? "").trim();
+      return t === "" ? null : numarScris(t) ?? NaN;
+    };
+    const noua: ListaConlit = { valabil: String(f.get("valabil") ?? ""), pe_mp: { 60: pret("60"), 120: pret("120"), 180: pret("180") } };
+    // La refuz se schimbă doar mesajul: ce a scris omul rămâne în casete.
+    const arataEroarea = (m: string): void => {
+      loc.querySelector('[role="alert"]')?.remove();
+      loc.querySelector(".imp-formular-butoane")?.insertAdjacentHTML("beforebegin", `<p class="alerta" role="alert">${esc(m)}</p>`);
+    };
+    const problema = valideazaConlit(noua);
+    if (problema) { arataEroarea(problema); return; }
+    const refuz = await scrieConlit(noua);
+    if (refuz) { arataEroarea(refuz); return; }
+    st.lista = await citesteConlit();
+    st.editare = false;
+    delete st.eroare;
+    st.info = "Prețurile sunt salvate. Cererile deschise de acum le folosesc.";
+    deseneaza();
+  });
+  deseneaza();
+}

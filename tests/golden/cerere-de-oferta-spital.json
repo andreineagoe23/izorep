@@ -445,9 +445,9 @@
         "motiv": "Protectie la foc EI120, torcret Parafoc 25 mm, pentru tubulatura. Sistem goluri_foc, grosime 25 mm, forma mp."
       },
       "avertismente": [],
-      "pret_unitar": 48,
-      "total": 17280,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI120: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 144,
@@ -468,9 +468,9 @@
         "motiv": "Protectie la foc EI180, torcret Parafoc 35 mm, pentru tubulatura. Sistem goluri_foc, grosime 35 mm, forma mp."
       },
       "avertismente": [],
-      "pret_unitar": 48,
-      "total": 14400,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI180: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 151,
@@ -2260,9 +2260,9 @@
       "avertismente": [
         "grosime_in_afara_listei"
       ],
-      "pret_unitar": 48,
-      "total": 1200,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI120: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 238,
@@ -2285,9 +2285,9 @@
       "avertismente": [
         "grosime_in_afara_listei"
       ],
-      "pret_unitar": 48,
-      "total": 384,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI120: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 239,
@@ -2310,9 +2310,9 @@
       "avertismente": [
         "grosime_in_afara_listei"
       ],
-      "pret_unitar": 48,
-      "total": 4176,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI180: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 240,
@@ -2335,9 +2335,9 @@
       "avertismente": [
         "grosime_in_afara_listei"
       ],
-      "pret_unitar": 48,
-      "total": 42432,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI180: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 241,
@@ -2360,9 +2360,9 @@
       "avertismente": [
         "grosime_in_afara_listei"
       ],
-      "pret_unitar": 48,
-      "total": 4464,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI180: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 242,
@@ -2385,9 +2385,9 @@
       "avertismente": [
         "grosime_in_afara_listei"
       ],
-      "pret_unitar": 48,
-      "total": 9216,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI180: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 243,
@@ -2611,9 +2611,9 @@
         "grosime_in_afara_listei",
         "forma_contrazice_um"
       ],
-      "pret_unitar": 48,
-      "total": 2784,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI120: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 252,
@@ -2637,9 +2637,9 @@
         "grosime_in_afara_listei",
         "forma_contrazice_um"
       ],
-      "pret_unitar": 48,
-      "total": 1152,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI120: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 253,
@@ -2663,9 +2663,9 @@
         "grosime_in_afara_listei",
         "forma_contrazice_um"
       ],
-      "pret_unitar": 48,
-      "total": 288,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI120: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 254,
@@ -2689,9 +2689,9 @@
         "grosime_in_afara_listei",
         "forma_contrazice_um"
       ],
-      "pret_unitar": 48,
-      "total": 1104,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI180: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 255,
@@ -2715,9 +2715,9 @@
         "grosime_in_afara_listei",
         "forma_contrazice_um"
       ],
-      "pret_unitar": 48,
-      "total": 4416,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI180: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 256,
@@ -2741,9 +2741,9 @@
         "grosime_in_afara_listei",
         "forma_contrazice_um"
       ],
-      "pret_unitar": 48,
-      "total": 17760,
-      "eroare": null
+      "pret_unitar": null,
+      "total": null,
+      "eroare": "Lista Conlit n-are preț pentru EI180: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână."
     },
     {
       "index": 257,

@@ -21,6 +21,7 @@ import type { LinieExtrasa, Sursa } from "./schema.js";
 import { bani, tarifeaza, tarifeazaPeMp } from "../pricing/engine.js";
 import { diametreDin, listaDe } from "../pricing/lists.js";
 import { grosimePropusa } from "../pricing/grosimi-uzuale.js";
+import { CONLIT_IMPLICIT, clasaEI, pretConlit, type ListaConlit } from "../pricing/conlit.js";
 import { tarifeazaGolFoc } from "../pricing/goluri-foc.js";
 import {
   PozitieNetarifata,
@@ -76,6 +77,8 @@ export interface ContextExtragere {
 export type Extractor = (linii: LinieSursa[], ctx: ContextExtragere) => Promise<LinieExtrasa[]>;
 
 export interface OptiuniNucleu {
+  /** Lista Conlit a firmei (`src/pricing/conlit.ts`); lipsa = cea de pornire, EI60 = 48 €/m². */
+  conlit?: ListaConlit;
   /** Memoria de sabloane. CLI-ul da `stocPeDisc()`, ecranul `stocLocal()`. */
   stoc: StocSabloane;
   /** Maparile de coloane (L1), indexate pe amprenta de layout. Lipsa = fara L1. */
@@ -471,22 +474,30 @@ export function estePreizolat(text: string): boolean {
 }
 
 /**
- * Pretul protectiei la foc a tubulaturii, pe m²: singurul pret semnat de firma
- * pentru lucrarea asta. Oferta 27.04.2026 (NISAL), „Entrauchungskanal ...
- * izolare termica la foc a tubulaturii pentru obtinerea clasificarii EI60min,
- * cu vata minerala grosime 60mm": 48 €/m².
+ * Protectia la foc a tubulaturii, din lista Conlit (`src/pricing/conlit.ts`, N7):
+ * pretul pe m² al clasei EI scrise pe rand × suprafata. Clasa cu pret in lista:
+ * „Gata” (motivul `protectie_foc` e dovedit). Clasa fara pret: „Fara pret”, cu
+ * pretul de mana. Fara clasa scrisa: intrebare pentru client.
  *
- * Firma (5 octombrie 2026): EI120 cu Conlit, EI60 cu Conlit sau Techrock, pret
- * pus de mana. Deci pretul iese, dar pozitia merge mereu la om: la EI120 /
- * EI180 materialul e mai gros decat la singura valoare semnata.
+ * Pana pe 30 noiembrie 2026: 48 €/m² pe orice clasa, mereu „De verificat”.
+ * EI60 iese tot 48 (Oferta 27.04.2026, NISAL), acum din lista.
  */
-export const PRET_PROTECTIE_FOC_MP = 48;
-
 function tarifeazaProtectieFoc(
-  extras: LinieExtrasa, cantitate: number, text: string,
-): RezultatTarifare {
-  // Conlit fara grosime pe rand: 60 mm (firma, 23 noiembrie 2026).
-  const grosime = grosimeProtectieFoc(text) ?? extras.grosime_mm ?? (/conlit/i.test(text) ? 60 : null);
+  extras: LinieExtrasa, cantitate: number, text: string, conlit: ListaConlit,
+): RezultatTarifare | { eroare: string; codEroare: CodNetarifare } {
+  const clasa = clasaEI(text);
+  if (!clasa) {
+    return { eroare: "Protecția la foc a tubulaturii fără clasa EI: prețul Conlit e pe clasă.", codEroare: "protectie_foc_fara_clasa" };
+  }
+  const pe_mp = pretConlit(conlit, clasa);
+  if (pe_mp === null) {
+    return {
+      eroare: `Lista Conlit n-are preț pentru EI${clasa}: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână.`,
+      codEroare: "protectie_foc_fara_pret",
+    };
+  }
+  // Conlit fara grosime pe rand: 60 mm, pe orice clasa (firma, 23 noiembrie; noi, 30 noiembrie 2026).
+  const grosime = grosimeProtectieFoc(text) ?? extras.grosime_mm ?? 60;
   let mpPeMl = 1;
   let od = 0;
   // Pe metru doar cand randul e chiar in metri si are diametru: o „inchidere de
@@ -494,23 +505,21 @@ function tarifeazaProtectieFoc(
   if (extras.diametru_valoare !== null && extras.diametru_tip && extras.forma === "ml"
       && extras.sistem !== "goluri_foc") {
     od = toOuterDiameter(extras.diametru_valoare, extras.diametru_tip);
-    mpPeMl = bani((od + 2 * (grosime ?? 0)) / 1000 * PI_FIRMA);
+    mpPeMl = bani((od + 2 * grosime) / 1000 * PI_FIRMA);
   } else if (extras.forma === "ml" || extras.forma === null) {
     // Tubulatura rectangulara de desfumare in metri: pretul e pe m², deci se
     // inmulteste cu suprafata pe metru (regula firmei), nu cu 1.
-    const r = mpPeMlRectangular(text, grosime ?? 0);
+    const r = mpPeMlRectangular(text, grosime);
     if (r) mpPeMl = r.mp;
   }
-  const unitar = bani(PRET_PROTECTIE_FOC_MP * mpPeMl);
-  const clasa = text.match(/\bEI\s?(\d{2,3})/i)?.[1];
-  const n = `protectie la foc a tubulaturii${clasa ? ` EI${clasa}` : ""}: ${PRET_PROTECTIE_FOC_MP} €/m², singurul pret ` +
-    "semnat (EI60, vata 60 mm, Oferta 27.04.2026)" +
-    (od ? `; pe ø${od}: ${mpPeMl} m²/ml` : "") +
-    ". Firma pune pretul de mana (Conlit / Techrock): de verificat";
+  const unitar = bani(pe_mp * mpPeMl);
+  const n = `protectie la foc a tubulaturii EI${clasa}: ${pe_mp} €/m² din lista Conlit` +
+    `${conlit.implicita ? " de pornire (EI60 din Oferta 27.04.2026)" : ` din ${conlit.valabil}`}` +
+    (od ? `; pe ø${od}: ${mpPeMl} m²/ml` : mpPeMl !== 1 ? `; ${mpPeMl} m²/ml` : "");
   return {
     straturi: [{
       sistem: "vata_minerala", grosime_mm: grosime, diametru_geometric: od, rand_lista: 0,
-      pret_unitar: PRET_PROTECTIE_FOC_MP, multiplicator: mpPeMl, inclus: true,
+      pret_unitar: pe_mp, multiplicator: mpPeMl, inclus: true,
     }],
     pret_unitar: unitar, multiplicator: mpPeMl, cantitate, total: bani(unitar * cantitate), moneda: "EUR",
     note: [n], noteDeVerificat: [n], motiveDeVerificat: ["protectie_foc"],
@@ -665,6 +674,8 @@ export function tarifeazaExtras(
    * confirmat ramanea fara pret, iar torcretul confirmat cadea pe lista de vata.
    */
   textLucrare: string | undefined = text,
+  /** Lista Conlit a firmei (protectia la foc a tubulaturii); lipsa = cea de pornire. */
+  conlit: ListaConlit = CONLIT_IMPLICIT,
 ): { pret?: RezultatTarifare | RezultatGolFoc; eroare?: string; codEroare?: CodNetarifare } {
   // Protectia la foc a tubulaturii: si cand modelul a citit-o „inchidere de
   // gol" (spitalul, „Protectie la foc EI 60 pentru tubulaturile ... torcret"),
@@ -673,7 +684,8 @@ export function tarifeazaExtras(
     && extras.gol_latime_mm !== null && extras.gol_inaltime_mm !== null;
   if (textLucrare !== undefined && extras.sistem !== null && !golCuDimensiuni && esteProtectieLaFocTubulatura(textLucrare)) {
     try {
-      return { pret: tarifeazaProtectieFoc(extras, cantitate, textLucrare) };
+      const r = tarifeazaProtectieFoc(extras, cantitate, textLucrare, conlit);
+      return "eroare" in r ? r : { pret: r };
     } catch (e) {
       if (e instanceof DiametruNecunoscut) return { eroare: e.message, codEroare: "dn_necunoscut" };
       throw e;
@@ -873,6 +885,7 @@ function ramanDupaReguli(
   stampileazaText(brute, caFaraModel);
   const gata = new Set(construiesteLinii(
     brute, caFaraModel, prag, o.destinatie ?? "rezidential", o.grosimiPropuse, o.descrieriSchimbate, o.preturiManuale,
+    undefined, o.conlit,
   ).filter((l) => l.pret && !l.necesitaValidare && l.eroare === undefined && l.extras.sistem !== null)
     .map((l) => l.bruta.index));
   return deLucrat.filter((l) => {
@@ -1149,6 +1162,7 @@ function construiesteLinii(
   descrieriSchimbate?: ReadonlySet<number>,
   preturiManuale?: ReadonlyMap<number, number>,
   necitite?: ReadonlySet<number>,
+  conlit?: ListaConlit,
 ): LinieProcesata[] {
   const linii: LinieProcesata[] = [];
   const deLaConducte = grosimiDeLaConducte(brute, rezolvate);
@@ -1280,7 +1294,7 @@ function construiesteLinii(
             ? { eroare: "Demontarea izolației: prețul se pune după beneficiar.", codEroare: "demontare" }
             : undefined;
     const t: ReturnType<typeof tarifeazaExtras> = deIntrebat
-      ?? tarifeazaExtras(deTarifat, b.cantitate ?? 1, destinatie, sursa === "om" ? undefined : b.text, b.text);
+      ?? tarifeazaExtras(deTarifat, b.cantitate ?? 1, destinatie, sursa === "om" ? undefined : b.text, b.text, conlit);
     if (t.pret && conducta?.uzuala) {
       const n = `nicio conducta de acelasi diametru in lista (cea mai apropiata, ø${conducta.vecina}, are alta grosime): `
         + `grosime ${conducta.grosime} mm din tabelul de grosimi uzuale al firmei`;
@@ -1350,7 +1364,7 @@ function construiesteLinii(
         && (deTarifat.forma === "ml" || deTarifat.forma === "mp")) {
       const dinText = formaElementDinText(b.text);
       if (dinText) {
-        const alt = tarifeazaExtras({ ...deTarifat, forma: dinText }, b.cantitate ?? 1, destinatie);
+        const alt = tarifeazaExtras({ ...deTarifat, forma: dinText }, b.cantitate ?? 1, destinatie, undefined, undefined, conlit);
         if (alt.pret?.pret_unitar !== t.pret.pret_unitar) {
           const n = `UM-ul "${b.um}" da ${t.pret.pret_unitar} €, dar textul spune "${dinText}", care `
             + (alt.pret ? `da ${alt.pret.pret_unitar} €` : "nu se poate tarifa") + "; s-a pastrat UM-ul";
@@ -1479,6 +1493,9 @@ export const MOTIVE_DOVEDITE: ReadonlySet<MotivVerificare> = new Set<MotivVerifi
   "serie_cupru",
   // Tubulatura rectangulara in metri: regula scrisa de firma pe 23 noiembrie 2026.
   "rectangular_pe_ml",
+  // Protectia la foc a tubulaturii din lista Conlit a firmei (30 noiembrie 2026, N7):
+  // clasa fara pret in lista nu mai ajunge aici, iese „Fara pret”.
+  "protectie_foc",
 ]);
 
 /** Pozitia cere ochi daca are macar un motiv nedovedit (sau o nota fara motiv). */
@@ -1645,7 +1662,7 @@ export async function proceseazaRegistru(foi: FoaieBruta[], o: OptiuniNucleu): P
   stampileazaText(brute, rezolvate);
   const linii = construiesteLinii(
     brute, rezolvate, prag, o.destinatie ?? "rezidential", o.grosimiPropuse, o.descrieriSchimbate, o.preturiManuale,
-    o.necitite,
+    o.necitite, o.conlit,
   );
   o.laProgres?.({ faza: "tarifare", gata: linii.length, total: brute.length });
 
@@ -1755,7 +1772,7 @@ export function reevalueaza(rez: Rezultat, o: OptiuniNucleu): void {
   stampileazaText(brute, rezolvate);
   rez.rezolvate = rezolvate;
   rez.linii = construiesteLinii(
-    brute, rezolvate, prag, o.destinatie ?? "rezidential", o.grosimiPropuse, schimbate, o.preturiManuale, necitite,
+    brute, rezolvate, prag, o.destinatie ?? "rezidential", o.grosimiPropuse, schimbate, o.preturiManuale, necitite, o.conlit,
   );
   rez.statistici = {
     ...statisticiDeterministe(rez.foi, foiMapate, brute, rez.linii),

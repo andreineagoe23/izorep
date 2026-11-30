@@ -50,6 +50,8 @@ export function intrebareFaraPret(l: LinieProcesata): string | null {
         return "Țeava care trece prin gol e din oțel sau din plastic?";
       case "echipament":
         return "Ce dimensiuni are echipamentul (diametrul și lungimea)?";
+      case "protectie_foc_fara_clasa":
+        return "Ce clasă de rezistență la foc trebuie (EI60, EI120 sau EI180)?";
       default:
         return null;
     }
