@@ -133,9 +133,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
 
   function panouSituatii(p: PlanSantier): string {
     const opreste = opresteSituatiaNoua(p);
-    const butoane = p.inchis || inLucru ? "" : opreste
-      ? `<p class="hint" style="margin:0">${esc(opreste)}</p>`
-      : `<div class="mat-actiuni">
+    // Cu o situație care așteaptă, pasul e pe rândul ei (și în „Urmează”): fără buton aici.
+    const butoane = p.inchis || inLucru || opreste ? "" : `<div class="mat-actiuni">
       <button type="button" class="secundar" data-act="situatie-noua">Situație nouă</button>
       <a class="secundar " href="#/masuratori/${encodeURIComponent(p.id)}/situatie">Situație din poze</a>
     </div>`;
@@ -227,7 +226,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         `<button type="button" class="${cls}" data-act="descarca" data-fel="${fel}" data-id="${id}">${text}</button>`;
       const zile = s.trimisa ? Math.floor((azi - new Date(s.trimisa).getTime()) / 86_400_000) : 0;
       const starea = st === "aprobata"
-        ? stare(s.aprobata ? `aprobată pe ${zi(s.aprobata)}` : "aprobată", "ok")
+        ? `${stare("aprobată", "ok")}${s.aprobata ? `<br><span class="hint">pe ${esc(zi(s.aprobata))}</span>` : ""}`
         : st === "trimisa"
           ? `${stare("așteaptă aprobarea", "atentie")}<br><span class="hint">trimisă pe ${esc(zi(s.trimisa!))}${zile >= 1 ? `, de ${zile === 1 ? "o zi" : `${zile} zile`}` : ""}</span>`
           : stare("de trimis la client", "atentie");
@@ -304,7 +303,14 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
    * se desface. Se redesenează singur la fiecare tastă din căutare.
    */
   function randuriFormular(p: PlanSantier, s: Situatie): string {
-    const v = vedereSituatie(p, s, { cauta, terminate: arataTerminate });
+    // La aprobare, doar pozițiile trimise clientului, cu ce s-a scris pe ele: clientul taie, nu adaugă.
+    const trimisa = mod === "aproba" ? p.situatii.find((x) => x.id === s.id) : undefined;
+    const v0 = vedereSituatie(p, s, { cauta, terminate: arataTerminate || !!trimisa });
+    const v = trimisa ? {
+      ...v0, terminate: 0,
+      grupuri: v0.grupuri.map((g) => ({ ...g, randuri: g.randuri.filter((r) => (trimisa.cantitati[r.poz.nr] ?? 0) > 0) }))
+        .filter((g) => g.randuri.length > 0),
+    } : v0;
     const dinCarnet = new Set(dinPoze?.puse.map((x) => x.pozitie) ?? []);
     const cuTitluri = v.grupuri.some((g) => g.titlu !== null);
     const tabele = v.grupuri.map((g) => {
@@ -314,10 +320,11 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         <td class="n"><input name="cant-${x.poz.nr}" type="text" inputmode="decimal" min="0" step="any"
           value="${x.curent || ""}" aria-label="Executat acum, poziția ${x.poz.nr}" style="width:100%;max-width:9rem" />${
           x.pesteOferta ? `<br>${stare("peste ofertă", "atentie")}` : ""}${
+          trimisa ? `<br><span class="hint">trimis: ${cant(trimisa.cantitati[x.poz.nr] ?? 0, x.poz.um)}</span>` : ""}${
           dinCarnet.has(x.poz.nr) && x.curent > 0 ? `<br>${stare("din poze")}` : ""}</td>
       </tr>`);
       return `${cuTitluri ? `<h3>${esc(g.titlu ?? "Alte poziții")}</h3>` : ""}${
-        tabel(["Poziția", "Executat înainte", "Executat acum"], randuri, ["", "n", "n"])}`;
+        tabel(["Poziția", "Executat înainte", trimisa ? "Aprobat" : "Executat acum"], randuri, ["", "n", "n"])}`;
     }).join("");
     const gol = v.grupuri.length > 0 ? ""
       : cauta.trim() ? `<p class="hint" style="margin:0 0 12px">Nicio poziție de executat nu se potrivește cu „${esc(cauta.trim())}”.</p>`

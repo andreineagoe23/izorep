@@ -387,6 +387,13 @@ try {
     const p = planul("S-NISAL-LUTZ");
     const s = situatieNoua(p, D.idNou(), new Date().toISOString());
     const r = D.salveazaSituatie(p.id, { ...s, cantitati: Object.fromEntries(p.pozitii.map((x) => [x.nr, x.cantitate])), nota: "Tot restul" });
+    return "eroare" in r ? r.eroare : D.trimiteSituatia(p.id, s.id);
+  });
+  // Aprobată de client (0020): abia acum scrie consumul.
+  await la(zi(-7), () => {
+    const p = planul("S-NISAL-LUTZ");
+    const s = p.situatii.at(-1)!;
+    const r = D.aprobaSituatiaPe(p.id, s.id, s.cantitati);
     return "eroare" in r ? r.eroare : null;
   });
   await la(zi(-6, 15), () => {
@@ -459,7 +466,12 @@ try {
     }).filter(([, q]) => (q as number) > 0));
     const s = situatieNoua(p, D.idNou(), new Date().toISOString());
     const r = D.salveazaSituatie(p.id, { ...s, cantitati, nota: "Conductele ø140, zona 1" });
-    return "eroare" in r ? r.eroare : null;
+    if ("eroare" in r) return r.eroare;
+    // Trimisă, aprobată fără tăieri, apoi consumul (0020).
+    const t = D.trimiteSituatia(p.id, s.id);
+    if (t) return t;
+    const a = D.aprobaSituatiaPe(p.id, s.id, cantitati);
+    return "eroare" in a ? a.eroare : null;
   });
   // Tabla pusă deoparte în atelier pentru TRANSAVIA, cu ce a cerut șeful de șantier.
   await la(zi(-1, 10), () => {

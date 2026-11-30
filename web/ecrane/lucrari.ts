@@ -198,11 +198,23 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
   function randUrmeaza(s: StareLucrare): string {
     if (acceptare) {
       const titlu = l ? titluLucrare(l) : "";
+      // N11, N12 (demo-ul din 16 noiembrie): tubulatura și fitingurile rămase „De verificat” lipseau din
+      // situații fără ca cineva să fi spus. Planul ia doar pozițiile din ofertă; aici se vede ce rămâne afară.
+      const afara = imp?.ramaseAfara() ?? [];
+      const MAX = 8;
+      const lista = afara.length === 0 ? "" : `<p class="urmeaza-text" style="margin-top:12px">${
+        afara.length === 1 ? "O poziție nu e în ofertă și nu va fi în situații" : `${afara.length} poziții nu sunt în ofertă și nu vor fi în situații`}:</p>
+        <ul class="hint" style="margin:4px 0 12px">${afara.slice(0, MAX).map((x) =>
+          `<li>rândul ${x.rand}${afara.some((y) => y.foaie !== x.foaie) ? ` (${esc(x.foaie)})` : ""}: ${esc(x.text.slice(0, 140))}${x.text.length > 140 ? "…" : ""}</li>`).join("")}${
+          afara.length > MAX ? `<li>și încă ${afara.length - MAX}</li>` : ""}</ul>`;
       return `<section class="imp-card urmeaza" aria-live="polite">
         <p class="urmeaza-text">Pornești șantierul <b>${esc(titlu)}</b>? Se face planul din ofertă și lista de materiale,
           cu regulile obișnuite ale firmei.</p>
+        ${lista}
         <div class="mat-actiuni">
-          <button type="button" class="primar" data-act="porneste"${lucreaza ? " disabled" : ""}>${lucreaza ? "Se pornește…" : "Da, pornește șantierul"}</button>
+          <button type="button" class="primar" data-act="porneste"${lucreaza ? " disabled" : ""}>${
+            lucreaza ? "Se pornește…" : afara.length ? "Pornește fără ele" : "Da, pornește șantierul"}</button>
+          ${afara.length ? `<button type="button" class="secundar" data-act="verifica-afara">Verifică-le întâi</button>` : ""}
           <button type="button" class="secundar" data-act="renunta-acceptare">Renunță</button>
         </div>
         ${acceptare.eroare ? `<p class="alerta" role="alert">${esc(acceptare.eroare)}</p>` : ""}
@@ -426,6 +438,7 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
       }
       case "porneste": void porneste(); return;
       case "renunta-acceptare": acceptare = null; deseneazaSus(); return;
+      case "verifica-afara": acceptare = null; void arata("cerere", true); return;
     }
   });
 

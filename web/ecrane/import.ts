@@ -282,6 +282,11 @@ export interface ControlImport {
   refuz(zi: string | null): Promise<void>;
   /** Șantierul din cererea deschisă, ca „Creează șantierul” de dinainte. */
   santier(reguli?: ReguliNecesar): RezultatSantier;
+  /**
+   * Pozițiile de izolație care nu intră în ofertă („De verificat”, „Fără preț”),
+   * deci nici în planul șantierului și în situații: le arată „Pornești șantierul?”.
+   */
+  ramaseAfara(): { rand: number; foaie: string; text: string }[];
 }
 
 /**
@@ -1975,6 +1980,12 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       await salveazaAcum();
     },
     santier: (reguli) => santierAcum(reguli),
+    ramaseAfara: () => {
+      if (!sesiune) return [];
+      const { deValidat, netarifate } = imparte(sesiune.rez.linii);
+      return [...deValidat, ...netarifate].sort((a, b) => a.bruta.index - b.bruta.index)
+        .map((l) => ({ rand: l.bruta.rand, foaie: l.bruta.foaie, text: l.bruta.text }));
+    },
   };
 
   /* -------------------------------------------------------- la deschidere */
