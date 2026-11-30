@@ -38,13 +38,17 @@ export const CONLIT_IMPLICIT: ListaConlit = {
 
 /**
  * Clasa scrisă pe rând, în minute: „EI60”, „EI 120”, „EI-180 min”, și la
- * desfumare „E600 120” sau „E600 2h” (SRU Craiova, EN 12101-7: ore, nu minute).
+ * desfumare „E600 120” sau „E600 2h” (SRU Craiova, EN 12101-7: ore, nu minute),
+ * sau durata lângă material, „Conlit 60 min” (Sun Plaza).
  * Null când rândul n-o scrie.
  */
 export function clasaEI(text: string): string | null {
   const ore = /\bE(?:I|\d{3})\s?-?\s?(\d)\s?h\b/i.exec(text)?.[1];
   if (ore) return String(Number(ore) * 60);
-  return /\bE(?:I|\d{3})\s?-?\s?(\d{2,3})(?!\d)/i.exec(text)?.[1] ?? null;
+  const ei = /\bE(?:I|\d{3})\s?-?\s?(\d{2,3})(?!\d)/i.exec(text)?.[1];
+  if (ei) return ei;
+  // „Conlit 60 min”, „Techrock 120 min” (Sun Plaza): durata scrisă lângă material.
+  return /(?:conlit|techrock)\D{0,20}?\b(30|60|90|120|180|240)\s?min/i.exec(text)?.[1] ?? null;
 }
 
 /** Prețul pe m² al clasei din listă; null când lista n-o are (sau n-are preț pe ea). */

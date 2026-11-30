@@ -68,12 +68,12 @@ export function foaieDinFir(p: FoaiePeFir): FoaieBruta {
 }
 
 /** Coloana cantității și a denumirii, după mapare (null = nu e). */
-export function coloaneCitite(m: MapareFoaie): { cantitate: number | null; denumire: number | null } {
+export function coloaneCitite(m: MapareFoaie): { cantitate: number | null; denumire: number | null; dimensiune: number | null } {
   const i = (rol: RolColoana): number | null => {
     const k = m.roluri.indexOf(rol);
     return k >= 0 ? k : null;
   };
-  return { cantitate: i("cantitate") ?? i("cantitate_unitara"), denumire: i("denumire") };
+  return { cantitate: i("cantitate") ?? i("cantitate_unitara"), denumire: i("denumire"), dimensiune: i("dimensiune") };
 }
 
 /** O coloană a foii, pentru alegere: litera și ce scrie deasupra ei. */
@@ -117,7 +117,9 @@ function parte(date: RandBrut[], c: number, test: (v: string | number) => boolea
  * dimensiunea sau a doua descriere (Matari, Book15).
  */
 export function mapareAleasa(
-  f: FoaieBruta, veche: MapareFoaie | undefined, alegere: { cantitate: number; denumire: number },
+  f: FoaieBruta, veche: MapareFoaie | undefined,
+  /** `dimensiune`: coloana diametrului (N4, Sun Plaza „Size”); null = niciuna; lipsă = ce era. */
+  alegere: { cantitate: number; denumire: number; dimensiune?: number | null },
 ): MapareFoaie {
   const date = randuriDate(f);
   const roluri: RolColoana[] = Array.from({ length: f.coloane }, (_, i) => veche?.roluri[i] ?? "ignora");
@@ -131,6 +133,10 @@ export function mapareAleasa(
         roluri[i] = "observatii";
       }
     }
+  }
+  if (alegere.dimensiune !== undefined) {
+    for (let i = 0; i < roluri.length; i++) if (roluri[i] === "dimensiune") roluri[i] = "ignora";
+    if (alegere.dimensiune !== null) roluri[alegere.dimensiune] = "dimensiune";
   }
   roluri[alegere.cantitate] = "cantitate";
   roluri[alegere.denumire] = "denumire";

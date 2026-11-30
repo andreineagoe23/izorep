@@ -1,6 +1,6 @@
 import { liniile, type FoaieBruta, type LinieBruta } from "./rand.js";
 import type { Destinatie } from "../pricing/lists.js";
-import { amprentaFoaie, aplicaCantitateDinAntet, aplicaMapare } from "./mapare.js";
+import { amprentaFoaie, aplicaCantitateDinAntet, aplicaDimensiuneDinAntet, aplicaMapare } from "./mapare.js";
 // Type-only: precedentul e in mapari-statice.ts. `cache-mapari.ts` scrie pe
 // disc cu `node:fs` — importat ca valoare aici, ar trage Node in bundle-ul de
 // browser. Ca tip, dispare la compilare si nu ramane nimic in JS emis.
@@ -544,7 +544,8 @@ export function mpPeMlRectangular(text: string, grosime: number): { a: number; b
 }
 
 /** Unitatea scrisa in descriere, cand coloana UM e goala: „Di60, g40 - ML”, „m.l.”, „m²”. */
-const RE_UM_IN_TEXT = /\bml\b|\bm\.l\.|\bmetr[iu]\b|\bm²|\bmp\b|\bbuc\b/i;
+// „Tubulatura spiro [m]” (Sun Plaza): unitatea între paranteze, după denumire.
+const RE_UM_IN_TEXT = /\bml\b|\bm\.l\.|\bmetr[iu]\b|\bm²|\bmp\b|\bbuc\b|[[(]\s*m\s*[\])]/i;
 /** Pat de cabluri, jgheab, tava de cabluri. */
 const RE_PAT_CABLURI = /pat\w*\s+(?:de\s+)?cabl|jgheab|cable\s+tray|kabeltrass|tav[aă]\s+(?:de\s+)?cabl/i;
 
@@ -1548,7 +1549,7 @@ function mapeazaFoi(foi: FoaieBruta[], o: OptiuniNucleu): number {
   for (const foaie of foi) {
     const m = o.mapari?.get(amprentaFoaie(foaie));
     if (m) { aplicaMapare(foaie, m.mapare); foiMapate++; }
-    else aplicaCantitateDinAntet(foaie);
+    else { aplicaCantitateDinAntet(foaie); aplicaDimensiuneDinAntet(foaie); }
   }
   return foiMapate;
 }

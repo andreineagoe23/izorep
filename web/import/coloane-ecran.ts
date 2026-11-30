@@ -10,7 +10,7 @@
 import {
   coloaneCitite, coloaneFoaie, literaColoana, mapareAleasa, problemaAlegerii,
 } from "../../src/import/coloane.js";
-import { amprentaFoaie } from "../../src/import/mapare.js";
+import { amprentaFoaie, coloanaDimensiune, coloaneCantitate } from "../../src/import/mapare.js";
 import { reconstruieste } from "../../src/import/editare.js";
 import type { MapareSalvata } from "../../src/import/cache-mapari.js";
 import type { FoaieBruta } from "../../src/import/parse-workbook.js";
@@ -22,12 +22,14 @@ export interface StareColoane {
   foaie: string;
   cuFoaie: boolean;
   /** Ce spune maparea; null = foaia e pe regula veche, fără coloane alese. */
-  citite: { cantitate: number | null; denumire: number | null } | null;
+  citite: { cantitate: number | null; denumire: number | null; dimensiune?: number | null } | null;
   /** Alegerea deschisă pe foaia asta. */
   alegere?: {
     coloane: { coloana: number; litera: string; eticheta: string }[];
     cantitate: number | null;
     denumire: number | null;
+    /** Coloana diametrului (N4); null = niciuna. */
+    dimensiune: number | null;
     eroare: string;
   };
 }
@@ -39,7 +41,8 @@ function propozitie(s: StareColoane): string {
   const pe = s.cuFoaie ? `Foaia ${esc(s.foaie)}: ` : "";
   const text = s.citite && s.citite.cantitate !== null
     ? `${pe}Cantitatea e în coloana ${coloana(s.citite.cantitate)}${
-      s.citite.denumire !== null ? `, denumirea în ${coloana(s.citite.denumire)}` : ""}.`
+      s.citite.denumire !== null ? `, denumirea în ${coloana(s.citite.denumire)}` : ""}${
+      s.citite.dimensiune != null ? `, diametrul în ${coloana(s.citite.dimensiune)}` : ""}.`
     : `${pe}Cantitatea e luată de lângă unitatea de măsură.`;
   return `<p class="imp-coloane">${text} <button type="button" class="legatura" data-act="schimba-coloane"
     data-foaie="${esc(s.foaie)}" aria-expanded="${s.alegere ? "true" : "false"}">${s.citite ? "schimbă" : "alege coloanele"}</button></p>`;
@@ -56,6 +59,9 @@ function alegere(s: StareColoane): string {
     <div class="file" role="group" aria-labelledby="col-cant">${file("col-cant", a.cantitate)}</div>
     <p class="imp-eticheta-control" id="col-den">Denumirea e în coloana</p>
     <div class="file" role="group" aria-labelledby="col-den">${file("col-den", a.denumire)}</div>
+    <p class="imp-eticheta-control" id="col-dim">Diametrul (dimensiunea) e în coloana</p>
+    <div class="file" role="group" aria-labelledby="col-dim"><button type="button" class="fila" data-act="col-dim" data-col=""${
+      a.dimensiune === null ? ' aria-current="page"' : ""}>în descriere</button>${file("col-dim", a.dimensiune)}</div>
     ${a.eroare ? `<p class="alerta" role="alert">${esc(a.eroare)}</p>` : ""}
     <div class="imp-formular-butoane">
       <button type="button" class="secundar" data-act="coloane-aplica"${a.cantitate === null || a.denumire === null ? " disabled" : ""}>Folosește coloanele</button>
@@ -81,9 +87,19 @@ export interface OptiuniControl {
   mesaj: (text: string) => void;
 }
 
+/**
+ * Fără mapare, ce citește importul din antet (`coloaneCantitate`, `coloanaDimensiune`):
+ * propoziția spune asta, nu „de lângă unitatea de măsură”. Null = nimic din antet.
+ */
+function dinAntet(f: FoaieBruta): { cantitate: number | null; denumire: number | null; dimensiune: number | null } | null {
+  const q = coloaneCantitate(f)?.coloana ?? null;
+  if (q === null) return null;
+  return { cantitate: q, denumire: null, dimensiune: coloanaDimensiune(f)?.col ?? null };
+}
+
 /** Starea alegerii și evenimentele ei; ecranul cheamă `html()` și `click()`. */
 export function controlColoane(o: OptiuniControl) {
-  let deschis: { foaie: string; cantitate: number | null; denumire: number | null; eroare: string } | null = null;
+  let deschis: { foaie: string; cantitate: number | null; denumire: number | null; dimensiune: number | null; eroare: string } | null = null;
 
   const foaia = (nume: string): FoaieBruta | undefined => o.foi().find((f) => f.nume === nume);
 
@@ -102,9 +118,11 @@ export function controlColoane(o: OptiuniControl) {
       const foi = o.foi().filter((f) => cu.has(f.nume));
       return randColoane(foi.map((f) => {
         const m = o.mapari().get(amprentaFoaie(f))?.mapare;
-        const s: StareColoane = { foaie: f.nume, cuFoaie: foi.length > 1, citite: m ? coloaneCitite(m) : null };
+        const s: StareColoane = { foaie: f.nume, cuFoaie: foi.length > 1, citite: m ? coloaneCitite(m) : dinAntet(f) };
         if (deschis?.foaie === f.nume) {
-          s.alegere = { coloane: coloaneFoaie(f), cantitate: deschis.cantitate, denumire: deschis.denumire, eroare: deschis.eroare };
+          s.alegere = {
+            coloane: coloaneFoaie(f), cantitate: deschis.cantitate, denumire: deschis.denumire, dimensiune: deschis.dimensiune, eroare: deschis.eroare,
+          };
         }
         return s;
       }));
@@ -119,15 +137,17 @@ export function controlColoane(o: OptiuniControl) {
         if (!f) return true;
         if (deschis?.foaie === nume) { deschis = null; o.deseneaza(); return true; }
         const m = o.mapari().get(amprentaFoaie(f))?.mapare;
-        const c = m ? coloaneCitite(m) : { cantitate: null, denumire: null };
-        deschis = { foaie: nume, cantitate: c.cantitate, denumire: c.denumire, eroare: "" };
+        const c = m ? coloaneCitite(m) : dinAntet(f) ?? { cantitate: null, denumire: null, dimensiune: null };
+        deschis = { foaie: nume, cantitate: c.cantitate, denumire: c.denumire, dimensiune: c.dimensiune, eroare: "" };
         o.deseneaza();
         return true;
       }
-      if (!deschis) return act === "col-cant" || act === "col-den" || act === "coloane-aplica" || act === "coloane-renunta";
-      if (act === "col-cant" || act === "col-den") {
-        const col = Number(b.dataset["col"]);
-        if (act === "col-cant") deschis.cantitate = col; else deschis.denumire = col;
+      if (!deschis) return act === "col-cant" || act === "col-den" || act === "col-dim" || act === "coloane-aplica" || act === "coloane-renunta";
+      if (act === "col-cant" || act === "col-den" || act === "col-dim") {
+        const col = b.dataset["col"] === "" ? null : Number(b.dataset["col"]);
+        if (act === "col-dim") deschis.dimensiune = col;
+        else if (col !== null && act === "col-cant") deschis.cantitate = col;
+        else if (col !== null) deschis.denumire = col;
         deschis.eroare = "";
         o.deseneaza();
         return true;
@@ -142,9 +162,14 @@ export function controlColoane(o: OptiuniControl) {
           o.deseneaza();
           return true;
         }
+        if (d.dimensiune !== null && (d.dimensiune === d.cantitate || d.dimensiune === d.denumire)) {
+          d.eroare = "Diametrul e în altă coloană decât cantitatea și denumirea: alege altă coloană, sau „în descriere”.";
+          o.deseneaza();
+          return true;
+        }
         const a = amprentaFoaie(f);
         const veche = o.mapari().get(a);
-        const mapare = mapareAleasa(f, veche?.mapare, { cantitate: d.cantitate, denumire: d.denumire });
+        const mapare = mapareAleasa(f, veche?.mapare, { cantitate: d.cantitate, denumire: d.denumire, dimensiune: d.dimensiune });
         const problema = problemaAlegerii(f, mapare);
         if (problema) { d.eroare = problema; o.deseneaza(); return true; }
         deschis = null;

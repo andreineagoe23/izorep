@@ -61,6 +61,12 @@ export function esteRandAntet(celule: CelulaBruta[]): boolean {
   return true;
 }
 
+/** Măcar o celulă e o etichetă de coloană obișnuită: Nr., Descriere, UM, Cantitate, Total, Size. */
+const ETICHETA_COLOANA = /^(?:nr\b|nr\.|pos\b|poz|item|art|cod|denumir|descrier|description|um\b|u\.\s?m|unit|cant|qty|quantit|total|size|dimensiun|diametr|pre[tț]|price|rate|valoare|amount|menge|bezeichnung|observa)/i;
+function areEticheteDeColoana(celule: CelulaBruta[]): boolean {
+  return celule.some((c) => typeof c.v === "string" && ETICHETA_COLOANA.test(c.v.trim()));
+}
+
 /**
  * L0: parsare fizica. Zero AI, zero interpretare.
  * Scoate din registru randurile care contin text substantial, impreuna cu
@@ -131,7 +137,12 @@ function extrageFoi(wb: ExcelJS.Workbook): FoaieBruta[] {
       if (linie) { rand.linie = linie; index++; }
     });
 
-    const antet = randuri.slice(0, RANDURI_CAUTARE_ANTET).find((r) => esteRandAntet(r.celule));
+    // Dintre rândurile care arată a antet, primul care are și o etichetă de coloană
+    // cunoscută; fără niciunul, primul, ca înainte. Sun Plaza (demo-ul din 16
+    // noiembrie 2026): „Project: | P&C Sun Plaza | OFFER REQUEST” trecea drept
+    // antet, deasupra lui „Pos | Description | Size | TOTAL”.
+    const candidati = randuri.slice(0, RANDURI_CAUTARE_ANTET).filter((r) => esteRandAntet(r.celule));
+    const antet = candidati.find((r) => areEticheteDeColoana(r.celule)) ?? candidati[0];
     const coloane = randuri.reduce((max, r) => Math.max(max, latime(r.celule)), 0);
     foi.push({ nume: ws.name, randuri, coloane, ...(antet ? { antet } : {}) });
   }

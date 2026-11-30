@@ -402,7 +402,9 @@ function capatulDeSus(text: string, g: number): number | null {
  * izolata „rezistenta la temperatura" sau o inchidere de gol nu intra aici.
  */
 const RE_TUBULATURA = /tubulatur|\bduct\b|luftleit|kanal\b|entrauchung/i;
-const RE_CLASA_FOC = /\bEI\s?\d{2,3}\b|\bE\d{3}\b|fire[- ]?resist|rezistent\w*\s+la\s+foc|izolare\s+(?:termica\s+)?la\s+foc|brandschutz/i;
+// „desfumare”, „Conlit”, „Techrock”: Sun Plaza (demo-ul din 16 noiembrie 2026), „Tubulatura
+// rectangulara desfumare, - Conlit 60 min”: tubulatura de desfumare protejată cu Conlit.
+const RE_CLASA_FOC = /\bEI\s?\d{2,3}\b|\bE\d{3}\b|fire[- ]?resist|rezistent\w*\s+la\s+foc|izolare\s+(?:termica\s+)?la\s+foc|brandschutz|desfum|smoke\s+extract|conlit|techrock/i;
 
 export function esteProtectieLaFocTubulatura(text: string): boolean {
   return RE_TUBULATURA.test(text) && RE_CLASA_FOC.test(text);
@@ -418,7 +420,7 @@ export function esteProtectieLaFocTubulatura(text: string): boolean {
  * si disparea din import fara urma; cu model, iesea „inchidere de gol, lipsesc
  * dimensiunile".
  */
-const RE_PROTECTIE_FOC = /torcret|parafoc|protec[țt]i[ae]\s+la\s+foc|protejat\w*\s+(?:la\s+foc|cu\s+torcret)/i;
+const RE_PROTECTIE_FOC = /torcret|parafoc|conlit|techrock|protec[țt]i[ae]\s+la\s+foc|protejat\w*\s+(?:la\s+foc|cu\s+torcret)/i;
 
 /** Grosimea protectiei la foc: „Parafoc 20 mm", „torcret 25 mm". */
 const RE_GROSIME_PROTECTIE = /(?:parafoc|torcret)\D{0,12}?(\d{2,3})\s*mm/i;
@@ -647,7 +649,11 @@ export function extrageDeterminist(
     };
   }
 
-  if (ALTE_MESERII.test(text) || (GRUNDUIRE.test(text) && !MATERIAL_IZOLATIE.test(text))) {
+  // „Izolatie plenum unitate duct VRV - vata 30 mm” (Sun Plaza): randul e izolarea plenumului,
+  // nu livrarea lui. Doar cand incepe cu izolarea si numeste materialul.
+  const izolareaLui = /^\s*(?:\d+[.)]?\s*)?(?:izola[tț]i[ae]|izolare|insulation)\b/i.test(text)
+    && (MATERIAL_IZOLATIE.test(text) || VATA_SCURT.test(text));
+  if ((ALTE_MESERII.test(text) && !izolareaLui) || (GRUNDUIRE.test(text) && !MATERIAL_IZOLATIE.test(text))) {
     return { linie: { ...gol, incredere: 0.95, motiv: "alta meserie, nu se oferteaza" }, complet: true };
   }
 

@@ -246,7 +246,7 @@ const numar = (v: string | number | null): number | undefined => {
  * reaplicata, coloana mapata nu se mai citeste dupa prima editare din foaia
  * aia si randul cade inapoi pe euristica de cantitate.
  */
-export function aplicaMapareRand(rand: RandBrut, m: MapareFoaie): void {
+export function aplicaMapareRand(rand: RandBrut, m: MapareFoaie, coloaneDN: ReadonlySet<number> = new Set()): void {
   if (!rand.linie) return;
 
   const col = (rol: RolColoana): number => m.roluri.indexOf(rol);
@@ -271,9 +271,9 @@ export function aplicaMapareRand(rand: RandBrut, m: MapareFoaie): void {
 
   if (cText.length > 0) {
     const bucati = cText
-      .map((i) => laColoana(rand.celule, i))
-      .filter((v): v is string | number => v !== null && String(v).trim() !== "")
-      .map((v) => String(v).trim());
+      .map((i) => ({ i, v: laColoana(rand.celule, i) }))
+      .filter((x): x is { i: number; v: string | number } => x.v !== null && String(x.v).trim() !== "")
+      .map((x) => (m.roluri[x.i] === "dimensiune" ? textDimensiune(x.v, coloaneDN.has(x.i)) : String(x.v).trim()));
     // Randul fara nimic in coloanele descriptive e un subtotal sau o
     // continuare: acolo textul concatenat e tot ce avem si ramane cum era.
     if (bucati.join(" | ").length > 3) rand.linie.text = bucati.join(" | ");
@@ -296,10 +296,17 @@ export function aplicaMapareRand(rand: RandBrut, m: MapareFoaie): void {
 
 export function aplicaMapare(foaie: FoaieBruta, m: MapareFoaie): number {
   let rafinate = 0;
+  // Coloanele cu antet „DN”: cifra de acolo e DN-ul, nu diametrul exterior (`textDimensiune`).
+  const antet = m.rand_antet !== null ? foaie.randuri[m.rand_antet] : undefined;
+  const dn = new Set<number>();
+  for (const [i, rol] of m.roluri.entries()) {
+    const v = antet ? laColoana(antet.celule, i) : null;
+    if (rol === "dimensiune" && typeof v === "string" && /^dn\b/i.test(v.trim())) dn.add(i);
+  }
   for (const r of foaie.randuri.slice(m.rand_start)) {
     if (!r.linie) continue;
     rafinate++;
-    aplicaMapareRand(r, m);
+    aplicaMapareRand(r, m, dn);
   }
   return rafinate;
 }
@@ -340,7 +347,17 @@ export function coloaneCantitate(foaie: FoaieBruta): ColoaneCantitate | null {
     if (RE_COL_CANTITATE.test(t) && !RE_COL_PE_UNITATE.test(t)) candidati.push({ col: c, eticheta: t });
     c += cel.span;
   }
-  if (candidati.length === 0) return null;
+  if (candidati.length === 0) {
+    // „Pos | Description | Size | TOTAL” (Sun Plaza, N4): fără coloană numită cantitate,
+    // „TOTAL” singur e cantitatea. Nu „Preț total”, „Total EUR”: doar cuvântul întreg.
+    let k = 0;
+    const total: number[] = [];
+    for (const cel of foaie.antet.celule) {
+      if (typeof cel.v === "string" && /^total$/i.test(cel.v.trim())) total.push(k);
+      k += cel.span;
+    }
+    return total.length === 1 ? { coloana: total[0]!, parti: [] } : null;
+  }
   if (candidati.length === 1) return { coloana: candidati[0]!.col, parti: [] };
   const totaluri = candidati.filter((x) => /total/i.test(x.eticheta));
   if (totaluri.length !== 1) return null;
@@ -373,6 +390,63 @@ export function cantitateDinColoane(r: RandBrut, cc: ColoaneCantitate): number |
   return zero ? 0 : undefined;
 }
 
+/**
+ * Dimensiunea scrisă singură în coloana ei: un număr simplu („100” sub „Size”, Sun
+ * Plaza, N4 din demo-ul din 16 noiembrie 2026) e diametrul, deci intră în text ca
+ * „Ø100”, ca regulile să-l citească. Restul („130/130” la un gol, „400x300”,
+ * „Ø450 mm”) rămâne cum e scris.
+ */
+export function textDimensiune(v: string | number, dn = false): string {
+  const t = String(v).trim();
+  if (!/^\d{1,4}(?:[.,]\d+)?$/.test(t)) return t;
+  // Sub un antet „DN” cifra e diametrul nominal (CET Constanța), nu exteriorul.
+  return dn ? `DN${t.replace(",", ".")}` : `Ø${t.replace(",", ".")}`;
+}
+
+/**
+ * Coloana de dimensiune din antet, fără model: „Size”, „Dimensiune”, „Diametru”,
+ * „DN”, „Ø”. Nu „dimensiune gol” (Mătari): acolo e golul, cu regula lui.
+ */
+const RE_COL_DIMENSIUNE = /^(?:size|dimensiun|dimension|diametr|diameter|ø|dn\b|m[aă]rime)/i;
+
+export function coloanaDimensiune(foaie: FoaieBruta): { col: number; dn: boolean } | null {
+  if (!foaie.antet) return null;
+  const gasite: { col: number; dn: boolean }[] = [];
+  let c = 0;
+  for (const cel of foaie.antet.celule) {
+    const t = typeof cel.v === "string" ? cel.v.trim() : "";
+    if (RE_COL_DIMENSIUNE.test(t) && !/gol|opening|wall/i.test(t)) gasite.push({ col: c, dn: /^dn\b/i.test(t) });
+    c += cel.span;
+  }
+  return gasite.length === 1 ? gasite[0]! : null;
+}
+
+/**
+ * Pune dimensiunea din coloana ei în textul rândurilor, pe foile fără mapare.
+ * Doar numărul simplu și doar când textul nu-l are deja ca diametru.
+ */
+export function aplicaDimensiuneDinAntet(foaie: FoaieBruta): number {
+  const d = coloanaDimensiune(foaie);
+  if (d === null || !foaie.antet) return 0;
+  let schimbate = 0;
+  for (const r of foaie.randuri.slice(foaie.randuri.indexOf(foaie.antet) + 1)) {
+    if (!r.linie) continue;
+    const v = laColoana(r.celule, d.col);
+    if (v === null || String(v).trim() === "") continue;
+    const t = textDimensiune(v, d.dn);
+    if (t === String(v).trim() || r.linie.text.includes(t)) continue;
+    r.linie.text = `${r.linie.text} | ${t}`;
+    schimbate++;
+  }
+  return schimbate;
+}
+
+/** Celula e goală de tot (nu un text, nu un număr). */
+const golLa = (r: RandBrut, col: number): boolean => {
+  const v = laColoana(r.celule, col);
+  return v === null || String(v).trim() === "";
+};
+
 /** Pune cantitatea din antet pe randurile foii. Intoarce cate randuri s-au schimbat. */
 export function aplicaCantitateDinAntet(foaie: FoaieBruta): number {
   const cc = coloaneCantitate(foaie);
@@ -380,7 +454,11 @@ export function aplicaCantitateDinAntet(foaie: FoaieBruta): number {
   let schimbate = 0;
   for (const r of foaie.randuri.slice(foaie.randuri.indexOf(foaie.antet) + 1)) {
     if (!r.linie) continue;
-    const q = cantitateDinColoane(r, cc);
+    let q = cantitateDinColoane(r, cc);
+    // Coloana de cantitate știută, celula goală, rândul cu UM: cantitatea e 0, nu numărul
+    // poziției pe care-l găsea euristica (Sun Plaza, „2 | Tubulatura … | m2 | ”: ieșea 2 m²).
+    // Rămâne poziție, cu 0, ca omul să scrie cantitatea (firma, 16 noiembrie: 0 e voie).
+    if (q === undefined && r.linie.um && golLa(r, cc.coloana)) q = 0;
     if (q === undefined || q === r.linie.cantitate) continue;
     r.linie.cantitate = q;
     schimbate++;

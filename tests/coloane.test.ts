@@ -62,7 +62,7 @@ describe("coloanele unei foi", () => {
     ]);
     const m = mapareAleasa(f, undefined, { cantitate: 4, denumire: 1 });
     expect(problemaAlegerii(f, m)).toBeNull();
-    expect(coloaneCitite(m)).toEqual({ cantitate: 4, denumire: 1 });
+    expect(coloaneCitite(m)).toEqual({ cantitate: 4, denumire: 1, dimensiune: null });
     expect(m.roluri[2]).toBe("um");
     const mapari = new Map<string, MapareSalvata>([[amprentaFoaie(f), {
       amprenta: amprentaFoaie(f), mapare: m, fisier: "x", foaie: f.nume, model: "om", generat: "",
