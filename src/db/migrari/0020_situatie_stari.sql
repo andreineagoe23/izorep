@@ -65,3 +65,31 @@ CREATE TRIGGER situatie_dupa_aprobare_trg BEFORE INSERT ON "situatie"
 DROP TRIGGER situatie_santier_deschis_trg ON "situatie";--> statement-breakpoint
 CREATE TRIGGER situatie_santier_deschis_trg BEFORE INSERT OR UPDATE OR DELETE ON "situatie"
   FOR EACH ROW EXECUTE FUNCTION situatie_santier_deschis();
+--> statement-breakpoint
+
+-- 4. Lucrarile in plus fata de oferta (N11): planul inghetat la prima situatie
+-- primeste pozitii noi, doar la sfarsit, doar marcate `peste`, iar restul
+-- planului (pozitiile vechi, preturile, oferta) ramane neatins.
+CREATE OR REPLACE FUNCTION santier_plan_inghetat() RETURNS trigger AS $$
+DECLARE
+  n_vechi int;
+BEGIN
+  IF (NEW.plan IS DISTINCT FROM OLD.plan OR NEW.oferta_id IS DISTINCT FROM OLD.oferta_id)
+     AND EXISTS (SELECT 1 FROM situatie s WHERE s.tenant_id = OLD.tenant_id AND s.santier_id = OLD.id)
+     AND NOT purjare_permisa(OLD.tenant_id) THEN
+    n_vechi := coalesce(jsonb_array_length(OLD.plan->'pozitii'), 0);
+    IF NEW.oferta_id IS NOT DISTINCT FROM OLD.oferta_id
+       AND (NEW.plan - 'pozitii') = (OLD.plan - 'pozitii')
+       AND jsonb_array_length(NEW.plan->'pozitii') > n_vechi
+       AND coalesce((SELECT jsonb_agg(e ORDER BY i) FROM jsonb_array_elements(NEW.plan->'pozitii') WITH ORDINALITY t(e, i)
+                      WHERE i <= n_vechi), '[]'::jsonb) = coalesce(OLD.plan->'pozitii', '[]'::jsonb)
+       AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(NEW.plan->'pozitii') WITH ORDINALITY t(e, i)
+                       WHERE i > n_vechi AND (e->>'peste') IS DISTINCT FROM 'true') THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'santierul % are situatii de lucrari: planul nu se mai schimba', OLD.id
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;

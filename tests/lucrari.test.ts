@@ -24,7 +24,7 @@ import { bani } from "../src/pricing/engine.js";
 import { consumSituatie } from "../src/stoc/consum.js";
 import type { Miscare } from "../src/stoc/registru.js";
 import {
-  aprobaSituatia, eAprobata, opresteSituatiaNoua, situatieInAsteptare, stareSituatie,
+  aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, situatieInAsteptare, stareSituatie,
   faraUltimaSituatie, normalizeazaCautarea, progresPlan, randuriSituatie, situatieNoua, totalSituatie, valideazaSituatie,
   valoareOferta, vedereSituatie, type PlanSantier,
 } from "../src/lucrari/situatii.js";
@@ -78,6 +78,25 @@ describe("drumul situației: de trimis, trimisă, aprobată (0020)", () => {
     expect(aprobaSituatia({ ...p, situatii: [a] }, "a", { 1: 1 }, "2026-10-04T12:00:00.000Z")).toMatch(/deja aprobată/);
     expect(aprobaSituatia(p, "a", { 1: -1 }, "2026-10-04T12:00:00.000Z")).toMatch(/pozitive/);
     expect(aprobaSituatia(p, "nu-e", { 1: 1 }, "2026-10-04T12:00:00.000Z")).toMatch(/nu mai există/);
+  });
+
+  it("lucrarea în plus (N11): la sfârșit, ofertat 0, mereu în formular, în afara progresului față de ofertă", () => {
+    const s1 = { ...situatieNoua(plan(), "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 100, 2: 10 }, stare: "aprobata" as const };
+    const p = cuPozitiePeste(plan({ situatii: [s1] }), { denumire: " Izolație în plus ", um: "ml", pretUnitar: 7.499 });
+    if (typeof p === "string") throw new Error(p);
+    expect(p.pozitii[2]).toEqual({ nr: 3, denumire: "Izolație în plus", um: "ml", cantitate: 0, pretUnitar: 7.5, foc: false, peste: true });
+    expect(progresPlan(p)).toBe(100);
+    const s2 = { ...situatieNoua(p, "b", "2026-10-05T12:00:00.000Z"), cantitati: { 3: 4 } };
+    const cu = { ...p, situatii: [s1, s2] };
+    expect(progresPlan(cu)).toBe(100);
+    expect(randuriSituatie(cu, s2).find((r) => r.poz.nr === 3)).toMatchObject({ curent: 4, pesteOferta: true });
+    expect(totalSituatie(cu, s2).curent.lucrari).toBe(30);
+    // În formular rămâne și cu toate celelalte terminate.
+    const v = vedereSituatie(p, situatieNoua(p, "c", "2026-10-05T12:00:00.000Z"));
+    expect(v.grupuri.flatMap((g) => g.randuri.map((r) => r.poz.nr))).toEqual([3]);
+    expect(cuPozitiePeste(p, { denumire: "", um: "ml", pretUnitar: 1 })).toMatch(/Scrie ce lucrare/);
+    expect(cuPozitiePeste(p, { denumire: "x", um: "ml", pretUnitar: -1 })).toMatch(/pozitiv/);
+    expect(cuPozitiePeste({ ...p, inchis: "2026-10-09T12:00:00.000Z" }, { denumire: "x", um: "ml", pretUnitar: 1 })).toMatch(/închis/);
   });
 
   it("materialul pus într-o situație: pe material, fără mărci, fără ce s-a anulat", () => {

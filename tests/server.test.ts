@@ -267,6 +267,15 @@ describe("ce nu se mai schimbă", () => {
     await expect(inBaza(sql`insert into situatie (tenant_id, santier_id, nr, id, data, cantitati)
       values (${tenantA}, 'S-imu', 3, 'sit-3', now(), '{"1": 1}')`)).rejects.toThrow();
     await inBaza(sql`update situatie set cantitati = '{"1": 2}' where santier_id = 'S-imu' and nr = 2`);
+
+    // Lucrarea în plus (N11): la sfârșitul planului, chiar cu situații; restul planului rămâne înghețat.
+    const poz = await cere("/api/santiere/S-imu/pozitii", "A", { method: "POST", body: { denumire: "Izolație în plus", um: "ml", pretUnitar: 7.5 } });
+    expect(poz).toMatchObject({ status: 200, corp: { ok: true, nr: 2 } });
+    const dupa = ((await cere("/api/date", "A")).corp as DateComune).planuri.find((x) => x.id === "S-imu")!;
+    expect(dupa.pozitii[1]).toEqual({ nr: 2, denumire: "Izolație în plus", um: "ml", cantitate: 0, pretUnitar: 7.5, foc: false, peste: true });
+    expect((await cere("/api/santiere/S-imu/pozitii", "A", { method: "POST", body: { denumire: " ", um: "ml", pretUnitar: 1 } })).status).toBe(400);
+    expect((await cere("/api/santiere/S-imu", "A", { method: "PUT", body: { ...plan, denumire: "Test 2", pozitii: [...dupa.pozitii, { nr: 3, denumire: "x", um: "ml", cantitate: 5, pretUnitar: 1, foc: false }] } })).status).toBe(409);
+    await expect(inBaza(sql`update santier set plan = jsonb_set(plan, '{pozitii,0,pretUnitar}', '9') where id = 'S-imu'`)).rejects.toThrow();
     await expect(inBaza(sql`update situatie set stare = 'altceva' where santier_id = 'S-imu' and nr = 2`)).rejects.toThrow();
   });
 });

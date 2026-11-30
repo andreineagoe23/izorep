@@ -43,6 +43,10 @@ function antet(ws: Foaie, plan: PlanSantier, s: Situatie, titlu: string, coloane
 
 const latimiText = { wrapText: true, vertical: "top" as const };
 
+/** Lucrarea adăugată pe șantier (N11) se vede ca atare și la client. */
+const denumire = (poz: PlanSantier["pozitii"][number]): string =>
+  poz.peste ? `${poz.denumire} (lucrare în plus față de ofertă)` : poz.denumire;
+
 export async function registruSituatie(
   plan: PlanSantier, s: Situatie, fel: FelSituatie = "receptie", consum: readonly PusInSituatie[] = [],
 ): Promise<ArrayBuffer> {
@@ -60,7 +64,7 @@ export async function registruSituatie(
     ws.getRow(r).font = { bold: true };
     r++;
     for (const x of randuri.filter((y) => y.curent > 0)) {
-      ws.getRow(r).values = [x.poz.nr, x.poz.denumire, x.poz.um, x.poz.cantitate, x.anterior, x.curent, x.cumulat, null];
+      ws.getRow(r).values = [x.poz.nr, denumire(x.poz), x.poz.um, x.poz.cantitate, x.anterior, x.curent, x.cumulat, null];
       ws.getCell(`B${r}`).alignment = latimiText;
       r++;
     }
@@ -88,7 +92,7 @@ export async function registruSituatie(
   r++;
   for (const x of randuri) {
     ws.getRow(r).values = [
-      x.poz.nr, x.poz.denumire, x.poz.um, x.poz.cantitate, x.poz.pretUnitar,
+      x.poz.nr, denumire(x.poz), x.poz.um, x.poz.cantitate, x.poz.pretUnitar,
       x.anterior, x.curent, x.cumulat,
       Math.round(x.poz.pretUnitar * x.curent * 10000) / 10000,
       Math.round(x.poz.pretUnitar * x.cumulat * 10000) / 10000,

@@ -25,7 +25,7 @@ import type { CursBnr } from "../src/server/curs.js";
 import type { Eu, Stare, DateComune, CererePeFir, Mutare, RezultatMutare, OfertaSalvata } from "../src/server/contract.js";
 import type { RandJurnal } from "../src/server/jurnal.js";
 import {
-  aprobaSituatia, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PlanSantier, type Situatie,
+  aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PlanSantier, type PozitieNoua, type Situatie,
 } from "../src/lucrari/situatii.js";
 import type { Miscare } from "../src/stoc/registru.js";
 import {
@@ -274,6 +274,24 @@ const situatiaDin = (planId: string, id: string): { p: PlanSantier; s: Situatie 
   if (eAprobata(s)) return `Situația nr. ${s.nr} e aprobată: nu se mai schimbă.`;
   return { p, s };
 };
+
+/** O lucrare în plus față de ofertă, la sfârșitul planului (N11). Întoarce numărul ei, sau motivul. */
+export function adaugaPozitiePeste(planId: string, x: PozitieNoua): number | string {
+  if (mod === "server" && refuzaInvechit()) return "Pagina s-a reîncărcat: încearcă din nou.";
+  const planuri = citestePlanuri();
+  const p = planuri.find((y) => y.id === planId);
+  if (!p) return "Șantierul nu mai există.";
+  const nou = cuPozitiePeste(p, x);
+  if (typeof nou === "string") return nou;
+  const toate = planuri.map((y) => (y.id === planId ? nou : y));
+  const nr = nou.pozitii.at(-1)!.nr;
+  if (mod === "server") {
+    copie = { ...copie, planuri: clona(toate) };
+    trimite(() => api(`/api/santiere/${enc(planId)}/pozitii`, "POST", x));
+    return nr;
+  }
+  return luc.scriePlanuri(toate) ? nr : "Browserul nu permite salvarea: poziția se pierde la reîncărcare.";
+}
 
 /** Cantitățile, data și nota unei situații neaprobate. */
 export function schimbaSituatia(planId: string, x: Situatie): string | null {

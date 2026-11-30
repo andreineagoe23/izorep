@@ -9,7 +9,7 @@
  */
 import { esc, eur, stare, tabel } from "./tip.js";
 import {
-  aprobaSituatiaPe, citesteDepozit, citestePlanuri, idNou, inchideSantier, puneComanda, salveazaSituatie, schimbaSituatia,
+  adaugaPozitiePeste, aprobaSituatiaPe, citesteDepozit, citestePlanuri, idNou, inchideSantier, puneComanda, salveazaSituatie, schimbaSituatia,
   scrieDepozit, stergeUltimaSituatie, trimiteSituatia,
 } from "../date.js";
 import { consumPlan } from "../consum-vizual.js";
@@ -62,6 +62,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
    * clientului (cantitățile lui, tăiate sau nu). Doar cea nouă se ține în browser.
    */
   let mod: "noua" | "modifica" | "aproba" = "noua";
+  /** De ce n-a intrat lucrarea în plus (N11). */
+  let eroarePozitie = "";
   let eroare = "";
   let mesaj = "";
   /** Ce a facut ultima salvare (consumul scris): informatie, nu eroare. */
@@ -226,9 +228,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         `<button type="button" class="${cls}" data-act="descarca" data-fel="${fel}" data-id="${id}">${text}</button>`;
       const zile = s.trimisa ? Math.floor((azi - new Date(s.trimisa).getTime()) / 86_400_000) : 0;
       const starea = st === "aprobata"
-        ? `${stare("aprobată", "ok")}${s.aprobata ? `<br><span class="hint">pe ${esc(zi(s.aprobata))}</span>` : ""}`
+        ? `${stare("aprobată", "ok")}${s.aprobata ? `<br><span class="hint" style="white-space:nowrap">pe ${esc(zi(s.aprobata))}</span>` : ""}`
         : st === "trimisa"
-          ? `${stare("așteaptă aprobarea", "atentie")}<br><span class="hint">trimisă pe ${esc(zi(s.trimisa!))}${zile >= 1 ? `, de ${zile === 1 ? "o zi" : `${zile} zile`}` : ""}</span>`
+          ? `${stare("așteaptă aprobarea", "atentie")}<br><span class="hint" style="white-space:nowrap">trimisă pe ${esc(zi(s.trimisa!))}${zile >= 1 ? `, de ${zile === 1 ? "o zi" : `${zile} zile`}` : ""}</span>`
           : stare("de trimis la client", "atentie");
       const pasi = p.inchis ? [descarca(st === "aprobata" ? "receptie" : "aprobare", "Descarcă")]
         : st === "de_trimis" ? [
@@ -315,11 +317,12 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     const cuTitluri = v.grupuri.some((g) => g.titlu !== null);
     const tabele = v.grupuri.map((g) => {
       const randuri = g.randuri.map((x) => `<tr>
-        <td>${x.poz.nr}. ${esc(x.poz.denumire)}<br><span class="hint">${eur(x.poz.pretUnitar)}${x.poz.um ? ` / ${esc(x.poz.um)}` : ""}</span></td>
-        <td class="n">${cant(x.anterior, x.poz.um)} din ${cant(x.poz.cantitate, x.poz.um)}</td>
+        <td>${x.poz.nr}. ${esc(x.poz.denumire)}<br><span class="hint">${eur(x.poz.pretUnitar)}${x.poz.um ? ` / ${esc(x.poz.um)}` : ""}</span>${
+          x.poz.peste ? ` ${stare("în plus față de ofertă")}` : ""}</td>
+        <td class="n">${x.poz.peste ? cant(x.anterior, x.poz.um) : `${cant(x.anterior, x.poz.um)} din ${cant(x.poz.cantitate, x.poz.um)}`}</td>
         <td class="n"><input name="cant-${x.poz.nr}" type="text" inputmode="decimal" min="0" step="any"
           value="${x.curent || ""}" aria-label="Executat acum, poziția ${x.poz.nr}" style="width:100%;max-width:9rem" />${
-          x.pesteOferta ? `<br>${stare("peste ofertă", "atentie")}` : ""}${
+          x.pesteOferta && !x.poz.peste ? `<br>${stare("peste ofertă", "atentie")}` : ""}${
           trimisa ? `<br><span class="hint">trimis: ${cant(trimisa.cantitati[x.poz.nr] ?? 0, x.poz.um)}</span>` : ""}${
           dinCarnet.has(x.poz.nr) && x.curent > 0 ? `<br>${stare("din poze")}` : ""}</td>
       </tr>`);
@@ -355,6 +358,18 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
           placeholder="de ex. DN50, cot, etaj 1" /></label>
       </div>
       <div id="situatie-randuri">${randuriFormular(p, s)}</div>
+      ${mod === "aproba" ? "" : `<details class="imp-card" style="margin:12px 0"${eroarePozitie ? " open" : ""}>
+        <summary>Adaugă o lucrare care nu e în ofertă</summary>
+        <p class="hint" style="margin:8px 0 12px">Pentru ce s-a cerut în plus pe șantier. Intră în situație și în recepție
+          ca „peste ofertă”, cu prețul scris aici; ofertatul ei e 0.</p>
+        <div class="imp-campuri">
+          <label>Ce lucrare e<input id="poz-denumire" autocomplete="off" placeholder="de ex. Izolație vată 50 mm DN65, ml" /></label>
+          <label>UM<select id="poz-um"><option>ml</option><option>buc</option><option>m²</option></select></label>
+          <label>Preț unitar (€)<input id="poz-pret" type="text" inputmode="decimal" autocomplete="off" /></label>
+        </div>
+        ${eroarePozitie ? `<p class="alerta" role="alert">${esc(eroarePozitie)}</p>` : ""}
+        <button type="button" class="secundar" data-act="adauga-pozitie">Adaugă poziția</button>
+      </details>`}
       <p class="imp-oferta-suma"><span>Valoarea situației</span><strong id="total-situatie">${eur(t.curent.total)}</strong>
         <span>cumulat ${eur(t.cumulat.total)}</span></p>
       ${eroare ? `<p class="alerta" role="alert">${esc(eroare)}</p>` : ""}
@@ -457,6 +472,23 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         dinPoze = null; eroare = ""; cauta = ""; arataTerminate = false;
         deseneaza();
         root.querySelector<HTMLInputElement>("#situatie input[name^='cant-']")?.focus();
+        return;
+      }
+      case "adauga-pozitie": {
+        const f = root.querySelector<HTMLFormElement>("#situatie");
+        if (!p || !inLucru || !f) return;
+        citesteFormular(f);
+        const val = (id: string) => (root.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)?.value ?? "").trim();
+        const pret = numarScris(val("poz-pret"));
+        const r = adaugaPozitiePeste(p.id, { denumire: val("poz-denumire"), um: val("poz-um"), pretUnitar: pret ?? NaN });
+        if (typeof r === "string") { eroarePozitie = r; deseneaza(); return; }
+        eroarePozitie = "";
+        planuri = citestePlanuri();
+        cauta = "";
+        info = `Poziția ${r} e adăugată, peste ofertă: scrie cât s-a executat la ea.`;
+        deseneaza();
+        root.querySelector<HTMLInputElement>(`#situatie input[name="cant-${r}"]`)?.focus();
+        opt.laSchimbare();
         return;
       }
       case "trimisa": {

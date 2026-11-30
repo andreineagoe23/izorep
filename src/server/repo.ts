@@ -15,7 +15,7 @@ import {
   santier, situatie,
 } from "../db/schema.js";
 import { ceSeSterge, type Stergere, type TintaStergere } from "../../web/stergere.js";
-import { aprobaSituatia, eAprobata, opresteSituatiaNoua, valideazaSituatie, type Situatie, type PlanSantier, type StareSituatie } from "../lucrari/situatii.js";
+import { aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PozitieNoua, type Situatie, type PlanSantier, type StareSituatie } from "../lucrari/situatii.js";
 import { valideazaMiscare, type Ambalaj, type Miscare } from "../stoc/registru.js";
 import type { Categorie } from "../stoc/necesar.js";
 import { anuleazaConsumSituatie, consumDinSituatie } from "../stoc/consum.js";
@@ -438,6 +438,21 @@ async function inAsteptare(tx: Baza, santierId: string, nr: number, id: string):
   if (!plan || !s || s.id !== id) throw new Refuz(409, `Situația ${nr} s-a schimbat pe server între timp. Ecranul arată acum ce e pe server.`);
   if (eAprobata(s)) throw new Refuz(409, `Situația ${nr} e deja aprobată: nu se mai schimbă.`);
   return { plan, s };
+}
+
+/**
+ * O lucrare în plus față de ofertă (N11), la sfârșitul planului: calculată aici
+ * din planul din bază (`cuPozitiePeste`), nu luată din browser. Întoarce numărul ei.
+ */
+export async function adaugaPozitiePeste(tx: Baza, santierId: string, x: PozitieNoua): Promise<number> {
+  const inchis = await santierInchis(tx, [santierId]);
+  if (inchis) throw new Refuz(409, `Șantierul ${inchis} e închis: nu mai primește poziții.`);
+  const plan = (await planuri(tx)).find((p) => p.id === santierId);
+  if (!plan) throw new Refuz(404, "Șantierul nu e pe server.");
+  const nou = cuPozitiePeste(plan, x);
+  if (typeof nou === "string") throw new Refuz(400, nou);
+  await tx.update(santier).set({ plan: planFara(nou) }).where(eq(santier.id, santierId));
+  return nou.pozitii.at(-1)!.nr;
 }
 
 /** Cantitățile, nota și data unei situații încă neaprobate. */

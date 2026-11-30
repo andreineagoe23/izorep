@@ -37,6 +37,11 @@ export interface PozitiePlan {
   amprenta?: string;
   /** Sectiunea din cerere (zona, etajul): alege intre pozitii cu aceeasi amprenta. */
   zona?: string;
+  /**
+   * Lucrare in plus fata de oferta, adaugata pe santier (N11, 30 noiembrie
+   * 2026): ofertat 0, pretul pus de om. Nu intra in progresul fata de oferta.
+   */
+  peste?: true;
 }
 
 /**
@@ -215,12 +220,35 @@ export function valideazaSituatie(plan: PlanSantier, s: Situatie): string | null
   return null;
 }
 
-/** Cat din valoarea ofertei s-a executat, 0..100, dupa toate situatiile. */
+/** Cat din valoarea ofertei s-a executat, 0..100, dupa toate situatiile. Lucrarile in plus nu intra. */
 export function progresPlan(plan: PlanSantier): number {
   const ultima = plan.situatii.at(-1);
-  const oferta = valoareOferta(plan).lucrari;
+  const doarOferta = { ...plan, pozitii: plan.pozitii.filter((p) => !p.peste) };
+  const oferta = valoareOferta(doarOferta).lucrari;
   if (!ultima || oferta === 0) return 0;
-  return Math.min(100, Math.round((totalSituatie(plan, ultima).cumulat.lucrari / oferta) * 100));
+  return Math.min(100, Math.round((totalSituatie(doarOferta, ultima).cumulat.lucrari / oferta) * 100));
+}
+
+/** Ce scrie omul pentru o lucrare care nu e în ofertă. */
+export interface PozitieNoua { denumire: string; um: string; pretUnitar: number }
+
+/**
+ * Planul cu o lucrare în plus la sfârșit (N11): numărul următor, ofertat 0,
+ * prețul omului. Pozițiile de dinainte nu se ating, ca situațiile lor să rămână
+ * cum au fost aprobate (trigger-ul din 0020 lasă doar adăugarea la sfârșit).
+ */
+export function cuPozitiePeste(plan: PlanSantier, x: PozitieNoua): PlanSantier | string {
+  if (plan.inchis) return "Șantierul e închis: nu mai primește poziții.";
+  const denumire = x.denumire.trim();
+  const um = x.um.trim();
+  if (!denumire) return "Scrie ce lucrare e.";
+  if (!um) return "Scrie unitatea de măsură (ml, buc, m²).";
+  if (!Number.isFinite(x.pretUnitar) || x.pretUnitar < 0) return "Prețul unitar trebuie să fie un număr pozitiv.";
+  const nr = Math.max(0, ...plan.pozitii.map((p) => p.nr)) + 1;
+  return {
+    ...plan,
+    pozitii: [...plan.pozitii, { nr, denumire, um, cantitate: 0, pretUnitar: bani(x.pretUnitar), foc: false, peste: true }],
+  };
 }
 
 /** Scoate ultima situatie; celelalte raman, ca istoricul sa nu se rescrie pe la mijloc. */
@@ -273,7 +301,8 @@ export function vedereSituatie(
   let terminate = 0;
   let faraPotrivire = 0;
   for (const r of randuriSituatie(plan, s)) {
-    const gata = r.anterior >= r.poz.cantitate - 1e-9 && r.curent === 0;
+    // Lucrarea în plus n-are cantitate ofertată: nu se termină niciodată.
+    const gata = !r.poz.peste && r.anterior >= r.poz.cantitate - 1e-9 && r.curent === 0;
     if (gata) terminate++;
     if (gata && !opt.terminate) continue;
     const text = normalizeazaCautarea(`${r.poz.nr} ${r.poz.denumire} ${r.poz.zona ?? ""}`);

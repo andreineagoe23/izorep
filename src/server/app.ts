@@ -89,6 +89,7 @@ const SituatieZ = z.object({
 }).passthrough();
 const Cantitati = z.record(z.string().regex(/^\d+$/), CantitateZ);
 const SchimbareSituatieZ = z.object({ id: Id, data: DataZ, cantitati: Cantitati, nota: z.string().max(500).optional() });
+const PozitieNouaZ = z.object({ denumire: z.string().max(500), um: z.string().max(12), pretUnitar: z.number().finite().nonnegative().max(1e6) });
 const PasSituatieZ = z.object({ id: Id, cand: DataZ });
 const AprobareSituatieZ = z.object({ id: Id, cand: DataZ, cantitati: Cantitati });
 const MiscareZ = z.object({
@@ -348,6 +349,12 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
     const { stare: _s, trimisa: _t, aprobata: _a, ...corp } = SituatieZ.parse(await c.req.json()) as Record<string, unknown>;
     const consum = await inTenant(c, (tx, ctx) => repo.adaugaSituatie(tx, ctx, c.req.param("id"), { ...corp, stare: "de_trimis" } as never));
     return c.json({ ok: true, consum });
+  });
+  // O lucrare in plus fata de oferta (N11): la sfarsitul planului, chiar dupa prima situatie.
+  app.post("/api/santiere/:id/pozitii", async (c) => {
+    const x = PozitieNouaZ.parse(await c.req.json());
+    const nr = await inTenant(c, (tx) => repo.adaugaPozitiePeste(tx, c.req.param("id"), x));
+    return c.json({ ok: true, nr });
   });
   // Cat nu e aprobata: cantitatile, data si nota. Id-ul spune ca e aceeasi situatie pe care a vazut-o omul.
   app.put("/api/santiere/:id/situatii/:nr", async (c) => {
