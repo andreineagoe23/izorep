@@ -35,6 +35,37 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 30 noiembrie 2026 · Andrei (neagoeandrei23) · `main`
+
+Calculatorul: Docker (Postgres pe 5433, baza `izorep`), fișierele clienților, cheia Render în `.env`.
+Cerut: audit („ce mai e de făcut ca să fie gata”, „au folosit-o pe Render?”), un plan până la v1, Etapa 0.
+
+### Făcut
+
+| Commit | Ce |
+|---|---|
+| (acesta) | `docs/plan-v1.md`; Etapa 0: `hono` și `@hono/node-server` urcate, testul căilor ocolite în `tests/conturi.test.ts`; `stare.md`, aici |
+
+### Verificat
+
+- Typecheck, **847 de teste**, nimic sărit, `build:server`. Testul nou trece și pe versiunile vechi (rulat).
+- Jurnalul din baza Render, citit doar, cu IP-ul pus temporar și lista golită după: firma n-a lucrat după demo.
+
+### Neverificat
+
+- După push: CI-ul și publicarea pe Render (de văzut în următoarea sesiune, dacă nu e în asta).
+
+### Pentru cine urmează
+
+1. `docs/plan-v1.md`, Etapa 1 (situațiile, ramura `v1-situatii`, migrarea 0020) și, în paralel, Etapele 2–3
+   (Conlit, coloana „Size” pe Sun Plaza). Fișierele demo-ului: `../attachments/clienti/demo-16-nov/`.
+2. Adrian: fișierele de acolo sunt cele de la demo? „LISTA BOQ” e de la ei sau de la un client?
+
+### De hotărât de oameni
+
+- Starter (7 $ pe lună): după ce Andrei pune cardul firmei pe Render.
+- Hotărârile din „Ce hotărâm în locul firmei” (`plan-v1.md`): de întors doar dacă firma spune altfel.
+
 ## 26 noiembrie 2026 (seara târziu) · Andrei (neagoeandrei23) · `main`
 
 Calculatorul: Docker (`izorep_e1` pentru teste, **`izorep_full`** făcută de la zero pentru testul complet,

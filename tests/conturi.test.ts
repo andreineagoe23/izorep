@@ -5,6 +5,8 @@
  * suprascriu); jurnalul „cine a schimbat ce”.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { connect, type AddressInfo } from "node:net";
+import { serve } from "@hono/node-server";
 import { eq, sql } from "drizzle-orm";
 import { bazaDisponibila } from "./conditii.js";
 import { caTenant, conecteaza, purjeazaTenant, URL_PROPRIETAR } from "../src/db/client.js";
@@ -139,6 +141,36 @@ describe("intrarea", () => {
 
   daca()("un cookie inventat nu deschide nimic", async () => {
     expect((await server.request("/api/date", cuCookie("inventat"))).status).toBe(401);
+  });
+
+  // hono <= 4.13.15 și @hono/node-server <= 2.1.5 (urcate pe 30 noiembrie 2026) aveau căi prin care
+  // o cerere sărea un middleware, iar verificarea contului e un middleware. Pe un server HTTP adevărat,
+  // nu prin `app.request`: o parte din ele țin de cum citește `@hono/node-server` calea.
+  daca()("fără cont, nicio cale ciudată nu dă datele", async () => {
+    const http = serve({ fetch: server.fetch, port: 0, hostname: "127.0.0.1" });
+    await new Promise<void>((gata) => http.once("listening", () => gata()));
+    const port = (http.address() as AddressInfo).port;
+    const cere = (cale: string) => new Promise<{ status: number; tip: string; corp: string }>((gata, rau) => {
+      const s = connect(port, "127.0.0.1", () => s.write(`GET ${cale} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n`));
+      let r = "";
+      s.on("data", (d) => { r += d.toString("latin1"); });
+      s.on("end", () => {
+        const [cap = "", ...corp] = r.split("\r\n\r\n");
+        gata({ status: Number(/^HTTP\/1\.1 (\d+)/.exec(cap)?.[1] ?? 0), tip: /content-type: ([^\r\n]*)/i.exec(cap)?.[1] ?? "", corp: corp.join("") });
+      });
+      s.on("error", rau);
+    });
+    try {
+      expect((await cere("/api/date")).status).toBe(401);
+      for (const cale of ["/api\\date", "/api%5Cdate", "//api/date", "/api//date", "/API/date", "/api/date%0A",
+        "/api/./date", "/api/%2e/date", "/x/../api/date", "/api/date/", "/api/jurnal%0D%0A"]) {
+        const r = await cere(cale);
+        const dateDeschise = r.status === 200 && r.tip.includes("json");
+        expect(dateDeschise, `${cale}: ${r.status} ${r.tip} ${r.corp.slice(0, 80)}`).toBe(false);
+      }
+    } finally {
+      await new Promise((gata) => http.close(gata));
+    }
   });
 });
 

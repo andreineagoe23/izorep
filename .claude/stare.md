@@ -1,7 +1,27 @@
 # Stare curentă
 
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
-> Ultima actualizare: 26 noiembrie 2026.
+> Ultima actualizare: 30 noiembrie 2026.
+
+## 30 noiembrie 2026: auditul, planul v1, Etapa 0
+
+Andrei: firma nu răspunde, întâlnirile nu ajută, deciziile le luăm noi. Planul până la v1 e
+**`docs/plan-v1.md`** (înlocuiește „Ordinea” din `plan-dupa-demo.md`), cu ce înseamnă „gata”, ce hotărâm
+în locul firmei (C1–C4 și restul) și ce rămâne în afara v1.
+
+- **Etapa 0 făcută:** `hono` 4.13.23, `@hono/node-server` 2.1.11 (`npm audit fix`). Test nou în
+  `tests/conturi.test.ts`, pe server HTTP adevărat: fără cont, nicio cale ciudată nu dă datele. Trece și pe
+  versiunile vechi (middleware-ul nu e într-un `mount()`), deci gaura nu era deschisă la noi; rămâne gard.
+  **847 de teste**, nimic sărit. Rămase după v1, cu motiv în plan: `zod` 4, `uuid` (prin ExcelJS), uneltele de test.
+- **Render:** serverul e pe planul gratuit (adoarme); Starter după ce Andrei pune cardul firmei. Logurile țin
+  7 zile și n-au cereri HTTP pe gratuit. **Jurnalul din bază** (IP pus temporar, citit doar, lista golită
+  după): după demo-ul din 16 noiembrie, două salvări ale cererii Sun Plaza (19 nov., 15:58) și o intrare
+  (26 nov., 12:22, după publicarea noastră). Firma n-a lucrat în aplicație. Contul e comun: nu se știe cine.
+- **Fișierele demo-ului erau în bază**: Sun Plaza (fișierul din N4: „Size” = diametrul; „Rectang” cu
+  desfumarea) și „LISTA BOQ” (9 MB). Descărcate în `../attachments/clienti/demo-16-nov/`, cu lucrul omului
+  (`.lucru.json`). Pe Render: oferta ISO1, 18.860,13 €, șantierul „Sun Plaza” cu o situație.
+- **De știut la bază:** proprietarul de pe Render e supus RLS-ului: fără `set_config('app.tenant_id', …)`
+  orice tabel pare gol. Tenantul e `ce78bba4-721c-44b9-adc0-b9e5645d683c` (RADOIA).
 
 ## 26 noiembrie 2026 (seara târziu): testul complet
 
