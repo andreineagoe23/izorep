@@ -32,6 +32,17 @@ Din 26 noiembrie 2026 (Etapa 4): **± % pe rând** (`procentRand`) bate ajustare
 prețul pus de mână; **adaosul de 20 % la foc pe industrial** e o bifă (`AntetOferta.adaosFoc`; lipsă =
 pornită, o cerere nouă o pune oprită), până lămurește firma C2.
 
+## Lista Conlit (30 noiembrie 2026, `docs/plan-v1.md` Etapa 2)
+
+Protecția la foc a tubulaturii nu mai e 48 €/m² fix, „De verificat”: prețul pe m² vine din **lista Conlit**
+a firmei (`src/pricing/conlit.ts`, `OptiuniNucleu.conlit`, în bază pe `lista_preturi.sistem = 'protectie_foc'`,
+`GET`/`PUT /api/liste/conlit`, Setări › Liste de prețuri). Clasa se citește de pe rând (`clasaEI`: „EI60”,
+„E600 2h” → 120, „Conlit 60 min”). Clasa cu preț: „Gata” (`protectie_foc` e în `MOTIVE_DOVEDITE`); clasa fără
+preț: „Fără preț”, `protectie_foc_fara_pret`, preț de mână; fără clasă: `protectie_foc_fara_clasa`, întrebare
+pentru client. Lista de pornire: EI60 = 48 (Oferta 27.04.2026), EI120 și EI180 goale. O singură listă pentru
+ambele tipuri de ofertă; grosimea (Conlit 60 mm implicit) mută doar suprafața pe metru. Seed-ul nu o atinge.
+A/B pe 13 fișiere × 2 tipuri: 80 de rânduri mutate, toate protecții la foc (46 → „Gata” la același preț, 34 → „Fără preț”).
+
 ## Regula de tarifare
 
 1. DN → diametru exterior real (`dn-table.ts`).

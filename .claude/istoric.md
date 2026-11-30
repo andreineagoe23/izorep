@@ -35,6 +35,36 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 30 noiembrie 2026 (noaptea) · Andrei (neagoeandrei23) · `v1-conlit` → `main`
+
+Calculatorul: ca în intrarea de dedesubt (`izorep_v1`, contul de test). Cerut: „continuă cu etapele 2 și 3”.
+
+### Făcut
+
+| Commit | Ce |
+|---|---|
+| `59eddb6` | Etapa 2: lista Conlit (motor, server, Setări), coduri noi `protectie_foc_fara_clasa` / `_fara_pret` |
+| (următorul) | Etapa 3: antetul, „Size”, „TOTAL”, „[m]”, plenumul, cantitatea goală, alegerea diametrului pe ecran |
+| (acesta) | docs |
+
+### Verificat
+
+- **869 de teste**, typecheck, `build:server`; A/B cu cantități pe toate fișierele de client; browser (`.claude/stare.md`).
+
+### Neverificat
+
+- Lista Conlit pe Render (pornește implicită). Importul Sun Plaza cu modelul real (maparea modelului pe „Size”).
+
+### Pentru cine urmează
+
+1. `docs/plan-v1.md`, Etapa 4 (backup restaurat; Starter după cardul firmei) și Etapa 5 (testarea finală,
+   inclusiv Sun Plaza dus prin situații și Excel-urile deschise).
+2. Firma: prețurile Conlit pe EI120 / EI180 (Setări › Liste de prețuri).
+
+### De hotărât de oameni
+
+- Cine scrie prețurile Conlit în aplicație (firma, sau noi din lista furnizorului când vine).
+
 ## 30 noiembrie 2026 (seara) · Andrei (neagoeandrei23) · `v1-situatii` → `main`
 
 Calculatorul: Docker (`izorep`, plus **`izorep_v1`** făcută de la zero cu `npm run demo` și contul

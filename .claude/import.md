@@ -668,6 +668,28 @@ real acolo.
   grosimea lipită de material, iar peste ultima grosime din listă poziția ia
   motivul `grosime_peste_lista`, nedovedit. A/B pe toate fișierele: identic.
 
+## Diametrul în coloana lui (30 noiembrie 2026, `docs/plan-v1.md` Etapa 3, N4)
+
+Sun Plaza (demo-ul din 16 noiembrie), foaia „Spiro”: „Pos | Description | Size | TOTAL” sub două rânduri de
+proiect. Patru reguli noi, toate cu A/B pe cele 13 fișiere (nimic mișcat în afară de textul a 2 rânduri CET
+care nu sunt izolație) și cu amprentele de foaie neschimbate pe fișierele vechi:
+
+- **Antetul** (`parse-workbook.ts`): dintre rândurile care trec `esteRandAntet`, primul cu o etichetă de
+  coloană cunoscută (Nr., Descriere, UM, Cantitate, Total, Size…); altfel primul, ca înainte. Se schimbă doar
+  la Sun Plaza și la „LISTA BOQ” (rândul 7 în loc de 1: cantitatea se citește acum din „Cantitate”, nu din
+  „Material” = 0).
+- **Fără mapare** (`mapeazaFoi`): `coloaneCantitate` ia și „TOTAL” singur, când antetul n-are altă cantitate;
+  `aplicaDimensiuneDinAntet` adaugă la text dimensiunea din coloana „Size / Dimensiune / Diametru / Ø” ca
+  „Ø100”, iar din „DN” ca „DN50” (`textDimensiune`; „130/130”, „400x300” rămân cum sunt; „dimensiune gol” nu).
+  Coloana de cantitate știută și goală, pe un rând cu UM: cantitatea e 0, nu numărul poziției.
+- **Cu mapare** (`aplicaMapareRand`): rolul `dimensiune` trece prin `textDimensiune` (DN după antet).
+- **Pe ecran** (`coloane-ecran.ts`): „Diametrul (dimensiunea) e în coloana” cu „în descriere”, în `mapareAleasa`
+  (`dimensiune`); fără mapare, propoziția spune ce s-a citit din antet („Cantitatea e în coloana F, diametrul în E”).
+
+Tot de pe Sun Plaza: „[m]” în text e unitatea (`RE_UM_IN_TEXT`); „Conlit”, „Techrock”, „desfumare” sunt
+protecție la foc a tubulaturii; „Izolație plenum … vată 30 mm” (rândul începe cu izolarea și numește materialul)
+nu mai e altă meserie. Teste: `tests/dimensiune-coloana.test.ts`.
+
 ## Rândurile lăsate afară (14 noiembrie 2026, planul UX, Faza 6)
 
 Un rând cu UM și cantitate care n-a devenit poziție dispărea din ofertă fără

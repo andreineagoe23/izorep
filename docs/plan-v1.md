@@ -142,7 +142,9 @@ Gata când: exemplul 2 și TRANSAVIA duse prin două situații (a doua cu o cant
 tăiată la aprobare), recepțiile adunate dau valoarea ofertei pe tot executat,
 consumul apare o singură dată, la 390 și 1440 px, pe ambele teme.
 
-### Etapa 2. Lista Conlit (1–2 zile, ramura `v1-conlit`)
+### Etapa 2. Lista Conlit (făcută, 30 noiembrie; ramura `v1-conlit`)
+
+**Făcut** cum scrie mai jos; în plus clasa se citește și din „E600 2h” și „Conlit 60 min”. Detalii: `.claude/pricing.md`.
 
 Fără migrare: `lista_preturi.sistem` e text, deci Conlit e încă un sistem, versionat
 ca restul.
@@ -158,7 +160,11 @@ ca restul.
 - Test: spitalul și SRU pe ambele tipuri de ofertă, A/B pe toate fișierele: se
   mișcă doar rândurile de protecție la foc.
 
-### Etapa 3. Dimensiunea în coloana ei (1 zi, ramura `v1-conlit` după Etapa 2)
+### Etapa 3. Dimensiunea în coloana ei (făcută, 30 noiembrie; ramura `v1-conlit`)
+
+**Făcut**, fără model și cu model, plus antetul, „TOTAL”, „[m]”, plenumul, cantitatea goală = 0. Sun Plaza: 12
+„Gata”, 2 „De verificat” (Ø355, Ø400 peste listă), Conlit 120 „Fără preț” până la prețul firmei. Detalii:
+`.claude/import.md`. Rămas din Etapa 1: Sun Plaza „Rectang” dus prin situații (de făcut la testarea finală).
 
 N4, pe fișierul demo-ului (Sun Plaza, foaia „Spiro”: „Size” = diametrul, „TOTAL” =
 cantitatea). Rolul `dimensiune` există deja în maparea coloanelor.

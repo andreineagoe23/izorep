@@ -3,6 +3,26 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 30 noiembrie 2026.
 
+## 30 noiembrie 2026 (noaptea): Etapele 2 și 3 din `plan-v1.md`
+
+Pe `v1-conlit`, unită pe `main`. **869 de teste**, nimic sărit. Fără migrare.
+
+- **Etapa 2, lista Conlit** (N7): protecția la foc a tubulaturii din lista firmei, pe clasă, editabilă în Setări ›
+  Liste de prețuri (versiune nouă la fiecare schimbare, ofertele salvate neatinse). Pornește cu EI60 = 48 €/m²,
+  EI120 / EI180 goale. EI60 iese „Gata” (era „De verificat” la același preț); EI120 / EI180 „Fără preț” până pune
+  firma prețul; fără clasă, întrebare pentru client. Pe Render lista e cea de pornire până o scrie cineva.
+- **Etapa 3, diametrul în coloana lui** (N4) pe Sun Plaza: „Size” → Ø, „TOTAL” → cantitate, antetul corect.
+  Pe drum: „LISTA BOQ” își citește acum cantitățile (luate înainte din coloana „Material”, 0).
+
+Verificat în browser (`izorep_v1`): lista Conlit schimbată (eroare fără să piardă ce era scris; bugul ăsta
+găsit și reparat), spitalul de la 17 la 2 „Fără preț” după EI120 / EI180; Sun Plaza la 390 și 1440 px, „schimbă”
+cu diametrul, zero erori, zero derulare. A/B pe 13 fișiere × 2 tipuri, cu cantități: doar rândurile de foc la
+Etapa 2, nimic (afară de 2 texte CET neizolate) la Etapa 3. Golden spital: 14 rânduri EI120/180 actualizate la
+„Fără preț” (răspunsurile modelului neatinse).
+
+Decise de noi: o singură listă Conlit pentru ambele tipuri de ofertă; clasa fără preț = preț de mână, nu
+întrebare; „E600 2h” = EI120; cantitatea goală sub o coloană de cantitate știută = 0.
+
 ## 30 noiembrie 2026 (seara): Etapa 1 din `plan-v1.md`, situațiile cum le-a cerut firma
 
 Pe `v1-situatii`, unită pe `main`. **857 de teste**, nimic sărit. Migrarea **0020** (`situatie_stari`).
