@@ -7,7 +7,7 @@
  */
 import { ramasPeNecesar } from "./materiale.js";
 import { deVerificatCerere, refuzata, ziRo, type Lucrare, type StareLucrare } from "./lucrare.js";
-import { progresPlan, type PlanSantier } from "../src/lucrari/situatii.js";
+import { progresPlan, situatieInAsteptare, type PlanSantier } from "../src/lucrari/situatii.js";
 import type { StareDepozit } from "./depozit-local.js";
 import { situatiiIncepute, type SituatieInceputa } from "./situatie-local.js";
 
@@ -32,6 +32,12 @@ export function materialePlan(p: PlanSantier, dep: StareDepozit): { deComandat: 
  * `incepute`: situațiile începute și nesalvate, pe șantier (din acest browser,
  * `situatie-local.ts`); implicit cele ținute acum.
  */
+/** Situația neaprobată a planului, pentru „Urmează” și Acasă (0020). */
+const asteapta = (p: PlanSantier): { asteapta?: { nr: number; trimisa?: string } } => {
+  const s = situatieInAsteptare(p);
+  return s ? { asteapta: { nr: s.nr, ...(s.trimisa ? { trimisa: s.trimisa } : {}) } } : {};
+};
+
 export function stareLucrarii(
   l: Lucrare, dep: StareDepozit, incepute: Readonly<Record<string, SituatieInceputa>> = situatiiIncepute(),
 ): StareLucrare {
@@ -46,6 +52,7 @@ export function stareLucrarii(
       inchis: l.plan.inchis, ...materialePlan(l.plan, dep), progres: progresPlan(l.plan),
       ultimaSituatie: l.plan.situatii.at(-1)?.data ?? l.plan.creat,
       ...(inc ? { inceputa: { nr: l.plan.situatii.length + 1, cand: inc.cand } } : {}),
+      ...asteapta(l.plan),
     } : undefined,
   };
 }

@@ -87,6 +87,10 @@ const SituatieZ = z.object({
   id: Id, nr: z.number().int().positive(), data: DataZ, cantitati: z.record(z.string().regex(/^\d+$/), CantitateZ),
   nota: z.string().max(500).optional(),
 }).passthrough();
+const Cantitati = z.record(z.string().regex(/^\d+$/), CantitateZ);
+const SchimbareSituatieZ = z.object({ id: Id, data: DataZ, cantitati: Cantitati, nota: z.string().max(500).optional() });
+const PasSituatieZ = z.object({ id: Id, cand: DataZ });
+const AprobareSituatieZ = z.object({ id: Id, cand: DataZ, cantitati: Cantitati });
 const MiscareZ = z.object({
   id: Id, data: DataZ, tip: z.enum(["intrare", "transfer", "consum", "retur", "ajustare"]),
   cantitate: z.number().finite().min(-1e9).max(1e9), din: Id.optional(), spre: Id.optional(), nota: z.string().max(500).optional(),
@@ -338,10 +342,29 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
     await inTenant(c, (tx) => repo.stergeSantier(tx, c.req.param("id")));
     return ok(c);
   });
-  // Situatia scrie si consumul ei, in aceeasi tranzactie (Faza 6).
+  // Situatia noua pleaca de trimis spre aprobare, fara consum (0020): starea o
+  // pune serverul, nu browserul. Consumul se scrie la aprobare.
   app.post("/api/santiere/:id/situatii", async (c) => {
-    const corp = SituatieZ.parse(await c.req.json());
-    const consum = await inTenant(c, (tx, ctx) => repo.adaugaSituatie(tx, ctx, c.req.param("id"), corp as never));
+    const { stare: _s, trimisa: _t, aprobata: _a, ...corp } = SituatieZ.parse(await c.req.json()) as Record<string, unknown>;
+    const consum = await inTenant(c, (tx, ctx) => repo.adaugaSituatie(tx, ctx, c.req.param("id"), { ...corp, stare: "de_trimis" } as never));
+    return c.json({ ok: true, consum });
+  });
+  // Cat nu e aprobata: cantitatile, data si nota. Id-ul spune ca e aceeasi situatie pe care a vazut-o omul.
+  app.put("/api/santiere/:id/situatii/:nr", async (c) => {
+    const x = SchimbareSituatieZ.parse(await c.req.json());
+    await inTenant(c, (tx) => repo.schimbaSituatie(tx, c.req.param("id"), Number(c.req.param("nr")), x.id, x as never));
+    return ok(c);
+  });
+  app.post("/api/santiere/:id/situatii/:nr/trimisa", async (c) => {
+    const x = PasSituatieZ.parse(await c.req.json());
+    await inTenant(c, (tx) => repo.trimiteSituatie(tx, c.req.param("id"), Number(c.req.param("nr")), x.id, x.cand));
+    return ok(c);
+  });
+  // Aprobata, cu cantitatile clientului; consumul in aceeasi tranzactie.
+  app.post("/api/santiere/:id/situatii/:nr/aprobata", async (c) => {
+    const x = AprobareSituatieZ.parse(await c.req.json());
+    const consum = await inTenant(c, (tx, ctx) =>
+      repo.aprobaSituatie(tx, ctx, c.req.param("id"), Number(c.req.param("nr")), x.id, x.cantitati, x.cand));
     return c.json({ ok: true, consum });
   });
   // Numarul spune care e ultima; id-ul, ca e aceeasi situatie pe care a vazut-o

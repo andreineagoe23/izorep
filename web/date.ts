@@ -24,7 +24,9 @@
 import type { CursBnr } from "../src/server/curs.js";
 import type { Eu, Stare, DateComune, CererePeFir, Mutare, RezultatMutare, OfertaSalvata } from "../src/server/contract.js";
 import type { RandJurnal } from "../src/server/jurnal.js";
-import type { PlanSantier, Situatie } from "../src/lucrari/situatii.js";
+import {
+  aprobaSituatia, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PlanSantier, type Situatie,
+} from "../src/lucrari/situatii.js";
 import type { Miscare } from "../src/stoc/registru.js";
 import {
   inlocuiesteCuFactura, intrariDinReceptie, returLaFurnizor, valideazaReceptie, valideazaRetur,
@@ -228,29 +230,94 @@ export function scriePlanuri(planuri: PlanSantier[]): boolean {
 }
 
 /*
- * Faza 6: situatia salvata scrie si consumul de material (`consumDinSituatie`),
- * iar stearsa il anuleaza cu storno. Operatii proprii, nu diferenta de stare:
- * pe server situatia si consumul intra in aceeasi tranzactie, calculat acolo
- * din baza, cu aceleasi id-uri ca aici (facute din situatie); pe linkul demo,
- * aici, in browser. Intoarce cate miscari de consum s-au scris, sau motivul
- * refuzului.
+ * Situatiile (0020, 30 noiembrie 2026): salvata pleaca de trimis spre aprobare,
+ * fara consum; se schimba cat nu e aprobata; la aprobare scrie consumul de
+ * material (`consumDinSituatie`), iar stearsa il anuleaza cu storno. Operatii
+ * proprii, nu diferenta de stare: pe server aprobarea si consumul intra in
+ * aceeasi tranzactie, calculat acolo din baza, cu aceleasi id-uri ca aici; pe
+ * linkul demo, aici, in browser.
  */
 export function salveazaSituatie(planId: string, s: Situatie): { consum: number } | { eroare: string } {
   if (mod === "server" && refuzaInvechit()) return { consum: 0 };
   const planuri = citestePlanuri();
   const p = planuri.find((x) => x.id === planId);
   if (!p) return { eroare: "Șantierul nu mai există." };
-  const plan = { ...p, situatii: [...p.situatii, s] };
+  const opreste = opresteSituatiaNoua(p);
+  if (opreste) return { eroare: opreste };
+  const noua: Situatie = { ...s, stare: "de_trimis" };
+  const toate = planuri.map((x) => (x.id === planId ? { ...p, situatii: [...p.situatii, noua] } : x));
+  if (mod === "server") {
+    copie = { ...copie, planuri: clona(toate) };
+    trimite(() => api(`/api/santiere/${enc(planId)}/situatii`, "POST", noua));
+    return { consum: 0 };
+  }
+  if (!luc.scriePlanuri(toate)) return { eroare: "Browserul nu permite salvarea: situația se pierde la reîncărcare." };
+  return { consum: 0 };
+}
+
+/** Pune situația schimbată în planuri; pe server pleacă cererea dată. */
+function inlocuiesteSituatia(planId: string, s: Situatie, cerere: () => Promise<unknown>): string | null {
+  const planuri = citestePlanuri();
+  const toate = planuri.map((x) => (x.id === planId ? { ...x, situatii: x.situatii.map((y) => (y.id === s.id ? s : y)) } : x));
+  if (mod === "server") {
+    copie = { ...copie, planuri: clona(toate) };
+    trimite(cerere);
+    return null;
+  }
+  return luc.scriePlanuri(toate) ? null : "Browserul nu permite salvarea: modificarea se pierde la reîncărcare.";
+}
+
+const situatiaDin = (planId: string, id: string): { p: PlanSantier; s: Situatie } | string => {
+  const p = citestePlanuri().find((x) => x.id === planId);
+  const s = p?.situatii.find((x) => x.id === id);
+  if (!p || !s) return "Situația nu mai există.";
+  if (eAprobata(s)) return `Situația nr. ${s.nr} e aprobată: nu se mai schimbă.`;
+  return { p, s };
+};
+
+/** Cantitățile, data și nota unei situații neaprobate. */
+export function schimbaSituatia(planId: string, x: Situatie): string | null {
+  if (mod === "server" && refuzaInvechit()) return null;
+  const g = situatiaDin(planId, x.id);
+  if (typeof g === "string") return g;
+  const s: Situatie = { ...g.s, cantitati: x.cantitati, data: x.data };
+  if (x.nota) s.nota = x.nota; else delete s.nota;
+  const problema = valideazaSituatie(g.p, s);
+  if (problema) return problema;
+  const corp = { id: s.id, data: s.data, cantitati: s.cantitati, ...(s.nota ? { nota: s.nota } : {}) };
+  return inlocuiesteSituatia(planId, s, () => api(`/api/santiere/${enc(planId)}/situatii/${s.nr}`, "PUT", corp));
+}
+
+/** A plecat la client spre aprobare. */
+export function trimiteSituatia(planId: string, id: string): string | null {
+  if (mod === "server" && refuzaInvechit()) return null;
+  const g = situatiaDin(planId, id);
+  if (typeof g === "string") return g;
+  if (g.s.stare === "trimisa") return null;
+  const cand = new Date().toISOString();
+  const s: Situatie = { ...g.s, stare: "trimisa", trimisa: cand };
+  return inlocuiesteSituatia(planId, s, () => api(`/api/santiere/${enc(planId)}/situatii/${s.nr}/trimisa`, "POST", { id, cand }));
+}
+
+/** Clientul a aprobat-o, cu cantitățile lui; scrie consumul. */
+export function aprobaSituatiaPe(planId: string, id: string, cantitati: Record<number, number>): { consum: number } | { eroare: string } {
+  if (mod === "server" && refuzaInvechit()) return { consum: 0 };
+  const g = situatiaDin(planId, id);
+  if (typeof g === "string") return { eroare: g };
+  const cand = new Date().toISOString();
+  const s = aprobaSituatia(g.p, id, cantitati, cand);
+  if (typeof s === "string") return { eroare: s };
+  const plan = { ...g.p, situatii: g.p.situatii.map((y) => (y.id === id ? s : y)) };
   const st = citesteDepozit();
   const necesar = st.necesare.find((n) => n.santier === planId);
   const consum = necesar ? consumDinSituatie(plan, necesar.materiale, st.miscari, s) : [];
-  const toate = planuri.map((x) => (x.id === planId ? plan : x));
+  const toate = citestePlanuri().map((x) => (x.id === planId ? plan : x));
   if (mod === "server") {
     copie = { ...copie, planuri: clona(toate), depozit: { ...copie.depozit, miscari: [...copie.depozit.miscari, ...consum] } };
-    trimite(() => api(`/api/santiere/${enc(planId)}/situatii`, "POST", s));
+    trimite(() => api(`/api/santiere/${enc(planId)}/situatii/${s.nr}/aprobata`, "POST", { id, cand, cantitati: s.cantitati }));
     return { consum: consum.length };
   }
-  if (!luc.scriePlanuri(toate)) return { eroare: "Browserul nu permite salvarea: situația se pierde la reîncărcare." };
+  if (!luc.scriePlanuri(toate)) return { eroare: "Browserul nu permite salvarea: aprobarea se pierde la reîncărcare." };
   dep.scrieDepozit({ ...dep.citesteDepozit(), miscari: [...st.miscari, ...consum] });
   return { consum: consum.length };
 }
@@ -284,6 +351,8 @@ export function inchideSantier(id: string, inventar: RestNumarat[], nume?: (chei
   const plan = citestePlanuri().find((p) => p.id === id);
   if (!plan) return "Șantierul nu mai există.";
   if (plan.inchis) return null;
+  const asteapta = plan.situatii.find((s) => !eAprobata(s));
+  if (asteapta) return `Situația nr. ${asteapta.nr} nu e aprobată de client: șantierul se închide după aprobare.`;
   const miscari = citesteDepozit().miscari;
   const inc = { santier: id, inventar };
   const gresit = valideazaInchidere(inc, miscari, nume);

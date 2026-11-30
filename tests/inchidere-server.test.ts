@@ -69,6 +69,11 @@ describe("închiderea șantierului, pe server", () => {
     for (const m of intrari) expect((await cere("/api/miscari", { method: "POST", body: m })).status).toBe(200);
     const s1 = { id: "f7-s1", nr: 1, data: ZI, cantitati: { 1: 100 } };
     expect((await cere(`/api/santiere/${plan.id}/situatii`, { method: "POST", body: s1 })).status).toBe(200);
+    // 0020: neaprobată, situația ține șantierul deschis. Consumul era scris de mână mai sus; aprobarea nu-l dublează.
+    const inchideAcum = await cere(`/api/santiere/${plan.id}/inchide`, { method: "POST", body: { inventar: [], ids: [], data: ZI } });
+    expect(inchideAcum.status).toBe(409);
+    expect((inchideAcum.corp as { eroare: string }).eroare).toContain("nu e aprobată");
+    expect((await cere(`/api/santiere/${plan.id}/situatii/1/aprobata`, { method: "POST", body: { id: s1.id, cand: ZI, cantitati: s1.cantitati } })).status).toBe(200);
 
     // Ce a numărat șeful de lucrare: 10 ml de vată înapoi în central, 4 m² de tablă la reciclat (lipsea 1).
     const d0 = (await cere("/api/date")).corp as DateComune;

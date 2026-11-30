@@ -81,11 +81,17 @@ describe("Faza 6: consumul din situații, pe server", () => {
     ];
     for (const m of intrari) expect((await cere("/api/miscari", { method: "POST", body: m })).status).toBe(200);
 
-    // Ce ar scrie browserul, pe aceleași date: serverul scrie exact asta.
+    // Ce ar scrie browserul, pe aceleași date: serverul scrie exact asta, la aprobare (0020).
     const s1 = sit(1, { 1: 100, 2: 20 });
     const asteptat = consumDinSituatie({ ...planul(S), situatii: [s1] }, [tub], intrari, s1);
     const r = await cere(`/api/santiere/${S}/situatii`, { method: "POST", body: s1 });
-    expect(r).toEqual({ status: 200, corp: { ok: true, consum: 2 } });
+    expect(r).toEqual({ status: 200, corp: { ok: true, consum: 0 } });
+    expect((await date()).depozit.miscari.filter((m) => m.situatieId === s1.id)).toHaveLength(0);
+    const aprobare = { id: s1.id, cand: zi, cantitati: s1.cantitati };
+    const ra = await cere(`/api/santiere/${S}/situatii/1/aprobata`, { method: "POST", body: aprobare });
+    expect(ra).toEqual({ status: 200, corp: { ok: true, consum: 2 } });
+    // Retrimisă, aprobarea nu dublează consumul.
+    expect(await cere(`/api/santiere/${S}/situatii/1/aprobata`, { method: "POST", body: aprobare })).toEqual({ status: 200, corp: { ok: true, consum: 0 } });
     const d = await date();
     const consum = d.depozit.miscari.filter((m) => m.situatieId === s1.id);
     expect(consum.map((m) => [m.id, m.articol.marca, m.cantitate])).toEqual(asteptat.map((m) => [m.id, m.articol.marca, m.cantitate]));

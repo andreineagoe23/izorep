@@ -189,6 +189,28 @@ export function anuleazaConsumSituatie(
     }));
 }
 
+/** Materialul pus într-o situație (N14): fără mărci, câte un rând pe material. */
+export interface PusInSituatie { cheie: string; articol: Articol; cantitate: number }
+
+/**
+ * Consumul scris de o situație aprobată, neanulat, adunat pe material (fără
+ * marcă): foaia „Consum” din recepție și „Materialul pus” de pe ecran.
+ */
+export function consumSituatie(miscari: readonly Miscare[], situatieId: string): PusInSituatie[] {
+  const pe = new Map<string, PusInSituatie>();
+  for (const m of miscari) {
+    if (m.tip !== "consum" || m.situatieId !== situatieId || m.anuleaza || esteAnulata(m, miscari)) continue;
+    const cheie = cheieBaza(m.articol);
+    const x = pe.get(cheie);
+    if (x) x.cantitate = doi(x.cantitate + m.cantitate);
+    else {
+      const { marca: _m, ...fara } = m.articol;
+      pe.set(cheie, { cheie, articol: { ...fara, cheie }, cantitate: doi(m.cantitate) });
+    }
+  }
+  return [...pe.values()];
+}
+
 /* --------------------------------------------------------- consumul real */
 
 /** Un material pe santier: de unde a venit, unde a plecat, cat s-a consumat. */

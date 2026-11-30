@@ -140,6 +140,8 @@ export interface StareLucrare {
     progres: number;
     /** O situație începută și nesalvată (în acest browser): numărul ei și ultima schimbare, ISO. */
     inceputa?: { nr: number; cand: string } | undefined;
+    /** Situația care nu e aprobată încă (0020): de trimis (fără `trimisa`) sau trimisă, ISO. */
+    asteapta?: { nr: number; trimisa?: string | undefined } | undefined;
   } | undefined;
 }
 
@@ -181,6 +183,15 @@ const intrebariText = (n: number): string => (n === 1 ? "o întrebare" : `${n}${
 export function urmeaza(s: StareLucrare): Urmeaza {
   const st = s.santier;
   if (st?.inchis) return { text: `Lucrare închisă pe ${ziRo(st.inchis)}.`, fila: "inchidere" };
+  // Situația neaprobată e pasul: ține și situația următoare, și închiderea (0020).
+  if (st?.asteapta) {
+    const { nr, trimisa } = st.asteapta;
+    return trimisa
+      ? { text: `Situația nr. ${nr} așteaptă aprobarea clientului (trimisă pe ${ziRo(trimisa)}).`, fila: "situatii",
+        primar: { eticheta: "Notează aprobarea", act: "fila", fila: "situatii" } }
+      : { text: `Situația nr. ${nr} e de trimis la client, spre aprobare.`, fila: "situatii",
+        primar: { eticheta: "Trimite situația", act: "fila", fila: "situatii" } };
+  }
   if (st) {
     // Totul executat: ce n-a fost comandat nu mai e de comandat, iar pasul e
     // inventarul de la închidere (Andrei, 14 noiembrie 2026). Înainte lucrarea
@@ -292,6 +303,9 @@ export const ZILE_RASPUNS = 14;
  */
 export const ZILE_SITUATIE = 30;
 
+/** După atâtea zile fără aprobare, situația trimisă e marcată pe Acasă: banii stau până o aprobă. */
+export const ZILE_APROBARE = 7;
+
 const ZI_MS = 24 * 60 * 60 * 1000;
 /** Zile întregi între două date ISO; o dată lipsă sau stricată dă 0. */
 export const zileDe = (de: string | undefined, azi: string): number => {
@@ -316,7 +330,8 @@ export const GRUPURI_ACASA: { id: GrupAcasa; titlu: string }[] = [
 
 export interface LucruDeFacut {
   /** Pasul din „Urmează” care l-a dat. */
-  fel: "verifica" | "intrebari" | "oferta" | "raspuns" | "inchide" | "comanda" | "trimite" | "situatie" | "situatie-inceputa";
+  fel: "verifica" | "intrebari" | "oferta" | "raspuns" | "inchide" | "comanda" | "trimite" | "situatie" | "situatie-inceputa"
+    | "situatie-de-trimis" | "aprobare";
   grup: GrupAcasa;
   /** Propoziția din „Urmează”, cu vechimea unde contează. */
   text: string;
@@ -345,6 +360,17 @@ export function deFacutLucrare(s: StareLucrare, azi: string): LucruDeFacut | nul
   if (st?.inchis) return null;
   if (st) {
     const g = "santiere" as const;
+    if (st.asteapta && !st.asteapta.trimisa) {
+      return { fel: "situatie-de-trimis", grup: "birou", text: u.text, buton: "Trimite situația", fila: "situatii" };
+    }
+    if (st.asteapta?.trimisa) {
+      const zile = zileDe(st.asteapta.trimisa, azi);
+      return {
+        fel: "aprobare", grup: "raspuns", buton: "Notează aprobarea", fila: "situatii", zile,
+        text: `Situația nr. ${st.asteapta.nr} așteaptă aprobarea clientului ${zile === 0 ? "de azi" : deZile(zile)}.`,
+        ...(zile >= ZILE_APROBARE ? { intarziat: "Întreabă clientul" } : {}),
+      };
+    }
     if (st.progres >= 100) return { fel: "inchide", grup: g, text: u.text, buton: "Închide șantierul", fila: "inchidere" };
     if (st.deComandat > 0) return { fel: "comanda", grup: g, text: u.text, buton: "Comandă ce lipsește", fila: "materiale" };
     if ((st.deTrimis ?? 0) > 0) return { fel: "trimite", grup: g, text: u.text, buton: "Trimite comenzile", fila: "materiale", href: "#/comenzi" };

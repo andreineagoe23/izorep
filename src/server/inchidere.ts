@@ -4,9 +4,9 @@
  * browser, iar santierul se inchide in aceeasi tranzactie, doar cu stocul la
  * zero. Trimisa de doua ori, a doua oara nu face nimic.
  */
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { Baza } from "../db/client.js";
-import { santier } from "../db/schema.js";
+import { santier, situatie } from "../db/schema.js";
 import { miscariInchidere, stocZero, valideazaInchidere, type RestNumarat } from "../lucrari/inchidere.js";
 import { adaugaMiscare, Refuz, stareDepozit } from "./repo.js";
 import type { Context } from "./contract.js";
@@ -17,6 +17,10 @@ export async function inchideSantier(
   const [s] = await tx.select({ inchis: santier.inchisLa }).from(santier).where(eq(santier.id, id));
   if (!s) throw new Refuz(404, "Șantierul nu e pe server.");
   if (s.inchis) return 0; // inchis deja: retrimisa
+  // Inchis, situatiile nu se mai schimba (trigger, 0020): una neaprobata ar ramane asa.
+  const [asteapta] = await tx.select({ nr: situatie.nr }).from(situatie)
+    .where(and(eq(situatie.santierId, id), ne(situatie.stare, "aprobata"))).limit(1);
+  if (asteapta) throw new Refuz(409, `Situația nr. ${asteapta.nr} nu e aprobată de client: șantierul se închide după aprobare.`);
   const { miscari } = await stareDepozit(tx);
   const inc = { santier: id, inventar };
   const gresit = valideazaInchidere(inc, miscari);

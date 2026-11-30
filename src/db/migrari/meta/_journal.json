@@ -141,6 +141,13 @@
       "when": 1794691926370,
       "tag": "0019_sabloane_import",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796074166762,
+      "tag": "0020_situatie_stari",
+      "breakpoints": true
     }
   ]
 }

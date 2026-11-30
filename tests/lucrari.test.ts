@@ -17,10 +17,14 @@ import {
   type AntetOferta, type Provenienta,
 } from "../web/oferta.js";
 import { registruSituatie } from "../web/situatie.js";
+import { articolDin } from "../src/stoc/registru.js";
 import { importaFisier } from "../src/import/pipeline.js";
 import { stocInMemorie } from "../src/import/memorie.js";
 import { bani } from "../src/pricing/engine.js";
+import { consumSituatie } from "../src/stoc/consum.js";
+import type { Miscare } from "../src/stoc/registru.js";
 import {
+  aprobaSituatia, eAprobata, opresteSituatiaNoua, situatieInAsteptare, stareSituatie,
   faraUltimaSituatie, normalizeazaCautarea, progresPlan, randuriSituatie, situatieNoua, totalSituatie, valideazaSituatie,
   valoareOferta, vedereSituatie, type PlanSantier,
 } from "../src/lucrari/situatii.js";
@@ -45,6 +49,50 @@ const plan = (p: Partial<PlanSantier> = {}): PlanSantier => ({
   ],
   situatii: [],
   ...p,
+});
+
+describe("drumul situației: de trimis, trimisă, aprobată (0020)", () => {
+  it("situația nouă pleacă de trimis; cele vechi, fără stare, sunt aprobate", () => {
+    const p = plan();
+    expect(situatieNoua(p, "a", "2026-10-01T12:00:00.000Z").stare).toBe("de_trimis");
+    expect(stareSituatie({ id: "v", nr: 1, data: "2026-10-01T12:00:00.000Z", cantitati: { 1: 1 } })).toBe("aprobata");
+  });
+
+  it("următoarea se face după aprobare; închis, nu se face deloc", () => {
+    const s1 = { ...situatieNoua(plan(), "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 40 } };
+    expect(opresteSituatiaNoua(plan({ situatii: [s1] }))).toMatch(/nu e trimisă/);
+    expect(opresteSituatiaNoua(plan({ situatii: [{ ...s1, stare: "trimisa", trimisa: "2026-10-02T12:00:00.000Z" }] }))).toMatch(/așteaptă aprobarea/);
+    expect(situatieInAsteptare(plan({ situatii: [s1] }))?.id).toBe("a");
+    expect(opresteSituatiaNoua(plan({ situatii: [{ ...s1, stare: "aprobata" }] }))).toBeNull();
+    expect(opresteSituatiaNoua(plan({ inchis: "2026-10-05T12:00:00.000Z" }))).toMatch(/închis/);
+  });
+
+  it("aprobarea ia cantitățile clientului, tăiate; o dată aprobată, nu se mai aprobă", () => {
+    const s1 = { ...situatieNoua(plan(), "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 40, 2: 4 } };
+    const p = plan({ situatii: [s1] });
+    const a = aprobaSituatia(p, "a", { 1: 35, 2: 4 }, "2026-10-03T12:00:00.000Z");
+    if (typeof a === "string") throw new Error(a);
+    expect(a).toMatchObject({ stare: "aprobata", cantitati: { 1: 35, 2: 4 }, aprobata: "2026-10-03T12:00:00.000Z", trimisa: "2026-10-03T12:00:00.000Z" });
+    expect(eAprobata(a)).toBe(true);
+    expect(totalSituatie({ ...p, situatii: [a] }, a).curent.lucrari).toBe(bani(35 * 25.68 + 4 * 76.43));
+    expect(aprobaSituatia({ ...p, situatii: [a] }, "a", { 1: 1 }, "2026-10-04T12:00:00.000Z")).toMatch(/deja aprobată/);
+    expect(aprobaSituatia(p, "a", { 1: -1 }, "2026-10-04T12:00:00.000Z")).toMatch(/pozitive/);
+    expect(aprobaSituatia(p, "nu-e", { 1: 1 }, "2026-10-04T12:00:00.000Z")).toMatch(/nu mai există/);
+  });
+
+  it("materialul pus într-o situație: pe material, fără mărci, fără ce s-a anulat", () => {
+    const articol = articolDin({ sistem: "vata_minerala", grosime_mm: 50, rand: 114 });
+    const zi = "2026-10-03T12:00:00.000Z";
+    const m: Miscare[] = [
+      { id: "c1", data: zi, tip: "consum", articol: articolDin({ sistem: "vata_minerala", grosime_mm: 50, rand: 114 }, "Rockwool"), cantitate: 30, din: "S-1", situatieId: "a" },
+      { id: "c2", data: zi, tip: "consum", articol: articolDin({ sistem: "vata_minerala", grosime_mm: 50, rand: 114 }, "Isover"), cantitate: 5.5, din: "S-1", situatieId: "a" },
+      { id: "c3", data: zi, tip: "consum", articol, cantitate: 9, din: "S-1", situatieId: "b" },
+      { id: "c4", data: zi, tip: "consum", articol, cantitate: 2, din: "S-1", situatieId: "a" },
+      { id: "c4-x", data: zi, tip: "consum", articol, cantitate: 2, din: "S-1", situatieId: "a", anuleaza: "c4" },
+    ];
+    expect(consumSituatie(m, "a")).toEqual([{ cheie: articol.cheie, articol: expect.objectContaining({ cheie: articol.cheie }), cantitate: 35.5 }]);
+    expect(consumSituatie(m, "a")[0]!.articol.marca).toBeUndefined();
+  });
 });
 
 describe("situația nouă scurtă (planul UX, Faza 4)", () => {
@@ -155,15 +203,42 @@ describe("situațiile de lucrări", () => {
     expect(v.total).toBe(bani(376.6 - v.discount));
   });
 
-  it("situația descărcată are pozițiile și totalurile", async () => {
+  it("recepția are pozițiile, prețurile, totalurile și foaia Consum", async () => {
+    const p0 = plan();
+    const s = { ...situatieNoua(p0, "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 50 }, stare: "aprobata" as const, aprobata: "2026-10-03T12:00:00.000Z" };
+    const articol = articolDin({ sistem: "vata_minerala", grosime_mm: 50, rand: 114 });
+    const pus = [{ cheie: articol.cheie, articol, cantitate: 51.2 }];
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await registruSituatie({ ...p0, situatii: [s] }, s, "receptie", pus));
+    const ws = wb.worksheets[0]!;
+    expect(String(ws.getCell("A1").value)).toContain("SITUATIE DE LUCRARI NR. 1");
+    expect(String(ws.getCell("A1").value)).toContain("RECEPTIE");
+    expect(String(ws.getCell("A8").value)).toContain("03.10.2026");
+    expect(ws.getCell("E10").value).toBe(p0.pozitii[0]!.pretUnitar);
+    expect(ws.getCell("G10").value).toBe(50);
+    expect(ws.getCell("I10").value).toBe(1284);
+    const wc = wb.getWorksheet("Consum")!;
+    expect(String(wc.getCell("A4").value)).toContain("Vată minerală 50 mm");
+    expect(wc.getCell("B4").value).toBe(51.2);
+  });
+
+  it("situația pentru aprobare n-are niciun preț, doar ce s-a executat acum, și coloana „Aprobat”", async () => {
     const p0 = plan();
     const s = { ...situatieNoua(p0, "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 50 } };
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(await registruSituatie({ ...p0, situatii: [s] }, s));
+    await wb.xlsx.load(await registruSituatie({ ...p0, situatii: [s] }, s, "aprobare"));
     const ws = wb.worksheets[0]!;
-    expect(String(ws.getCell("A1").value)).toContain("SITUATIE DE LUCRARI NR. 1");
-    expect(ws.getCell("G9").value).toBe(50);
-    expect(ws.getCell("I9").value).toBe(1284);
+    expect(String(ws.getCell("A1").value)).toContain("SPRE APROBARE");
+    expect(ws.getRow(9).values).toContain("Aprobat");
+    expect(ws.getCell("F10").value).toBe(50);
+    const pozitii = p0.pozitii.filter((x) => s.cantitati[x.nr as 1]);
+    expect(ws.rowCount).toBeGreaterThanOrEqual(10 + pozitii.length - 1);
+    // Nicio celulă cu prețul unitar sau cu valoarea, oriunde pe foaie.
+    const numere: number[] = [];
+    ws.eachRow((r) => r.eachCell((c) => { if (typeof c.value === "number") numere.push(c.value); }));
+    expect(numere).not.toContain(p0.pozitii[0]!.pretUnitar);
+    expect(numere).not.toContain(1284);
+    expect(wb.worksheets).toHaveLength(1);
   });
 });
 

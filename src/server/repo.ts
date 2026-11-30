@@ -15,7 +15,7 @@ import {
   santier, situatie,
 } from "../db/schema.js";
 import { ceSeSterge, type Stergere, type TintaStergere } from "../../web/stergere.js";
-import type { Situatie, PlanSantier } from "../lucrari/situatii.js";
+import { aprobaSituatia, eAprobata, opresteSituatiaNoua, valideazaSituatie, type Situatie, type PlanSantier, type StareSituatie } from "../lucrari/situatii.js";
 import { valideazaMiscare, type Ambalaj, type Miscare } from "../stoc/registru.js";
 import type { Categorie } from "../stoc/necesar.js";
 import { anuleazaConsumSituatie, consumDinSituatie } from "../stoc/consum.js";
@@ -58,6 +58,9 @@ async function planuri(tx: Baza): Promise<PlanSantier[]> {
     situatii: sit.filter((x) => x.santierId === s.id).map((x): Situatie => ({
       id: x.id, nr: x.nr, data: iso(x.data), cantitati: x.cantitati as Record<number, number>,
       ...(x.nota ? { nota: x.nota } : {}),
+      stare: x.stare as StareSituatie,
+      ...(x.trimisaLa ? { trimisa: iso(x.trimisaLa) } : {}),
+      ...(x.aprobataLa ? { aprobata: iso(x.aprobataLa) } : {}),
     })),
   }));
 }
@@ -390,11 +393,11 @@ export async function stergeSantier(tx: Baza, id: string): Promise<void> {
 }
 
 /**
- * Situatia noua si, in aceeasi tranzactie, consumul ei (Faza 6): calculat aici,
- * din planul, necesarul si miscarile din baza (`consumDinSituatie`), cu id-uri
- * facute din situatie, deci aceleasi ca in browser. Intoarce cate miscari de
- * consum s-au scris. La mutarea din browser (`consum: false`) consumul se
- * completeaza la final, dupa miscari (`muta`).
+ * Situatia noua. Din 30 noiembrie 2026 (0020) pleaca `de_trimis`, fara consum:
+ * consumul se scrie la aprobare (`aprobaSituatie`). Situatiile mutate din
+ * browser (`muta`) n-au stare, deci sunt aprobate, ca inainte; consumul lor se
+ * completeaza la final, dupa miscari (`consum: false`). Intoarce cate miscari de
+ * consum s-au scris.
  */
 export async function adaugaSituatie(
   tx: Baza, ctx: Context, santierId: string, s: Situatie, o: { consum: boolean } = { consum: true },
@@ -403,19 +406,78 @@ export async function adaugaSituatie(
   if (inchis) throw new Refuz(409, `Șantierul ${inchis} e închis: nu mai primește situații.`);
   const plan = (await planuri(tx)).find((p) => p.id === santierId);
   if (!plan) throw new Refuz(404, "Șantierul nu e pe server.");
-  // Cantitățile sunt pe pozițiile planului: o poziție inventată ar intra în situație și în consum.
-  const pozitii = new Set(plan.pozitii.map((p) => String(p.nr)));
-  const straina = Object.keys(s.cantitati).find((k) => !pozitii.has(k));
-  if (straina) throw new Refuz(400, `Poziția ${straina} nu e în planul șantierului.`);
+  pozitiiDinPlan(plan, s);
   const [ultima] = await tx.select({ v: max(situatie.nr) }).from(situatie).where(eq(situatie.santierId, santierId));
   if (s.nr !== (ultima?.v ?? 0) + 1) {
     throw new Refuz(409, `Situația ${s.nr} nu urmează după ultima de pe server (${ultima?.v ?? 0}): a scris-o cineva între timp. Ecranul arată acum ce e pe server.`);
   }
+  const opreste = opresteSituatiaNoua(plan);
+  if (opreste) throw new Refuz(409, opreste);
+  const stare = s.stare ?? "aprobata";
   await tx.insert(situatie).values({
     tenantId: ctx.tenantId, santierId, nr: s.nr, id: s.id, data: new Date(s.data), cantitati: s.cantitati,
-    nota: s.nota ?? null, creatDe: ctx.utilizatorId,
+    nota: s.nota ?? null, creatDe: ctx.utilizatorId, stare,
+    trimisaLa: s.trimisa ? new Date(s.trimisa) : null, aprobataLa: s.aprobata ? new Date(s.aprobata) : null,
   });
-  return o.consum ? scrieConsum(tx, ctx, santierId, s) : 0;
+  return o.consum && stare === "aprobata" ? scrieConsum(tx, ctx, santierId, { ...s, stare }) : 0;
+}
+
+/** Cantitățile sunt pe pozițiile planului: o poziție inventată ar intra în situație și în consum. */
+function pozitiiDinPlan(plan: PlanSantier, s: Pick<Situatie, "cantitati">): void {
+  const pozitii = new Set(plan.pozitii.map((p) => String(p.nr)));
+  const straina = Object.keys(s.cantitati).find((k) => !pozitii.has(k));
+  if (straina) throw new Refuz(400, `Poziția ${straina} nu e în planul șantierului.`);
+}
+
+/** Situația care așteaptă, cu numărul și id-ul văzute de om; altfel 409, cu motivul. */
+async function inAsteptare(tx: Baza, santierId: string, nr: number, id: string): Promise<{ plan: PlanSantier; s: Situatie }> {
+  const inchis = await santierInchis(tx, [santierId]);
+  if (inchis) throw new Refuz(409, `Șantierul ${inchis} e închis: situațiile lui nu se mai schimbă.`);
+  const plan = (await planuri(tx)).find((p) => p.id === santierId);
+  const s = plan?.situatii.find((x) => x.nr === nr);
+  if (!plan || !s || s.id !== id) throw new Refuz(409, `Situația ${nr} s-a schimbat pe server între timp. Ecranul arată acum ce e pe server.`);
+  if (eAprobata(s)) throw new Refuz(409, `Situația ${nr} e deja aprobată: nu se mai schimbă.`);
+  return { plan, s };
+}
+
+/** Cantitățile, nota și data unei situații încă neaprobate. */
+export async function schimbaSituatie(
+  tx: Baza, santierId: string, nr: number, id: string, x: Pick<Situatie, "cantitati" | "data" | "nota">,
+): Promise<void> {
+  const { plan, s } = await inAsteptare(tx, santierId, nr, id);
+  pozitiiDinPlan(plan, x);
+  const problema = valideazaSituatie(plan, { ...s, ...x });
+  if (problema) throw new Refuz(400, problema);
+  await tx.update(situatie).set({ cantitati: x.cantitati, data: new Date(x.data), nota: x.nota ?? null })
+    .where(and(eq(situatie.santierId, santierId), eq(situatie.nr, nr)));
+}
+
+/** A plecat spre aprobare. Retrimisă pe una deja trimisă, nu schimbă ziua. */
+export async function trimiteSituatie(tx: Baza, santierId: string, nr: number, id: string, cand: string): Promise<void> {
+  const { s } = await inAsteptare(tx, santierId, nr, id);
+  if (s.stare === "trimisa") return;
+  await tx.update(situatie).set({ stare: "trimisa", trimisaLa: new Date(cand) })
+    .where(and(eq(situatie.santierId, santierId), eq(situatie.nr, nr)));
+}
+
+/**
+ * Clientul a aprobat-o, cu cantitățile lui (tăiate sau nu). Starea și consumul
+ * intră în aceeași tranzacție; retrimisă pe una deja aprobată, nu face nimic.
+ */
+export async function aprobaSituatie(
+  tx: Baza, ctx: Context, santierId: string, nr: number, id: string, cantitati: Record<number, number>, cand: string,
+): Promise<number> {
+  const plan = (await planuri(tx)).find((p) => p.id === santierId);
+  const deja = plan?.situatii.find((x) => x.nr === nr && x.id === id);
+  if (deja && eAprobata(deja)) return 0;
+  const { plan: p } = await inAsteptare(tx, santierId, nr, id);
+  pozitiiDinPlan(p, { cantitati });
+  const noua = aprobaSituatia(p, id, cantitati, cand);
+  if (typeof noua === "string") throw new Refuz(400, noua);
+  await tx.update(situatie).set({
+    cantitati: noua.cantitati, stare: "aprobata", aprobataLa: new Date(noua.aprobata!), trimisaLa: new Date(noua.trimisa!),
+  }).where(and(eq(situatie.santierId, santierId), eq(situatie.nr, nr)));
+  return scrieConsum(tx, ctx, santierId, noua);
 }
 
 /** Consumul situatiei `s` (deja in baza): diferenta fata de ce au scris situatiile de dinainte. */
@@ -682,7 +744,8 @@ export async function muta(tx: Baza, ctx: Context, d: Mutare): Promise<RezultatM
   // in browser are aceleasi id-uri si nu se dubleaza; o situatie de dinainte de
   // Faza 6 isi primeste consumul acum, pe stocul mutat.
   for (const p of d.planuri) {
-    const ultima = p.situatii.at(-1);
+    // Consumul e al situațiilor aprobate (0020): cea care așteaptă îl scrie la aprobare.
+    const ultima = p.situatii.filter(eAprobata).at(-1);
     if (ultima) await scrieConsum(tx, ctx, p.id, ultima);
   }
   return r;

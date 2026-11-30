@@ -9,15 +9,17 @@
  */
 import { esc, eur, stare, tabel } from "./tip.js";
 import {
-  citesteDepozit, citestePlanuri, idNou, inchideSantier, puneComanda, salveazaSituatie, scrieDepozit, stergeUltimaSituatie,
+  aprobaSituatiaPe, citesteDepozit, citestePlanuri, idNou, inchideSantier, puneComanda, salveazaSituatie, schimbaSituatia,
+  scrieDepozit, stergeUltimaSituatie, trimiteSituatia,
 } from "../date.js";
 import { consumPlan } from "../consum-vizual.js";
-import { dinMarci } from "../../src/stoc/consum.js";
+import { consumSituatie, dinMarci } from "../../src/stoc/consum.js";
+import { numeArticol } from "../stoc-vizual.js";
 import { depozite, ramasPeNecesar } from "../materiale.js";
 import { alegereNoua, aplicaComanda, ecranComanda, schimbaAlegerea, type AlegereComanda } from "../comanda-lipsa.js";
 import { cardNecesar, cifra } from "../stoc-vizual.js";
 import { descarca } from "../descarca.js";
-import { numeSituatie, registruSituatie } from "../situatie.js";
+import { numeSituatie, registruSituatie, type FelSituatie } from "../situatie.js";
 import { preiaSituatie } from "../predare.js";
 import { citesteInceputa, refaPePlan, tineSituatia, uitaSituatia } from "../situatie-local.js";
 import { pastreazaCursorul, numarScris } from "../celula.js";
@@ -25,7 +27,7 @@ import type { Potrivire } from "../../src/lucrari/potrivire.js";
 import { cifreInchidere, materialSantier, valideazaInchidere } from "../../src/lucrari/inchidere.js";
 import { cardInchis, cardMaterial, formularInchidere, randuriInchidere, restulPeSantier } from "../inchidere-vizual.js";
 import {
-  progresPlan, randuriSituatie, situatieNoua, totalSituatie, valideazaSituatie, vedereSituatie,
+  opresteSituatiaNoua, progresPlan, randuriSituatie, situatieNoua, stareSituatie, totalSituatie, valideazaSituatie, vedereSituatie,
   type PlanSantier, type Situatie,
 } from "../../src/lucrari/situatii.js";
 import { PIERDERI_IMPLICITE, PRAG_TUB_MM, type Pierderi } from "../../src/stoc/necesar.js";
@@ -55,6 +57,11 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   let planuri = citestePlanuri();
   let fila: FilaSantier = opt.fila;
   let inLucru: Situatie | null = null;
+  /**
+   * Ce face formularul: o situație nouă, una neaprobată schimbată, sau aprobarea
+   * clientului (cantitățile lui, tăiate sau nu). Doar cea nouă se ține în browser.
+   */
+  let mod: "noua" | "modifica" | "aproba" = "noua";
   let eroare = "";
   let mesaj = "";
   /** Ce a facut ultima salvare (consumul scris): informatie, nu eroare. */
@@ -79,8 +86,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
 
   const venita = preiaSituatie();
   const tinta = venita && venita.plan === opt.plan ? plan() : undefined;
-  if (venita && tinta?.inchis) {
-    mesaj = "Șantierul e închis: nu mai primește situații de lucrări.";
+  if (venita && tinta && opresteSituatiaNoua(tinta)) {
+    fila = "situatii";
+    mesaj = `${opresteSituatiaNoua(tinta)} Măsurătorile din poze nu s-au pus încă în nicio situație: încarcă-le din nou după aprobare.`;
   } else if (venita && tinta) {
     fila = "situatii";
     inLucru = {
@@ -104,6 +112,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
    */
   function tine(): void {
     const inainte = !!citesteInceputa(opt.plan);
+    if (mod !== "noua") return;
     if (inLucru) tineSituatia(opt.plan, inLucru, dinPoze, new Date().toISOString());
     else uitaSituatia(opt.plan);
     if (inainte !== !!citesteInceputa(opt.plan)) opt.laSchimbare();
@@ -123,7 +132,10 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   }
 
   function panouSituatii(p: PlanSantier): string {
-    const butoane = p.inchis || inLucru ? "" : `<div class="mat-actiuni">
+    const opreste = opresteSituatiaNoua(p);
+    const butoane = p.inchis || inLucru ? "" : opreste
+      ? `<p class="hint" style="margin:0">${esc(opreste)}</p>`
+      : `<div class="mat-actiuni">
       <button type="button" class="secundar" data-act="situatie-noua">Situație nouă</button>
       <a class="secundar " href="#/masuratori/${encodeURIComponent(p.id)}/situatie">Situație din poze</a>
     </div>`;
@@ -198,23 +210,54 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     </section>`;
   }
 
+  /**
+   * Situațiile, cu drumul fiecăreia (0020): de trimis → trimisă spre aprobare →
+   * aprobată, cu un singur pas de făcut pe rând. Fără bani merge la client
+   * înainte de aprobare; recepția, cu bani, după.
+   */
   function istoric(p: PlanSantier): string {
+    const miscari = citesteDepozit().miscari;
+    const azi = Date.now();
     const randuri = p.situatii.map((s, i) => {
       const t = totalSituatie(p, s);
       const ultima = i === p.situatii.length - 1;
+      const st = stareSituatie(s);
+      const id = esc(s.id);
+      const descarca = (fel: FelSituatie, text: string, cls = "secundar") =>
+        `<button type="button" class="${cls}" data-act="descarca" data-fel="${fel}" data-id="${id}">${text}</button>`;
+      const zile = s.trimisa ? Math.floor((azi - new Date(s.trimisa).getTime()) / 86_400_000) : 0;
+      const starea = st === "aprobata"
+        ? stare(s.aprobata ? `aprobată pe ${zi(s.aprobata)}` : "aprobată", "ok")
+        : st === "trimisa"
+          ? `${stare("așteaptă aprobarea", "atentie")}<br><span class="hint">trimisă pe ${esc(zi(s.trimisa!))}${zile >= 1 ? `, de ${zile === 1 ? "o zi" : `${zile} zile`}` : ""}</span>`
+          : stare("de trimis la client", "atentie");
+      const pasi = p.inchis ? [descarca(st === "aprobata" ? "receptie" : "aprobare", "Descarcă")]
+        : st === "de_trimis" ? [
+          descarca("aprobare", "Descarcă pentru aprobare"),
+          `<button type="button" class="primar" data-act="trimisa" data-id="${id}">Am trimis-o</button>`,
+          `<button type="button" class="secundar" data-act="modifica" data-id="${id}">Modifică</button>`,
+        ] : st === "trimisa" ? [
+          `<button type="button" class="primar" data-act="aproba" data-id="${id}">A aprobat-o</button>`,
+          descarca("aprobare", "Descarcă pentru aprobare"),
+        ] : [descarca("receptie", "Descarcă recepția")];
+      if (ultima && !p.inchis) pasi.push(`<button type="button" class="legatura pericol" data-act="scoate-situatie">Șterge</button>`);
+      const pus = st === "aprobata" ? consumSituatie(miscari, s.id) : [];
+      const material = pus.length === 0 ? "" : `<br><span class="hint">Material pus: ${pus.map((m) =>
+        `${esc(numeArticol(m.articol))} ${cant(m.cantitate, m.articol.um === "m2" ? "m²" : "ml")}`).join("; ")}</span>`;
       return `<tr>
-        <td><b>Situația ${s.nr}</b> · ${esc(zi(s.data))}${s.nota ? `<br><span class="hint">${esc(s.nota)}</span>` : ""}</td>
+        <td><b>Situația ${s.nr}</b> · ${esc(zi(s.data))}${s.nota ? `<br><span class="hint">${esc(s.nota)}</span>` : ""}${material}</td>
+        <td>${starea}</td>
         <td class="n">${eur(t.curent.total)}</td>
         <td class="n">${eur(t.cumulat.total)}</td>
-        <td class="fix"><button type="button" class="secundar" data-act="descarca" data-id="${esc(s.id)}">Descarcă</button>${
-          ultima && !p.inchis ? ` <button type="button" class="legatura pericol" data-act="scoate-situatie">Șterge</button>` : ""}</td>
+        <td class="fix"><div class="imp-formular-butoane" style="margin:0">${pasi.join("")}</div></td>
       </tr>`;
     });
     return `<section class="imp-card"><h2>Situații de lucrări</h2>
       ${p.situatii.length === 0
         ? `<p class="hint" style="margin:0 0 12px">Nicio situație încă. O situație spune cât s-a executat într-o
-          perioadă; valoarea e cantitatea × prețul din ofertă.</p>`
-        : tabel(["Situația", "În perioadă", "Cumulat", ""], randuri, ["", "n", "n", ""])}
+          perioadă. Pleacă întâi fără prețuri la client, spre aprobare; după ce o aprobă, descarci recepția, cu prețurile
+          din ofertă.</p>`
+        : tabel(["Situația", "Starea", "În perioadă", "Cumulat", ""], randuri, ["", "", "n", "n", ""])}
     </section>`;
   }
 
@@ -266,7 +309,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     const cuTitluri = v.grupuri.some((g) => g.titlu !== null);
     const tabele = v.grupuri.map((g) => {
       const randuri = g.randuri.map((x) => `<tr>
-        <td>${x.poz.nr}. ${esc(x.poz.denumire)}</td>
+        <td>${x.poz.nr}. ${esc(x.poz.denumire)}<br><span class="hint">${eur(x.poz.pretUnitar)}${x.poz.um ? ` / ${esc(x.poz.um)}` : ""}</span></td>
         <td class="n">${cant(x.anterior, x.poz.um)} din ${cant(x.poz.cantitate, x.poz.um)}</td>
         <td class="n"><input name="cant-${x.poz.nr}" type="text" inputmode="decimal" min="0" step="any"
           value="${x.curent || ""}" aria-label="Executat acum, poziția ${x.poz.nr}" style="width:100%;max-width:9rem" />${
@@ -287,11 +330,17 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
 
   function formularSituatie(p: PlanSantier, s: Situatie): string {
     const t = totalSituatie(p, s);
+    const titlu = mod === "aproba" ? `Aprobarea situației nr. ${s.nr}` : `Situația nr. ${s.nr}`;
+    const explica = mod === "aproba"
+      ? `Scrie cantitățile aprobate de client. Unde a tăiat, schimbă cifra; unde a aprobat tot, las-o așa. După „Aprobă”
+        situația nu se mai schimbă, iar materialul pus se scade de pe șantier.`
+      : `Scrie cât s-a executat în perioada asta (din pozele și notițele de pe șantier). Aici sunt doar pozițiile care mai
+        au de executat. „Tot restul” pune la toate pozițiile goale ce a mai rămas din ofertă. Situația pleacă întâi fără
+        prețuri la client, spre aprobare.`;
+    const salveaza = mod === "aproba" ? "Aprobă" : mod === "modifica" ? "Salvează schimbările" : "Salvează";
     return `<form class="imp-card" id="situatie">
-      <h2>Situația nr. ${s.nr}</h2>
-      <p class="hint" style="margin:0 0 12px">Scrie cât s-a executat în perioada asta (din pozele și notițele de pe
-        șantier). Aici sunt doar pozițiile care mai au de executat. „Tot restul” pune la toate pozițiile goale ce a
-        mai rămas din ofertă.</p>
+      <h2>${titlu}</h2>
+      <p class="hint" style="margin:0 0 12px">${explica}</p>
       <div class="imp-campuri">
         <label>Data situației<input name="data" type="date" value="${s.data.slice(0, 10)}" required /></label>
         <label>Notă (perioada, zona)<input name="nota" value="${esc(s.nota ?? "")}" autocomplete="off" /></label>
@@ -303,8 +352,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         <span>cumulat ${eur(t.cumulat.total)}</span></p>
       ${eroare ? `<p class="alerta" role="alert">${esc(eroare)}</p>` : ""}
       <div class="imp-formular-butoane">
-        <button type="submit" class="primar">Salvează</button>
-        <button type="button" class="secundar" data-act="tot-restul">Tot restul</button>
+        <button type="submit" class="primar">${salveaza}</button>
+        ${mod === "aproba" ? "" : `<button type="button" class="secundar" data-act="tot-restul">Tot restul</button>`}
         <button type="button" class="secundar" data-act="renunta">Renunță</button>
       </div>
     </form>`;
@@ -390,8 +439,27 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     mesaj = "";
     info = "";
     switch (b.dataset["act"]) {
-      case "situatie-noua": if (p && !p.inchis) { inLucru = situatieNoua(p, idNou(), new Date().toISOString()); eroare = ""; cauta = ""; arataTerminate = false; } break;
-      case "renunta": inLucru = null; dinPoze = null; eroare = ""; cauta = ""; arataTerminate = false; break;
+      case "situatie-noua": deschideNoua(p); break;
+      case "renunta": inLucru = null; dinPoze = null; eroare = ""; cauta = ""; arataTerminate = false; mod = "noua"; break;
+      case "modifica":
+      case "aproba": {
+        const s = p?.situatii.find((x) => x.id === b.dataset["id"]);
+        if (!p || !s || inLucru) return;
+        mod = b.dataset["act"] === "aproba" ? "aproba" : "modifica";
+        inLucru = structuredClone(s);
+        dinPoze = null; eroare = ""; cauta = ""; arataTerminate = false;
+        deseneaza();
+        root.querySelector<HTMLInputElement>("#situatie input[name^='cant-']")?.focus();
+        return;
+      }
+      case "trimisa": {
+        if (!p) return;
+        mesaj = trimiteSituatia(p.id, b.dataset["id"]!) ?? "";
+        planuri = citestePlanuri();
+        if (!mesaj) info = "Situația e trimisă spre aprobare. Când o aprobă clientul, apasă „A aprobat-o”.";
+        opt.laSchimbare();
+        break;
+      }
       case "arata-terminate": {
         const f = root.querySelector<HTMLFormElement>("#situatie");
         if (f) citesteFormular(f);
@@ -435,7 +503,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       case "descarca": {
         const s = p?.situatii.find((x) => x.id === b.dataset["id"]);
         if (!p || !s) return;
-        void registruSituatie(p, s).then((buf) => descarca(buf, numeSituatie(p, s)));
+        const fel: FelSituatie = b.dataset["fel"] === "aprobare" ? "aprobare" : "receptie";
+        const pus = fel === "receptie" ? consumSituatie(citesteDepozit().miscari, s.id) : [];
+        void registruSituatie(p, s, fel, pus).then((buf) => descarca(buf, numeSituatie(p, s, fel)));
         return;
       }
       case "arata-gata": desfacut = !desfacut; break;
@@ -555,17 +625,29 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     citesteFormular(f);
     const problema = valideazaSituatie(p, inLucru);
     if (problema) { eroare = problema; deseneaza(); return; }
-    // Situatia scrie si consumul de material (Faza 6).
-    const r = salveazaSituatie(p.id, inLucru);
-    if ("eroare" in r) { eroare = r.eroare; deseneaza(); return; }
+    // Nouă: pleacă de trimis, fără consum. Aprobată: scrie consumul de material (0020).
+    const nr = inLucru.nr;
+    if (mod === "aproba") {
+      const r = aprobaSituatiaPe(p.id, inLucru.id, inLucru.cantitati);
+      if ("eroare" in r) { eroare = r.eroare; deseneaza(); return; }
+      info = `Situația nr. ${nr} e aprobată: descarcă recepția.${r.consum ? ` S-a scăzut de pe șantier materialul pus (${r.consum === 1 ? "un material" : `${r.consum} materiale`}).` : ""}`;
+    } else if (mod === "modifica") {
+      const r = schimbaSituatia(p.id, inLucru);
+      if (r) { eroare = r; deseneaza(); return; }
+      info = `Situația nr. ${nr} e schimbată.`;
+    } else {
+      const r = salveazaSituatie(p.id, inLucru);
+      if ("eroare" in r) { eroare = r.eroare; deseneaza(); return; }
+      info = `Situația nr. ${nr} e salvată. Descarc-o pentru aprobare, trimite-o clientului, apoi apasă „Am trimis-o”.`;
+      uitaSituatia(p.id);
+    }
     planuri = citestePlanuri();
-    info = r.consum ? `Situația a scris consumul pe ${r.consum === 1 ? "un material" : `${r.consum} materiale`}.` : "";
+    mod = "noua";
     inLucru = null;
     dinPoze = null;
     eroare = "";
     cauta = "";
     arataTerminate = false;
-    uitaSituatia(p.id);
     deseneaza();
     opt.laSchimbare();
   });
@@ -588,13 +670,22 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     opt.laSchimbare();
   }
 
+  /** „Situație nouă”: doar când nu așteaptă alta aprobarea; altfel spune de ce. */
+  function deschideNoua(p: PlanSantier | undefined): void {
+    if (!p || inLucru) return;
+    const opreste = opresteSituatiaNoua(p);
+    if (opreste) { mesaj = opreste; return; }
+    mod = "noua";
+    inLucru = situatieNoua(p, idNou(), new Date().toISOString());
+    eroare = ""; cauta = ""; arataTerminate = false;
+  }
+
   deseneaza();
   return {
     arata: (f) => { fila = f; mesaj = ""; info = ""; comanda = null; deseneaza(); },
     situatieNoua: () => {
-      const p = plan();
       fila = "situatii";
-      if (p && !p.inchis && !inLucru) { inLucru = situatieNoua(p, idNou(), new Date().toISOString()); eroare = ""; cauta = ""; arataTerminate = false; }
+      deschideNoua(plan());
       deseneaza();
       root.querySelector<HTMLInputElement>("#situatie input[name^='cant-']")?.focus();
     },

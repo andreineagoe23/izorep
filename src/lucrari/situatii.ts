@@ -39,6 +39,15 @@ export interface PozitiePlan {
   zona?: string;
 }
 
+/**
+ * Drumul unei situatii (demo-ul din 16 noiembrie 2026, N2): intai pleaca FARA
+ * BANI la seful de lucrari al clientului, care o aproba (uneori taind din
+ * cantitati), apoi din ea se face RECEPTIA, cu bani. Cat nu e aprobata,
+ * cantitatile se schimba; aprobata, nu mai. Consumul de material se scrie la
+ * aprobare: o ciorna nu misca stocul.
+ */
+export type StareSituatie = "de_trimis" | "trimisa" | "aprobata";
+
 export interface Situatie {
   id: string;
   /** 1, 2, 3 … in ordinea emiterii. */
@@ -48,6 +57,45 @@ export interface Situatie {
   /** Cantitatea executata IN PERIOADA, pe numarul pozitiei. Lipsa = 0. */
   cantitati: Record<number, number>;
   nota?: string;
+  /** Lipsa = aprobata: situatiile de dinainte de 30 noiembrie 2026 erau deja facturabile. */
+  stare?: StareSituatie;
+  /** ISO, cand a plecat spre aprobare. */
+  trimisa?: string;
+  /** ISO, cand a aprobat-o clientul. */
+  aprobata?: string;
+}
+
+export const stareSituatie = (s: Situatie): StareSituatie => s.stare ?? "aprobata";
+export const eAprobata = (s: Situatie): boolean => stareSituatie(s) === "aprobata";
+
+/**
+ * Situatia care asteapta (de trimis sau trimisa), daca exista. Una singura:
+ * urmatoarea se face dupa ce asta e aprobata, altfel cumulatul situatiei noi
+ * ar sta pe cantitati care se mai pot taia.
+ */
+export const situatieInAsteptare = (plan: PlanSantier): Situatie | undefined =>
+  plan.situatii.find((s) => !eAprobata(s));
+
+/** De ce nu se poate face o situatie noua; null = se poate. */
+export function opresteSituatiaNoua(plan: PlanSantier): string | null {
+  if (plan.inchis) return "Șantierul e închis: nu mai primește situații de lucrări.";
+  const a = situatieInAsteptare(plan);
+  if (!a) return null;
+  return stareSituatie(a) === "de_trimis"
+    ? `Situația nr. ${a.nr} nu e trimisă încă la client. Trimite-o și așteaptă aprobarea înainte de una nouă.`
+    : `Situația nr. ${a.nr} așteaptă aprobarea clientului. Situația următoare se face după ce o aprobă.`;
+}
+
+/**
+ * Situatia cu cantitatile aprobate de client. Doar cea care asteapta; cantitatile
+ * trec prin aceleasi verificari ca la salvare.
+ */
+export function aprobaSituatia(plan: PlanSantier, id: string, cantitati: Record<number, number>, cand: string): Situatie | string {
+  const s = plan.situatii.find((x) => x.id === id);
+  if (!s) return "Situația nu mai există.";
+  if (eAprobata(s)) return `Situația nr. ${s.nr} e deja aprobată.`;
+  const noua: Situatie = { ...s, cantitati, stare: "aprobata", aprobata: cand, ...(s.trimisa ? {} : { trimisa: cand }) };
+  return valideazaSituatie(plan, noua) ?? noua;
 }
 
 export interface PlanSantier {
@@ -153,9 +201,9 @@ export function totalSituatie(plan: PlanSantier, situatie: Situatie): { curent: 
   };
 }
 
-/** Situatia urmatoare, goala. */
+/** Situatia urmatoare, goala, de trimis spre aprobare. */
 export const situatieNoua = (plan: PlanSantier, id: string, data: string): Situatie => ({
-  id, nr: (plan.situatii.at(-1)?.nr ?? 0) + 1, data, cantitati: {},
+  id, nr: (plan.situatii.at(-1)?.nr ?? 0) + 1, data, cantitati: {}, stare: "de_trimis",
 });
 
 /** De ce nu se poate salva situatia; null = se poate. */

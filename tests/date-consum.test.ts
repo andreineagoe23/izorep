@@ -49,11 +49,18 @@ beforeEach(() => {
 const toata = { id: "s1", nr: 1, data: "2026-10-11T12:00:00.000Z", cantitati: { 1: 40 } };
 
 describe("situația și consumul ei, în web/date.ts", () => {
-  it("pe server: pleacă doar situația; copia are consumul; ștearsă, pleacă DELETE și copia are storno-ul", async () => {
+  it("pe server: salvată pleacă fără consum; aprobată, copia are consumul; ștearsă, pleacă DELETE și copia are storno-ul", async () => {
     server = true;
     const d = await import("../web/date.js");
     expect(await d.porneste()).toBe("server");
-    expect(d.salveazaSituatie("S-1", toata)).toEqual({ consum: 1 });
+    expect(d.salveazaSituatie("S-1", toata)).toEqual({ consum: 0 });
+    expect(d.citesteDepozit().miscari.filter((m) => m.situatieId === "s1")).toHaveLength(0);
+    // Cât nu e aprobată, o situație nouă nu se poate face.
+    expect(d.salveazaSituatie("S-1", { ...toata, id: "s2", nr: 2 })).toEqual({ eroare: expect.stringContaining("nu e trimisă") });
+    expect(d.trimiteSituatia("S-1", "s1")).toBeNull();
+    expect(d.citestePlanuri()[0]!.situatii[0]!.stare).toBe("trimisa");
+    expect(d.aprobaSituatiaPe("S-1", "s1", toata.cantitati)).toEqual({ consum: 1 });
+    expect(d.schimbaSituatia("S-1", toata)).toMatch(/aprobată/);
     const consum = d.citesteDepozit().miscari.filter((m) => m.situatieId === "s1");
     expect(consum.map((m) => [m.cantitate, m.din])).toEqual([[40, "S-1"]]);
     // O scriere a depozitului din ecran nu retrimite consumul.
@@ -62,7 +69,10 @@ describe("situația și consumul ei, în web/date.ts", () => {
     expect(solduri(d.citesteDepozit().miscari).map((s) => s.cantitate)).toEqual([42]);
     expect(d.citestePlanuri()[0]!.situatii).toEqual([]);
     await new Promise((r) => setTimeout(r, 20));
-    expect(cereri).toEqual(["POST /api/santiere/S-1/situatii", "DELETE /api/santiere/S-1/situatii/1?id=s1"]);
+    expect(cereri).toEqual([
+      "POST /api/santiere/S-1/situatii", "POST /api/santiere/S-1/situatii/1/trimisa", "POST /api/santiere/S-1/situatii/1/aprobata",
+      "DELETE /api/santiere/S-1/situatii/1?id=s1",
+    ]);
   });
 
   it("pe linkul demo: situația și consumul stau în browser, la fel", async () => {
@@ -74,7 +84,13 @@ describe("situația și consumul ei, în web/date.ts", () => {
     const { scrieDepozit } = await import("../web/depozit-local.js");
     scriePlanuri([plan]);
     scrieDepozit(stare().depozit);
-    expect(d.salveazaSituatie("S-1", toata)).toEqual({ consum: 1 });
+    expect(d.salveazaSituatie("S-1", toata)).toEqual({ consum: 0 });
+    // Cât nu e aprobată, cantitățile se schimbă; aprobarea (tăiată de client) scrie consumul.
+    expect(d.schimbaSituatia("S-1", { ...toata, cantitati: { 1: 30 }, nota: "etaj 1" })).toBeNull();
+    expect(d.citestePlanuri()[0]!.situatii[0]).toMatchObject({ cantitati: { 1: 30 }, nota: "etaj 1", stare: "de_trimis" });
+    expect(solduri(d.citesteDepozit().miscari).map((s) => s.cantitate)).toEqual([42]);
+    expect(d.aprobaSituatiaPe("S-1", "s1", toata.cantitati)).toEqual({ consum: 1 });
+    expect(d.citestePlanuri()[0]!.situatii[0]).toMatchObject({ stare: "aprobata", cantitati: toata.cantitati });
     expect(solduri(d.citesteDepozit().miscari).map((s) => s.cantitate)).toEqual([2]);
     expect(d.citestePlanuri()[0]!.situatii).toHaveLength(1);
     expect(d.stergeUltimaSituatie("S-1")).toBeNull();

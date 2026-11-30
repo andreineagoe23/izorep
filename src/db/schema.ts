@@ -426,7 +426,10 @@ export const anexaSantier = pgTable("anexa_santier", {
   doarTenantul("anexa_santier_tenant"),
 ]);
 
-/** Situatia de lucrari. Nu se editeaza; se sterge doar ultima (trigger). */
+/**
+ * Situatia de lucrari. Cat nu e aprobata (`stare`), cantitatile si nota se
+ * schimba; aprobata, nu se mai editeaza. Se sterge doar ultima (trigger, 0020).
+ */
 export const situatie = pgTable("situatie", {
   tenantId: uuid("tenant_id").notNull().references(() => tenant.id, { onDelete: "restrict" }),
   santierId: text("santier_id").notNull(),
@@ -437,6 +440,10 @@ export const situatie = pgTable("situatie", {
   cantitati: jsonb("cantitati").notNull(),
   nota: text("nota"),
   creatDe: uuid("creat_de").references(() => utilizator.id, { onDelete: "set null" }),
+  /** de_trimis | trimisa | aprobata (`StareSituatie`). Cele de dinainte de 0020: aprobata. */
+  stare: text("stare").notNull().default("de_trimis"),
+  trimisaLa: timestamp("trimisa_la", { withTimezone: true }),
+  aprobataLa: timestamp("aprobata_la", { withTimezone: true }),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.santierId, t.nr] }),
   foreignKey({ columns: [t.tenantId, t.santierId], foreignColumns: [santier.tenantId, santier.id] }).onDelete("restrict"),

@@ -93,6 +93,24 @@ describe("„Urmează”: un pas, în ordinea fluxului", () => {
     expect(inchis).toEqual({ text: "Lucrare închisă pe 12.11.2026.", fila: "inchidere" });
   });
 
+  it("situația neaprobată e pasul (0020): de trimis, apoi așteaptă aprobarea; pe Acasă, marcată după o săptămână", () => {
+    const of = { numar: "RAD284", data: "27.05.2026" };
+    // Bate și „Totul e executat”: șantierul nu se închide cu o situație neaprobată.
+    const deTrimis: StareLucrare = { ...baza, oferta: of, santier: { deComandat: 5, progres: 100, asteapta: { nr: 2 } } };
+    expect(urmeaza(deTrimis)).toMatchObject({
+      text: "Situația nr. 2 e de trimis la client, spre aprobare.", fila: "situatii", primar: { eticheta: "Trimite situația" },
+    });
+    const trimisa: StareLucrare = { ...deTrimis, santier: { ...deTrimis.santier!, asteapta: { nr: 2, trimisa: "2026-11-20T09:00:00.000Z" } } };
+    expect(urmeaza(trimisa)).toMatchObject({
+      text: "Situația nr. 2 așteaptă aprobarea clientului (trimisă pe 20.11.2026).", primar: { eticheta: "Notează aprobarea" },
+    });
+    expect(deFacutLucrare(deTrimis, "2026-11-30T09:00:00.000Z")).toMatchObject({ fel: "situatie-de-trimis", grup: "birou", buton: "Trimite situația" });
+    const d = deFacutLucrare(trimisa, "2026-11-30T09:00:00.000Z")!;
+    expect(d).toMatchObject({ fel: "aprobare", grup: "raspuns", zile: 10, intarziat: "Întreabă clientul" });
+    expect(d.text).toBe("Situația nr. 2 așteaptă aprobarea clientului de 10 zile.");
+    expect(deFacutLucrare(trimisa, "2026-11-22T09:00:00.000Z")!.intarziat).toBeUndefined();
+  });
+
   it("filele: ✓ pe ce e gata; cele la care nu s-a ajuns spun de ce", () => {
     const f = stareFile({ ...baza, oferta: { numar: "", data: "" } });
     expect(f.cerere).toEqual({ gata: true });

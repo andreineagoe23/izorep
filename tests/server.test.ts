@@ -220,10 +220,28 @@ describe("ce nu se mai schimbă", () => {
     expect((await cere("/api/santiere/S-imu", "A", { method: "PUT", body: plan })).status).toBe(200);
     // Fara situatii, planul se poate reface din oferta.
     expect((await cere("/api/santiere/S-imu", "A", { method: "PUT", body: { ...plan, denumire: "Test 2" } })).status).toBe(200);
-    for (const nr of [1, 2]) {
-      const s = { id: `sit-${nr}`, nr, data: "2026-10-09T08:00:00.000Z", cantitati: { 1: 2 } };
-      expect((await cere("/api/santiere/S-imu/situatii", "A", { method: "POST", body: s })).status).toBe(200);
-    }
+    // 0020: situația pleacă de trimis; cât nu e aprobată se schimbă, iar următoarea vine după aprobare.
+    const sit = (nr: number) => ({ id: `sit-${nr}`, nr, data: "2026-10-09T08:00:00.000Z", cantitati: { 1: 2 }, stare: "aprobata" });
+    expect((await cere("/api/santiere/S-imu/situatii", "A", { method: "POST", body: sit(1) })).status).toBe(200);
+    expect((await cere("/api/santiere/S-imu/situatii", "A", { method: "POST", body: sit(2) })).status).toBe(409);
+    const schimba = (c: Record<number, number>) => cere("/api/santiere/S-imu/situatii/1", "A", {
+      method: "PUT", body: { id: "sit-1", data: "2026-10-10T08:00:00.000Z", cantitati: c, nota: "etaj 1" },
+    });
+    expect((await schimba({ 1: 3 })).status).toBe(200);
+    expect((await cere("/api/santiere/S-imu/situatii/1", "A", { method: "PUT", body: { id: "alta", data: "2026-10-10T08:00:00.000Z", cantitati: { 1: 3 } } })).status).toBe(409);
+    expect((await cere("/api/santiere/S-imu/situatii/1/trimisa", "A", { method: "POST", body: { id: "sit-1", cand: "2026-10-11T08:00:00.000Z" } })).status).toBe(200);
+    expect((await cere("/api/santiere/S-imu/situatii/1/aprobata", "A", { method: "POST", body: { id: "sit-1", cand: "2026-10-12T08:00:00.000Z", cantitati: { 1: 2 } } })).status).toBe(200);
+    // Aprobată: nu se mai schimbă; aprobarea retrimisă nu face nimic.
+    expect((await schimba({ 1: 5 })).status).toBe(409);
+    expect((await cere("/api/santiere/S-imu/situatii/1/aprobata", "A", { method: "POST", body: { id: "sit-1", cand: "2026-10-13T08:00:00.000Z", cantitati: { 1: 9 } } })).status).toBe(200);
+    const d1 = (await cere("/api/date", "A")).corp as DateComune;
+    expect(d1.planuri.find((x) => x.id === "S-imu")!.situatii[0]).toMatchObject({
+      stare: "aprobata", cantitati: { 1: 2 }, nota: "etaj 1", trimisa: "2026-10-11T08:00:00.000Z", aprobata: "2026-10-12T08:00:00.000Z",
+    });
+    const r2 = await cere("/api/santiere/S-imu/situatii", "A", { method: "POST", body: sit(2) });
+    expect(r2.status).toBe(200);
+    // Starea o pune serverul, nu browserul (sit(2) a trimis „aprobata”).
+    expect(((await cere("/api/date", "A")).corp as DateComune).planuri.find((x) => x.id === "S-imu")!.situatii[1]!.stare).toBe("de_trimis");
     expect((await cere("/api/santiere/S-imu/situatii", "A", { method: "POST", body: { id: "x", nr: 5, data: "2026-10-09T08:00:00.000Z", cantitati: {} } })).status).toBe(409);
     expect((await cere("/api/santiere/S-imu/situatii/1?id=sit-1", "A", { method: "DELETE" })).status).toBe(409);
     // Alta situatie 2 decat cea vazuta (stearsa si scrisa din nou de un coleg): nu se sterge.
@@ -237,6 +255,19 @@ describe("ce nu se mai schimbă", () => {
     const p = d.planuri.find((x) => x.id === "S-imu")!;
     expect(p.denumire).toBe("Test 2");
     expect(p.situatii.map((s) => s.nr)).toEqual([1]);
+
+    // Direct în bază, fără aplicație (0020): aprobata nu se schimbă, starea nu se întoarce,
+    // iar peste una neaprobată nu intră alta.
+    const inBaza = (q: ReturnType<typeof sql>) => caTenant(app$.db, tenantA, (tx) => tx.execute(q));
+    await expect(inBaza(sql`update situatie set cantitati = '{"1": 9}' where santier_id = 'S-imu' and nr = 1`)).rejects.toThrow();
+    await inBaza(sql`insert into situatie (tenant_id, santier_id, nr, id, data, cantitati, stare)
+      values (${tenantA}, 'S-imu', 2, 'sit-2b', now(), '{"1": 1}', 'trimisa')`);
+    await expect(inBaza(sql`update situatie set stare = 'de_trimis' where santier_id = 'S-imu' and nr = 2`)).rejects.toThrow();
+    await expect(inBaza(sql`update situatie set nr = 3 where santier_id = 'S-imu' and nr = 2`)).rejects.toThrow();
+    await expect(inBaza(sql`insert into situatie (tenant_id, santier_id, nr, id, data, cantitati)
+      values (${tenantA}, 'S-imu', 3, 'sit-3', now(), '{"1": 1}')`)).rejects.toThrow();
+    await inBaza(sql`update situatie set cantitati = '{"1": 2}' where santier_id = 'S-imu' and nr = 2`);
+    await expect(inBaza(sql`update situatie set stare = 'altceva' where santier_id = 'S-imu' and nr = 2`)).rejects.toThrow();
   });
 });
 
