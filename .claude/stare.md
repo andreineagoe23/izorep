@@ -3,6 +3,28 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 30 noiembrie 2026.
 
+## 30 noiembrie 2026 (seara): Etapa 1 din `plan-v1.md`, situațiile cum le-a cerut firma
+
+Pe `v1-situatii`, unită pe `main`. **857 de teste**, nimic sărit. Migrarea **0020** (`situatie_stari`).
+
+| Ce (demo-ul din 16 noiembrie) | Acum |
+|---|---|
+| N2: situația fără bani → aprobare → recepție | stările *de trimis → trimisă → aprobată*; cât nu e aprobată se modifică; aprobarea ia cantitățile clientului (tăiate); următoarea situație doar după aprobare; șantierul nu se închide cu una neaprobată (trigger-e și repo, `.claude/backend.md`) |
+| N14: consumul pe situație | **consumul se scrie la aprobare**, nu la salvare (ciorna nu mișcă stocul); „Material pus” sub situația aprobată; foaia „Consum” în recepție |
+| N13: descrierea și prețul | Excel „pentru aprobare” fără niciun preț (descrierea întreagă, ofertat, anterior, acum, cumulat, „Aprobat”, semnăturile) și „recepția” cu prețuri; prețul unitar sub fiecare poziție în formular |
+| N11, N12: poziții lipsă din situații | „Pornești șantierul?” listează ce rămâne afară („Pornește fără ele” / „Verifică-le întâi”); „Adaugă o lucrare care nu e în ofertă” pune o poziție `peste` la sfârșitul planului, chiar după situații |
+| N15: cumpărat față de pus | pe fila Materiale: pe șantier · mai trebuie · în plus, cu „Mută X în depozit” (după situațiile aprobate) |
+| „Urmează” și Acasă | „Situația nr. N e de trimis…” (birou); „… așteaptă aprobarea clientului de N zile” (marcată după 7 zile) |
+
+Verificat în browser pe o bază nouă (`izorep_v1`, `npm run demo`, cont de test), 390 / 768 / 1440 / 1920 px, ambele
+teme: TRANSAVIA cap-coadă (nouă → modifică → trimisă → aprobată tăiată → recepție, după reîncărcare la fel), Mătari
+(12 poziții la acceptare), lucrarea în plus (343,13 € cu discountul de 3 %), „Mută 209 ml în depozit”; zero erori, zero
+derulare laterală. `npm run demo` aprobă acum situațiile lui (altfel NISAL nu se mai închidea); valorile demo-ului, aceleași.
+
+Decise de noi: consumul la aprobare; o singură situație neaprobată odată; lucrarea în plus cu prețul scris de om (nu
+din rândurile rămase din cerere, care n-au preț sigur); formatul celor două Excel-uri e al nostru, de schimbat doar în
+`web/situatie.ts` când vine al firmei. Neverificat: Sun Plaza „Rectang” (cu Etapa 3), Excel-urile deschise în Excel.
+
 ## 30 noiembrie 2026: auditul, planul v1, Etapa 0
 
 Andrei: firma nu răspunde, întâlnirile nu ajută, deciziile le luăm noi. Planul până la v1 e

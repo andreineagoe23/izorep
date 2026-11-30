@@ -41,7 +41,7 @@ import {
 import type { MaterialNecesar } from "../stoc/necesar.js";
 import { ajustariInventar } from "../stoc/inventar.js";
 import { comandatNesosit, type Comanda } from "../stoc/comenzi.js";
-import { randuriSituatie, type PlanSantier } from "./situatii.js";
+import { eAprobata, randuriSituatie, type PlanSantier } from "./situatii.js";
 
 /** Motivul ajustarii pentru diferenta dintre registru si ce s-a numarat. */
 export const MOTIV_INVENTAR = "inventar la închidere";
@@ -288,6 +288,14 @@ export interface RandMaterial {
   ramas: number;
   /** Ce mai trebuie pentru lucrarea ramasa, peste ce e pe santier si ce e pe drum. */
   lipsa: number;
+  /** Cat mai trebuie pus pentru ce n-a fost executat inca (fara ce e pe santier). */
+  maiTrebuie: number;
+  /**
+   * Ce e pe santier peste ce mai trebuie (N15: „cumparam 120 m², pe situatie avem
+   * 19,93”): se poate muta in depozit acum, altfel sta pe santier pana la inchidere.
+   * Doar dupa prima situatie; 0 sub toleranta si pe santierul inchis.
+   */
+  inPlus: number;
   /** Costul materialului ramas pe santier pana acum; null = fara pret. */
   cost: number | null;
   /** Valoarea lui in oferta (cat plateste clientul, material si manopera). */
@@ -360,6 +368,9 @@ export function materialSantier(
   plan: PlanSantier, necesar: readonly MaterialNecesar[], miscari: readonly Miscare[], comenzi: readonly Comanda[] = [],
   scoase: readonly MaterialNecesar[] = [],
 ): MaterialSantier {
+  // Materialul pus se scrie la aprobarea situației (0020): ce mai trebuie se socotește tot
+  // după cele aprobate, altfel o situație netrimisă ar arăta material „în plus” care e de fapt pus.
+  plan = { ...plan, situatii: plan.situatii.filter(eAprobata) };
   const flux = fluxuri(miscari, plan.id);
   const rest = restPePozitii(plan);
   const comandat = new Map<string, number>();
@@ -383,12 +394,15 @@ export function materialSantier(
     const cost = f ? costFlux(f) : 0;
     const necesarTot = rot(materiale.reduce((t, m) => t + cantitateNecesara(m), 0));
     const lipsa = deLucru - Math.max(0, ramas) - peDrum;
+    const plus = plan.inchis || plan.situatii.length === 0 ? 0 : ramas - deLucru;
     return {
       cheie, articol,
       necesar: necesarTot,
       comandat: comandat.get(cheie) ?? 0,
       venit: f?.venit ?? 0, pus, ramas,
       lipsa: lipsa <= tolerantaLipsa(necesarTot) ? 0 : Math.round(lipsa * 100) / 100,
+      maiTrebuie: plan.inchis ? 0 : Math.round(deLucru * 100) / 100,
+      inPlus: plus <= tolerantaLipsa(necesarTot) ? 0 : Math.round(plus * 100) / 100,
       cost: cost === null ? null : bani(cost),
       inOferta: materiale.filter((m) => !m.alClientului).reduce((t, m) => t + (m.valoareOferta ?? 0), 0),
       ...(materiale.length > 0 && materiale.every((m) => m.alClientului) ? { alClientului: true as const } : {}),

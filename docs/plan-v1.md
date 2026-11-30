@@ -99,7 +99,13 @@ agent, migrările alocate de acum (mai jos).
   `uuid` vine prin ExcelJS și nu e folosit pe server cu `buf`; `vitest`, `tinypool`,
   `esbuild` sunt doar unelte de test, nu ajung pe Render.
 
-### Etapa 1. Situațiile, cum le-a cerut firma (5–6 zile, ramura `v1-situatii`)
+### Etapa 1. Situațiile, cum le-a cerut firma (făcută, 30 noiembrie; ramura `v1-situatii`)
+
+**Făcut tot ce e mai jos**, cu migrarea 0020; detaliile în `.claude/stare.md`. Diferențe față de plan: „Adaugă
+o poziție din cerere” e „Adaugă o lucrare care nu e în ofertă” (denumire, UM, preț scrise de om: rândurile
+rămase din cerere nu au preț sigur); consumul pe situație e pe material, fără „de pe ce poziții”. Reprodus pe
+TRANSAVIA și Mătari din datele demo; **Sun Plaza, foaia „Rectang”, încă nu** (o facem cu Etapa 3, unde intră
+fișierul în import).
 
 Punctul 3 din `plan-dupa-demo.md`, cu hotărârile luate. **Migrarea 0020.**
 

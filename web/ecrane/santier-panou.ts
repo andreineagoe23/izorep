@@ -14,6 +14,7 @@ import {
 } from "../date.js";
 import { consumPlan } from "../consum-vizual.js";
 import { consumSituatie, dinMarci } from "../../src/stoc/consum.js";
+import { cheieBaza } from "../../src/stoc/registru.js";
 import { numeArticol } from "../stoc-vizual.js";
 import { depozite, ramasPeNecesar } from "../materiale.js";
 import { alegereNoua, aplicaComanda, ecranComanda, schimbaAlegerea, type AlegereComanda } from "../comanda-lipsa.js";
@@ -473,6 +474,24 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         deseneaza();
         root.querySelector<HTMLInputElement>("#situatie input[name^='cant-']")?.focus();
         return;
+      }
+      case "muta-in-plus": {
+        // N15: ce e în plus pe șantier pleacă în central, pe mărcile care sunt acolo.
+        if (!p || p.inchis) return;
+        const dep = citesteDepozit();
+        const cheie = b.dataset["cheie"];
+        const q = Number(b.dataset["cant"]);
+        const articol = dep.miscari.find((m) => cheieBaza(m.articol) === cheie)?.articol;
+        if (!articol || !(q > 0)) return;
+        const data = new Date().toISOString();
+        const noi = dinMarci(articol, q, dep.miscari, p.id).map((x) => ({
+          id: idNou(), data, tip: "transfer" as const, articol: x.articol, cantitate: x.cantitate, din: p.id, spre: "central",
+          lucrareId: p.id, nota: "în plus pe șantier, mutat în depozit",
+        }));
+        if (!scrieDepozit({ ...dep, miscari: [...dep.miscari, ...noi] })) mesaj = "Browserul nu permite salvarea: modificarea se pierde la reîncărcare.";
+        else info = `${numeArticol(articol)}: ${cifra(q)} ${articol.um === "m2" ? "m²" : "ml"} mutat în depozitul central.`;
+        opt.laSchimbare();
+        break;
       }
       case "adauga-pozitie": {
         const f = root.querySelector<HTMLFormElement>("#situatie");

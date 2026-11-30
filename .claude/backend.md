@@ -289,6 +289,21 @@ scrie responsabilul (centralul și atelierul se creează la nevoie; un șantier
 necunoscut, 404); `/api/date` îl întoarce în `StareDepozit.responsabili`.
 Tabla pusă deoparte în atelier e o `miscare` `transfer` cu `lucrare_id`.
 
+### Situația fără bani, aprobarea, recepția (0020, 30 noiembrie 2026)
+
+`situatie.stare` (`de_trimis` | `trimisa` | `aprobata`), `trimisa_la`, `aprobata_la`; cele de dinainte au
+intrat `aprobata`. Trigger-ul `situatie_doar_ultima` lasă acum UPDATE cât nu e aprobată (cantitățile, nota,
+data), cu starea doar înainte, fără să se schimbe santierul, numărul sau id-ul; `situatie_dupa_aprobare` refuză
+o situație nouă cât una așteaptă; `situatie_santier_deschis` prinde și UPDATE. `santier_plan_inghetat` lasă
+planul cu situații să primească poziții **doar la sfârșit, doar cu `peste: true`** (lucrare în plus, N11).
+
+Rute: `POST …/situatii` (pune serverul `de_trimis`, fără consum), `PUT …/situatii/:nr` (`{ id, data,
+cantitati, nota }`), `POST …/situatii/:nr/trimisa` (`{ id, cand }`), `POST …/situatii/:nr/aprobata`
+(`{ id, cand, cantitati }`: cantitățile clientului și **consumul**, în aceeași tranzacție; retrimisă, 0),
+`POST /api/santiere/:id/pozitii` (`{ denumire, um, pretUnitar }`, socotit din planul din bază,
+`cuPozitiePeste`). Închiderea refuză un șantier cu situație neaprobată (409). La mutarea din browser,
+consumul se completează doar pe ultima aprobată.
+
 ### Consumul din situații (Faza 6, 11 octombrie 2026)
 
 Migrarea 0011: `miscare.situatie_id` (text, fără cheie străină) și

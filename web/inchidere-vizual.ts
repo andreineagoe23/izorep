@@ -43,6 +43,8 @@ export interface RandLucrare {
   intamplat: string[];
   /** Pierderea trece de prag. */
   pestePrag: boolean;
+  /** Pe șantier peste ce mai trebuie (N15): se poate muta în depozit. */
+  inPlus?: number;
 }
 
 export interface MaterialeLucrare {
@@ -64,7 +66,9 @@ function intamplat(r: RandMaterial | undefined, c: ConsumMaterial | undefined): 
     if (r.comandat) parti.push(`comandat ${cantitate(r.comandat, um)}`);
     if (r.venit) parti.push(`venit ${cantitate(r.venit, um)}`);
     if (r.pus) parti.push(`pus ${cantitate(r.pus, um)}`);
-    if (r.ramas > 0) parti.push(`rămas ${cantitate(r.ramas, um)}`);
+    if (r.ramas > 0) parti.push(`pe șantier ${cantitate(r.ramas, um)}`);
+    if (r.pus > 0 && r.maiTrebuie > 0) parti.push(`mai trebuie ${cantitate(r.maiTrebuie, um)}`);
+    if (r.inPlus > 0) parti.push(`în plus ${cantitate(r.inPlus, um)}`);
     if (r.ramas < 0) parti.push(`sold negativ −${cantitate(-r.ramas, um)}`);
   }
   let pestePrag = false;
@@ -97,15 +101,16 @@ export function randuriLucrare(x: MaterialeLucrare): { vazute: RandLucrare[]; st
     const prima = !folosite.has(cheie);
     folosite.add(cheie);
     const i = prima ? intamplat(peCheie.get(cheie), consum.get(cheie)) : { parti: [], pestePrag: false };
-    const rand: RandLucrare = { articol, material: m, ...(d ? { d } : {}), intamplat: i.parti, pestePrag: i.pestePrag };
-    (felMaterial(m, d) === "gata" && !i.pestePrag ? strinse : vazute).push(rand);
+    const plus = prima ? peCheie.get(cheie)?.inPlus ?? 0 : 0;
+    const rand: RandLucrare = { articol, material: m, ...(d ? { d } : {}), intamplat: i.parti, pestePrag: i.pestePrag, ...(plus ? { inPlus: plus } : {}) };
+    (felMaterial(m, d) === "gata" && !i.pestePrag && !plus ? strinse : vazute).push(rand);
   }
   for (const r of x.santier.randuri) {
     const cheie = cheieBaza(r.articol);
     if (folosite.has(cheie)) continue;
     folosite.add(cheie);
     const i = intamplat(r, consum.get(cheie));
-    vazute.push({ articol: r.articol, intamplat: i.parti, pestePrag: i.pestePrag });
+    vazute.push({ articol: r.articol, intamplat: i.parti, pestePrag: i.pestePrag, ...(r.inPlus ? { inPlus: r.inPlus } : {}) });
   }
   // Un singur rând strâns n-ar economisi nimic: se arată.
   return strinse.length < 2 ? { vazute: [...vazute, ...strinse], strinse: [] } : { vazute, strinse };
@@ -121,7 +126,8 @@ function randLucrare(r: RandLucrare): string {
       r.pestePrag ? ` ${stare(`pierdere peste ${PRAG_PROCENT} %`, "atentie")}` : ""}</td>
     <td class="n">${trebuie > 0 ? cantitate(trebuie, um) : "—"}</td>
     <td class="n">${r.d && r.d.adus > 0 ? cantitate(r.d.adus, um) : "—"}</td>
-    <td>${stareRand}</td>
+    <td>${stareRand}${r.inPlus ? `<br><button type="button" class="secundar" data-act="muta-in-plus" data-cheie="${esc(cheieBaza(r.articol))}"
+      data-cant="${r.inPlus}">Mută ${cantitate(r.inPlus, um)} în depozit</button>` : ""}</td>
   </tr>`;
 }
 
@@ -161,6 +167,9 @@ export function cardMaterial(x: MaterialeLucrare, opt: { comanda?: "primar" | "s
       ${opt.comanda ? `<div class="mat-actiuni"><button type="button" class="${opt.comanda}" data-act="comanda-lipsa">Comandă ce lipsește</button></div>` : ""}
     </div>
     ${tabel(["Material", "Trebuie", "Adus pe șantier", "Stare"], randuri, ["", "n", "n", ""])}
+    ${m.randuri.some((r) => r.inPlus > 0) ? `<p class="hint">„În plus” e materialul de pe șantier peste ce mai trebuie pentru
+      lucrarea neexecutată (după situațiile aprobate). Îl poți muta acum în depozitul central; altfel rămâne pe șantier până la
+      închidere.</p>` : ""}
     ${nimicVenit ? `<p class="hint">Costul materialului se vede aici după ce vine primul material pe șantier.</p>` : `${suma("Costul materialului, până acum", m.cost)}
     <p class="hint">Costul e ce a rămas pe șantier (pus, pierdut sau încă acolo), la prețul cu care a venit: prețul facturii
       pentru ce s-a cumpărat pentru șantier, prețul mediu pentru ce a venit din depozit sau de pe alt șantier. „În ofertă” e

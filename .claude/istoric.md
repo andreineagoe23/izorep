@@ -35,6 +35,38 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 30 noiembrie 2026 (seara) · Andrei (neagoeandrei23) · `v1-situatii` → `main`
+
+Calculatorul: Docker (`izorep`, plus **`izorep_v1`** făcută de la zero cu `npm run demo` și contul
+`test-v1@izorep.invalid`), fișierele clienților, fără model. Cerut: „începe etapa 1”.
+
+### Făcut
+
+| Commit | Ce |
+|---|---|
+| `d1eb04b` | stările situației, consumul la aprobare, cele două Excel-uri, migrarea 0020 |
+| (următoarele) | aprobarea doar pe pozițiile trimise; pozițiile rămase afară la acceptare; lucrarea în plus; în plus pe șantier; docs |
+
+### Verificat
+
+- Typecheck, **857 de teste**, nimic sărit, `build:server`. Trigger-ele încercate direct în bază (`tests/server.test.ts`).
+- În browser, pe `izorep_v1`: tot drumul, la 4 lățimi și ambele teme (`.claude/stare.md`).
+
+### Neverificat
+
+- Sun Plaza „Rectang” în situații (vine cu Etapa 3). Excel-urile noi deschise în Excel sau LibreOffice.
+- **0020 pe Render**: rulează la pornire; situația Sun Plaza de acolo devine aprobată.
+
+### Pentru cine urmează
+
+1. `docs/plan-v1.md`: Etapele 2–3 (Conlit, coloana „Size” pe Sun Plaza), apoi 4–6.
+2. Pe bazele locale făcute înainte de 30 noiembrie seara, 0020 e varianta fără trigger-ul planului: rulează
+   secțiunea 4 din `0020_situatie_stari.sql` de mână (Drizzle nu reaplică o migrare schimbată) sau refă baza.
+
+### De hotărât de oameni
+
+- Formatul situației și al recepției: al nostru până trimite firma unul.
+
 ## 30 noiembrie 2026 · Andrei (neagoeandrei23) · `main`
 
 Calculatorul: Docker (Postgres pe 5433, baza `izorep`), fișierele clienților, cheia Render în `.env`.

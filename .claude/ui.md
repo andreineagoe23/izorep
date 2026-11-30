@@ -1071,6 +1071,23 @@ goală pe toate rândurile nu se desenează („Lipsește” rămâne mereu: e
 cardului are „Comandă ce lipsește” → `#/materiale`. Butonul e alb: albastrul
 paginii e „Situație nouă”.
 
+## Situațiile: fără bani, aprobare, recepție (30 noiembrie 2026, `docs/plan-v1.md`, Etapa 1)
+
+Fila Situații (`santier-panou.ts`): tabelul Situația · Starea · În perioadă · Cumulat, cu un singur pas pe rând:
+*de trimis la client* → „Descarcă pentru aprobare” (Excel fără prețuri, cu coloana „Aprobat” și semnăturile),
+„Am trimis-o” (albastru), „Modifică”; *așteaptă aprobarea* (trimisă pe …, de N zile) → „A aprobat-o”;
+*aprobată* → „Descarcă recepția” (prețuri, totaluri, foaia „Consum”) și „Material pus: …” sub situație.
+„Situație nouă” nu apare cât una așteaptă. Formularul are trei moduri (`mod`): nouă, modifică, aprobă; la
+aprobare, doar pozițiile trimise, cu „trimis: X” sub casetă și coloana „Aprobat”. Fiecare poziție are prețul
+unitar sub descriere. „Adaugă o lucrare care nu e în ofertă” (pliat): denumire, UM, preț → poziția nouă la
+sfârșitul planului, „în plus față de ofertă”, cu cursorul în cantitatea ei. „Urmează” și Acasă: „Situația nr.
+N e de trimis…” („Trimite situația”, la birou) și „… așteaptă aprobarea clientului de N zile” (la „Așteaptă
+răspunsul clientului”, marcată după `ZILE_APROBARE` = 7).
+
+„Pornești șantierul?” listează pozițiile rămase afară (`ramaseAfara` din importul montat), cu „Pornește fără
+ele” și „Verifică-le întâi” (→ fila Cerere). Fila Materiale: sub material „pe șantier”, „mai trebuie”, „în
+plus”, iar la „în plus” butonul „Mută X în depozit” (transfer în central, pe mărcile de pe șantier).
+
 ## Lucrări: șantierele din oferte (29 septembrie 2026)
 
 > **Istoric** pentru listă: din 14 noiembrie 2026 lista e pe stadii (mai sus).

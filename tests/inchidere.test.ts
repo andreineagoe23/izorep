@@ -220,6 +220,38 @@ describe("ce vede directorul pe șantier (S9)", () => {
   });
 });
 
+describe("cumpărat față de pus (N15, demo-ul din 16 noiembrie)", () => {
+  const vata = articolDin(materialeMici[0]!);
+  // Venit tot (55 m²), executat jumătate din poziția 1 și pus 27,5: mai trebuie 27,5, pe șantier 27,5, nimic în plus.
+  // Venit 80: pe șantier 52,5, în plus 25. Fără situații, nimic „în plus” (încă nu s-a început).
+  const miscari = (venit: number): Miscare[] => [
+    { id: "i1", data: ZI0, tip: "intrare", articol: vata, cantitate: venit, spre: planMic.id, pret: { valoare: 7.5 } },
+    { id: "c1", data: ZI0, tip: "consum", articol: vata, cantitate: 27.5, din: planMic.id, situatieId: "s1" },
+  ];
+  const aprobata = { id: "s1", nr: 1, data: ZI0, cantitati: { 1: 50 }, stare: "aprobata" as const };
+  const r = (plan: PlanSantier, venit: number) =>
+    materialSantier(plan, materialeMici, miscari(venit)).randuri.find((x) => x.cheie === vata.cheie)!;
+
+  it("în plus = pe șantier − ce mai trebuie pentru lucrarea neexecutată", () => {
+    expect(r({ ...planMic, situatii: [aprobata] }, 55)).toMatchObject({ ramas: 27.5, maiTrebuie: 27.5, inPlus: 0 });
+    expect(r({ ...planMic, situatii: [aprobata] }, 80)).toMatchObject({ ramas: 52.5, maiTrebuie: 27.5, inPlus: 25 });
+    expect(r({ ...planMic, situatii: [] }, 80).inPlus).toBe(0);
+  });
+
+  it("doar situațiile aprobate: una de trimis nu face materialul ei „în plus”", () => {
+    const deTrimis = { id: "s2", nr: 2, data: ZI0, cantitati: { 1: 50 }, stare: "de_trimis" as const };
+    expect(r({ ...planMic, situatii: [aprobata, deTrimis] }, 80)).toMatchObject({ maiTrebuie: 27.5, inPlus: 25 });
+  });
+
+  it("pe card: „în plus” cu „Mută … în depozit”, iar materialul nu se strânge printre cele care au tot", () => {
+    const plan = { ...planMic, situatii: [aprobata] };
+    const html = cardMaterial(lucrareX(plan, materialeMici, miscari(80)));
+    expect(html).toContain("în plus 25 m²");
+    expect(html).toContain('data-act="muta-in-plus"');
+    expect(html).toContain("Mută 25 m² în depozit");
+  });
+});
+
 describe("lista schimbată de om ajunge peste tot (audit 16 octombrie)", () => {
   const vata = articolDin(materialeMici[0]!);
   const miscari: Miscare[] = [
@@ -412,7 +444,7 @@ describe("fila Materiale a lucrării (planul UX, Faza 4)", () => {
     expect(strinse.map((r) => r.articol.cheie)).toEqual([vata!.cheie, tabla!.cheie, el13!.cheie]);
     expect(vazute.map((r) => r.articol.cheie)).toEqual([elastomer!.cheie, vata30!.cheie]);
     // Elastomerul a venit în parte: „venit” scris sub nume; vata de 30 n-a venit deloc, nimic sub nume.
-    expect(vazute[0]!.intamplat).toEqual(["venit 50 ml", "rămas 50 ml"]);
+    expect(vazute[0]!.intamplat).toEqual(["venit 50 ml", "pe șantier 50 ml"]);
     expect(vazute[1]!.intamplat).toEqual([]);
   });
 
@@ -427,7 +459,7 @@ describe("fila Materiale a lucrării (planul UX, Faza 4)", () => {
     const x = lucrareX(p, materialeMici, [intrare(strain, 3)]);
     const { vazute } = randuriLucrare(x);
     expect(vazute.at(-1)!.material).toBeUndefined();
-    expect(vazute.at(-1)!.intamplat).toEqual(["venit 3 ml", "rămas 3 ml"]);
+    expect(vazute.at(-1)!.intamplat).toEqual(["venit 3 ml", "pe șantier 3 ml"]);
     expect(cardMaterial(x)).toContain("Nu e pe listă");
   });
 
@@ -493,7 +525,7 @@ describe("marcajul (web/inchidere-vizual.ts, web/rapoarte-vizual.ts)", () => {
     // Doar vata a venit și s-a pus: pierderea pe șantier e a ei (50 puși pe 27,5 din situație).
     const cu = cardMaterial({ ...lucrareX(p, materialeMici, miscari), consum: consumSantier(p, [materialeMici[0]!], miscari) });
     expect(fara).not.toContain("Pierdere");
-    expect(fara).toContain("venit 55 m² · pus 50 m² · rămas 5 m²");
+    expect(fara).toContain("venit 55 m² · pus 50 m² · pe șantier 5 m²");
     expect(cu).toContain("pierdere +");
     expect(cu).toContain("pierdere peste 10 %");
     expect(cu.match(/<h2>/g)).toHaveLength(1);
