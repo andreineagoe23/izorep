@@ -3,6 +3,17 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 30 noiembrie 2026.
 
+## 1 decembrie 2026 (seara): testul final pe toate etapele
+
+Pe `v1.0` (`8480f76`, același pe GitHub, Render și local). Local: typecheck, 871 de teste, build, audit (hono curat).
+Pe Render, cu contul firmei: Etapa 0 (fără cont, 13 căi ciudate: 401 / 404, scrierea fără antet 403, antetele
+de securitate); Etapele 1–3 pe o lucrare „TEST FINAL” din Sun Plaza (dublura recunoscută, coloanele din antet,
+Conlit EI60 = 48, ce rămâne afară la acceptare, situația de trimis fără consum, închiderea refuzată 409, modificată,
+trimisă, „Urmează” și Acasă, aprobată tăiată cu consum, lucrarea în plus; fișierele citite cifră cu cifră: Ø280 și
+Rectang r9 = 0, același total în ofertă și în fișierul clientului, aprobarea fără prețuri, recepția cu Consum; toate
+deschise în Excel), apoi ștearsă, datele firmei neatinse; Etapa 4 (export nou → restaurat → 27 / 27 tabele identice);
+Etapa 5 (224 de vizite de ecrane pe Render, 4 lățimi × 2 teme, curate); Etapa 6 (ghidul și capturile pe `main`).
+
 ## 1 decembrie 2026 (după-amiază): trecerea pe Render, Etapa 6, v1.0
 
 **871 de teste**, nimic sărit. Contul firmei pe Render e în `.env` (`IZOREP_RENDER_EMAIL`, `IZOREP_RENDER_PAROLA`;

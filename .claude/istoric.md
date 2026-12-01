@@ -35,6 +35,11 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 1 decembrie 2026 (seara) · Andrei (neagoeandrei23) · `main`
+
+Cerut: „fă un test final la toate cele 6 etape”. Nicio linie de cod schimbată; rezultatul în `.claude/stare.md`.
+Pe Render a rămas doar ce era al firmei (lucrarea de test ștearsă, baza închisă la loc după proba de backup).
+
 ## 1 decembrie 2026 (după-amiază) · Andrei (neagoeandrei23) · `v1-predare` → `main`, tag `v1.0`
 
 Calculatorul: ca dimineață, plus contul firmei pe Render în `.env` (`IZOREP_RENDER_*`). Cerut: parola în `.env`,
