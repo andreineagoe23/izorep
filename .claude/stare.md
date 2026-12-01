@@ -3,6 +3,21 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 30 noiembrie 2026.
 
+## 1 decembrie 2026: Etapele 4 și 5 din `plan-v1.md`
+
+**870 de teste**, nimic sărit. Fără migrare.
+
+- **Backup** (Etapa 4): export Render → restaurat în Docker → comparat cu baza de pe Render (rânduri + `md5` pe
+  conținut, sortat pe `md5`: colația diferă): 27 / 27 tabele identice. Pașii în `docs/productie.md`; copia ștearsă.
+  Starter rămâne după cardul firmei.
+- **Testarea finală** (Etapa 5), pe `izorep_v1`: detaliile în `docs/plan-v1.md`, Etapa 5. Toate fișierele descărcate
+  se deschid în Microsoft Excel (de pe laptop) fără reparare; 320 de vizite de ecrane curate; modelul real fără
+  niciun preț „Gata” diferit de reguli; pozele Ecoterm în intervalul din septembrie.
+- **Reparate**: cantitatea goală sub „TOTAL” lua diametrul (Sun Plaza, Ø280, +4.611,60 €; și testul meu de ieri o
+  consfințea); materialul presupus de model e acum întrebare (`.claude/import.md`); antetele de peste 24 de litere se
+  rup (`th.lung`); cardurile din Istoric rup numele lungi de fișiere pe telefon.
+- **Rămâne pentru v1**: lucrarea dusă de mână pe Render, cu contul firmei; Starter; predarea (Etapa 6).
+
 ## 30 noiembrie 2026 (noaptea): Etapele 2 și 3 din `plan-v1.md`
 
 Pe `v1-conlit`, unită pe `main`. **869 de teste**, nimic sărit. Fără migrare.

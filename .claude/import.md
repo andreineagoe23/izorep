@@ -690,6 +690,16 @@ Tot de pe Sun Plaza: „[m]” în text e unitatea (`RE_UM_IN_TEXT`); „Conlit�
 protecție la foc a tubulaturii; „Izolație plenum … vată 30 mm” (rândul începe cu izolarea și numește materialul)
 nu mai e altă meserie. Teste: `tests/dimensiune-coloana.test.ts`.
 
+## Materialul presupus de model (1 decembrie 2026)
+
+Pe exemplul 1, r29 („Izolatie conducta apa racita DN65, 19 mm”), modelul punea elastomer și rândul ieșea „Gata”,
+deși regulile îl lăsau „Fără preț” (firma: lipsa materialului se întreabă de fiecare dată). Acum o citire a
+modelului (sau proiecția ei de șablon) al cărei material nu e scris pe rând sau în antetul secțiunii primește
+marcajul `LIPSESTE_MATERIALUL` (`materialNumit` în `extract-regex.ts`): „Fără preț”, întrebare. Nu pe rândul pus de
+om din „Lăsate afară”. Mărcile pe care regulile nu le citesc (Armacell, Tubolit, Aeroflex) contează ca material
+scris. Tot de acolo: „minerală” singur e vată minerală (r9, 113,34 €, ca în cheie). Coloana de cantitate știută și
+goală dă 0 și pe rândul fără UM, când euristica găsise un număr în altă coloană (Sun Plaza, Ø280: era 280 m).
+
 ## Rândurile lăsate afară (14 noiembrie 2026, planul UX, Faza 6)
 
 Un rând cu UM și cantitate care n-a devenit poziție dispărea din ofertă fără

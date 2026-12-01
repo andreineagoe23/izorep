@@ -178,7 +178,11 @@ cantitatea). Rolul `dimensiune` există deja în maparea coloanelor.
 - „LISTA BOQ” trecută prin import ca toate celelalte fișiere de client (A/B,
   `lasate-afara`, întrebări): e cel mai mare fișier pe care îl avem.
 
-### Etapa 4. Render și backup (o jumătate de zi; Andrei)
+### Etapa 4. Render și backup (făcută, 1 decembrie, afară de Starter)
+
+**Făcut:** exportul bazei de pe Render restaurat local și comparat tabel cu tabel cu baza de pe Render: 27 de
+tabele, identice (pașii în `docs/productie.md`). Pornirile din oră în oră s-au oprit după 30 noiembrie, 22:01:
+un robot din afară, nimic de făcut. **Rămas:** Starter, după cardul firmei.
 
 - **Serverul pe Starter** (7 $ pe lună): după ce Andrei pune cardul firmei pe
   Render (30 noiembrie). Apoi `render.yaml` pus de acord cu ce rulează (comanda de
@@ -190,7 +194,16 @@ cantitatea). Rolul `dimensiune` există deja în maparea coloanelor.
 - Jurnalul de pe Render: citit pe 30 noiembrie (sus, „De ce un plan nou”). Baza
   se deschide doar cu IP-ul nostru pus temporar și se închide imediat după.
 
-### Etapa 5. Testarea finală (1–2 zile, după 1–4)
+### Etapa 5. Testarea finală (făcută, 1 decembrie, afară de trecerea pe Render)
+
+**Făcut**, pe `izorep_v1` (local, ca producția): Sun Plaza cap-coadă (import → ofertă → fișierul clientului →
+acceptare → situație → aprobare tăiată → recepție) plus comanda trimisă, evidența cumpărărilor și întrebările
+spitalului; **cele 7 fișiere deschise în Microsoft Excel**, cu alertele pornite, fără fereastră de reparare; 40 de
+rute × 4 lățimi × 2 teme (320 de vizite), fără erori, fără derulare, fără ținte sub 40 px; modelul real pe 5 cereri
+(0 prețuri „Gata” diferite de reguli) și pe pozele Ecoterm (39 / 50, 33 / 35 pe cele sigure, ca în septembrie).
+Găsite și reparate pe drum: Ø280 fără cantitate citit 280 m (4.611,60 € în plus), materialul presupus de model
+(„apă răcită” → elastomer) ieșea „Gata”, antetele lungi scoteau două tabele din pagină, Istoricul pe telefon.
+**Rămas:** punctul 4 din „v1 gata”, lucrarea dusă de mână **pe Render**: cere contul firmei.
 
 | Ce | Cum |
 |---|---|

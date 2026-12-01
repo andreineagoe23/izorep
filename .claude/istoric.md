@@ -35,6 +35,37 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 1 decembrie 2026 · Andrei (neagoeandrei23) · `v1-testare` → `main`
+
+Calculatorul: Docker (`izorep_v1`), fișierele clienților, cheia de model, **Microsoft Excel** instalat (nu mai trebuie
+LibreOffice), cheia Render. Cerut: „continuă cu etapele 4 și 5”.
+
+### Făcut
+
+| Commit | Ce |
+|---|---|
+| `c20d2e0` | proba de restaurare a backup-ului, pașii în `docs/productie.md` |
+| `06b01cd` | reparațiile găsite la testare (cantitatea goală, materialul presupus de model, tabelele late) |
+| (acesta) | docs |
+
+### Verificat
+
+- Tot ce e în `docs/plan-v1.md`, Etapele 4 și 5. Baza Render deschisă doar pentru IP-ul nostru, de două ori, închisă
+  imediat după (lista e goală).
+
+### Neverificat
+
+- Lucrarea dusă de mână pe Render: cere parola contului firmei (sau Andrei o face).
+
+### Pentru cine urmează
+
+1. Andrei: o lucrare pe Render, cap-coadă (o cerere reală sau Sun Plaza), apoi ștearsă; sau parola, ca s-o facă agentul.
+2. Etapa 6 (predarea): pagina „cum lucrezi” pentru firmă, tag `v1.0`.
+
+### De hotărât de oameni
+
+- Starter: după cardul firmei.
+
 ## 30 noiembrie 2026 (noaptea) · Andrei (neagoeandrei23) · `v1-conlit` → `main`
 
 Calculatorul: ca în intrarea de dedesubt (`izorep_v1`, contul de test). Cerut: „continuă cu etapele 2 și 3”.
