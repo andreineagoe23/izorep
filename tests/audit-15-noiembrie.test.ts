@@ -99,7 +99,9 @@ describe("auditul din 15 noiembrie: izolația fără material", () => {
     expect(stare(rand((await importa(EX1, "industrial")).linii, "Izolatii", 34))).toBe("afara");
   });
 
-  it("cu model, rândul fără material pleacă tot la model, iar citirea lui îl tarifează", async () => {
+  // Din 1 decembrie 2026 (firma, demo-ul din 16 noiembrie: lipsa materialului se întreabă
+  // de fiecare dată): materialul presupus de model nu mai tarifează rândul.
+  it("cu model, rândul fără material pleacă tot la model, dar materialul presupus de el rămâne întrebare", async () => {
     const trimise: string[] = [];
     const model: Extractor = async (linii) => linii.map((l) => {
       trimise.push(l.text);
@@ -114,7 +116,8 @@ describe("auditul din 15 noiembrie: izolația fără material", () => {
       { stoc: stocInMemorie(), mapari: mapariStatice(), destinatie: "rezidential", extrage: model, douaCitiri: false });
     expect(trimise, trimise.join("\n")).toContain("Izolare conducta DN65");
     const l = rand(rez.linii, "Termice+Sanitare", 25);
-    expect(l.pret?.pret_unitar).toBe(14.36);
+    expect(l.pret).toBeUndefined();
+    expect(l.codEroare).toBe("lipseste_materialul");
     // Modelul care nu știe nici el materialul nu șterge cauza.
     const nimic = rand(rez.linii, "Termice+Sanitare", 30);
     expect(nimic.codEroare ?? nimic.extras.sistem).toBeTruthy();

@@ -332,7 +332,7 @@ td { padding: 10px 12px 10px 0; border-top: 1px solid var(--linie); vertical-ali
   table.stiva thead { display: none; }
   table.stiva, table.stiva tbody, table.stiva tr, table.stiva td, table.stiva th[scope="row"] { display: block; width: 100%; }
   table.stiva tr { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 12px 0; border-top: 1px solid var(--linie); }
-  table.stiva td, table.stiva th[scope="row"] { flex: 1 1 8rem; width: auto; min-width: 0; border: 0; padding: 0; text-align: left; white-space: normal; }
+  table.stiva td, table.stiva th[scope="row"] { flex: 1 1 8rem; width: auto; min-width: 0; border: 0; padding: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
   table.stiva th[scope="row"] { flex-basis: 100%; }
   table.stiva td[data-eticheta]:not([data-eticheta=""])::before {
     content: attr(data-eticheta); display: block; font-size: 12.5px; color: var(--slab); }
@@ -354,6 +354,8 @@ tbody th {
   border-top: 1px solid var(--linie); padding: 10px 12px 10px 0;
 }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Antetul lung (peste 24 de litere, `tabel()` din tip.ts) se rupe pe rânduri. */
+th.lung { white-space: normal; min-width: 9ch; }
 td.fix, th.fix { white-space: nowrap; }
 tbody tr:hover { background: var(--accent-slab); }
 

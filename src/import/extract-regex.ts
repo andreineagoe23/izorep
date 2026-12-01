@@ -255,6 +255,18 @@ export function diametreScrise(text: string): number[] {
  * extragerea (fara excluderile de tubulatura). Validatorul o foloseste ca sa
  * prinda un strat pe care modelul l-a adaugat fara sa fie scris.
  */
+/**
+ * Materialul e scris pe rând (sau în antetul secțiunii)? Pentru citirea modelului:
+ * firma (16 noiembrie 2026) vrea ca lipsa materialului să fie întrebare pentru client
+ * de fiecare dată, iar modelul presupunea („apă răcită” → elastomer, exemplul 1, r29).
+ */
+export function materialNumit(text: string, sistem: Exclude<LinieExtrasa["sistem"], null>, sectiune = ""): boolean {
+  if (sistem === "goluri_foc" || esteProtectieLaFocTubulatura(text)) return true;
+  if (sistemeDinText(text).includes(sistem) || (sectiune !== "" && sistemeDinText(sectiune).includes(sistem))) return true;
+  // Mărcile pe care regulile nu le citesc singure, dar care spun materialul.
+  return sistem === "elastomer" && /armacell|tubolit|aeroflex|insul-?tube|nmc/i.test(text);
+}
+
 export function sistemScris(text: string, sistem: Exclude<LinieExtrasa["sistem"], null>): boolean {
   return SISTEM.some(([s, re]) => s === sistem && re.test(text));
 }
@@ -615,7 +627,8 @@ function grosimeLangaSistem(
  * singur, „cochilii”, „saltele”, „MW”. Doar când rândul nu numește alt material de
  * izolație: „cochilii de elastomer” rămâne elastomer.
  */
-const VATA_SCURT = /\bvat[aă]\b|\bcochili|\bsaltel/i;
+// „Izolatii cu minerala si protectie cu tabla” (exemplul 1, r9): „minerală” singur e tot vată minerală.
+const VATA_SCURT = /\bvat[aă]\b|\bcochili|\bsaltel|\bmineral[aă]\b/i;
 const VATA_MW = /\bMW\b/;
 
 function sistemeDinText(text: string): Exclude<LinieExtrasa["sistem"], null>[] {

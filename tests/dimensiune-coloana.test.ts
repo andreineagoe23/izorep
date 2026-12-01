@@ -25,7 +25,7 @@ async function foaieSpiro(): Promise<ArrayBuffer> {
   ws.getRow(7).values = ["Pos", "Description", null, null, "Size", "TOTAL"];
   ws.mergeCells("B6:D6");
   ws.mergeCells("B7:D7");
-  const randuri: [number, number][] = [[100, 50], [125, 20], [250, 285], [400, 13]];
+  const randuri: [number, number | null][] = [[100, 50], [125, 20], [250, 285], [280, null], [400, 13]];
   randuri.forEach(([size, total], i) => {
     const r = 8 + i;
     ws.getRow(r).values = [i + 1, "Tubulatura spiro [m] -  Vata minerala 30 mm", null, null, size, total];
@@ -45,7 +45,8 @@ describe("diametrul în coloana lui (N4)", () => {
   it("fără model: fiecare rând cu diametrul și cantitatea lui, „[m]” e unitatea", async () => {
     const r = await proceseazaRegistru(await parseFoiBuffer(await foaieSpiro()), { stoc: stocInMemorie() });
     const p = r.linii.filter((l) => l.extras.sistem !== null);
-    expect(p.map((l) => [l.extras.diametru_valoare, l.bruta.cantitate])).toEqual([[100, 50], [125, 20], [250, 285], [400, 13]]);
+    // Ø280 fără „TOTAL”: 0, nu diametrul.
+    expect(p.map((l) => [l.extras.diametru_valoare, l.bruta.cantitate])).toEqual([[100, 50], [125, 20], [250, 285], [280, 0], [400, 13]]);
     expect(p.every((l) => l.pret !== undefined)).toBe(true);
     // „Tubulatura spiro [m]”: unitatea e în text, deci nu mai e „De verificat” pentru UM.
     expect(p.flatMap((l) => l.pret?.motiveDeVerificat ?? [])).not.toContain("um_lipsa");
@@ -75,7 +76,8 @@ describe("Sun Plaza, fișierul de la demo", () => {
     const r = await importaFisier(SUN, { faraModel: true, stoc: stocInMemorie() });
     const pe = (foaie: string) => r.linii.filter((l) => l.bruta.foaie === foaie && l.extras.sistem !== null);
     expect(pe("Spiro").map((l) => [l.extras.diametru_valoare, l.bruta.cantitate])).toEqual([
-      [100, 50], [125, 20], [160, 30], [200, 25], [250, 285], [280, 280], [315, 90], [355, 2], [400, 13],
+      // Ø280: „TOTAL” gol în fișier. Era citit 280 (diametrul), adică 4.611,60 € în plus.
+      [100, 50], [125, 20], [160, 30], [200, 25], [250, 285], [280, 0], [315, 90], [355, 2], [400, 13],
     ]);
     const rect = Object.fromEntries(pe("Rectang").map((l) => [l.bruta.rand, l]));
     // „Conlit 60 min” = EI60 din lista Conlit; „Conlit 120 min”, fără preț în lista de pornire.

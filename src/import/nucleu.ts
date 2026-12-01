@@ -9,7 +9,7 @@ import { adaugaSectiuni, type LinieCuSectiune } from "./sectiuni.js";
 import { aplicaContinuare } from "./continuare.js";
 import {
   areIntervalDeGrosime, esteProtectieLaFocTubulatura, esteTeavaDeInox, extrageDeterminist, formaElementDinText,
-  formaExplicitaDinText, grosimeProtectieFoc, tablaFaraMaterial, LIPSESTE_MATERIALUL, TABLA_DE_ALES, DEMONTARE, areMotiv, cuMotiv, faraMotiv, grosimeScrisa, scrieGrosime, sistemScris,
+  formaExplicitaDinText, grosimeProtectieFoc, materialNumit, tablaFaraMaterial, LIPSESTE_MATERIALUL, TABLA_DE_ALES, DEMONTARE, areMotiv, cuMotiv, faraMotiv, grosimeScrisa, scrieGrosime, sistemScris,
 } from "./extract-regex.js";
 import {
   diametruContrazisDeText, notatieContraziceMaterialul, valideazaExtragere,
@@ -1260,10 +1260,17 @@ function construiesteLinii(
     // marcajul). Pe orice sursa, ca un model care pune tabla sa nu treaca.
     const tablaDeAles = sursa !== "om" && tablaFaraMaterial(b.text)
       && faraNecitate.straturi_extra.some((x) => x.sistem === "tabla");
-    const deTarifat = tablaDeAles
+    const deTarifat0 = tablaDeAles
       ? { ...faraNecitate, straturi_extra: faraNecitate.straturi_extra.filter((x) => x.sistem !== "tabla"),
         motiv: cuMotiv(faraNecitate.motiv, TABLA_DE_ALES) }
       : faraNecitate;
+    // Materialul presupus de model, nescris pe rând: „Fără preț”, întrebare, ca pe drumul
+    // regulilor (exemplul 1, r29, „apă răcită DN65, 19 mm” ieșea „Gata” cu elastomer).
+    // Nu pe rândul pus de om din „Lăsate afară” (`PUS_DE_OM`): acolo materialul e propunerea lui.
+    const deTarifat = (sursa === "model" || sursa === "sablon") && deTarifat0.sistem !== null && !pusDeOm(r)
+      && !materialNumit(b.text, deTarifat0.sistem, b.sectiune ?? "")
+      ? { ...deTarifat0, motiv: cuMotiv(deTarifat0.motiv, LIPSESTE_MATERIALUL) }
+      : deTarifat0;
 
     // Descrierea schimbata dupa verificare: linia a fost recitita din textul
     // nou, deci ce a vazut omul nu mai e ce se tarifeaza. Nu si pe "om": o noua

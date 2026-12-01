@@ -52,7 +52,8 @@ describe("propoziția de la „De verificat”", () => {
   it("jacheta scoasă (strat_necitat): spune întâi că prețul e fără tablă", async () => {
     // „vată min. + tb. Al” îl citesc din 23 noiembrie 2026 regulile, cu tablă cu tot;
     // aici modelul pune o tablă pe care rândul n-o numește.
-    const [l] = await import1(["Izolatii cu fata caserata Al, d27 g40 ML"],
+    // Vata e scrisă pe rând: din 1 decembrie 2026, materialul presupus de model e întrebare.
+    const [l] = await import1(["Izolatii vata cu fata caserata Al, d27 g40 ML"],
       async (linii) => linii.map((x) => extrasa({ index: x.index, sistem: "vata_minerala", diametru_valoare: 27,
         diametru_tip: "interior", grosime_mm: 40, straturi_extra: [{ sistem: "tabla", grosime_mm: null }] })));
     expect(l!.avertismente?.map((a) => a.cod)).toContain("strat_necitat");

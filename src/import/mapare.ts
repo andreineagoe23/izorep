@@ -455,10 +455,12 @@ export function aplicaCantitateDinAntet(foaie: FoaieBruta): number {
   for (const r of foaie.randuri.slice(foaie.randuri.indexOf(foaie.antet) + 1)) {
     if (!r.linie) continue;
     let q = cantitateDinColoane(r, cc);
-    // Coloana de cantitate știută, celula goală, rândul cu UM: cantitatea e 0, nu numărul
-    // poziției pe care-l găsea euristica (Sun Plaza, „2 | Tubulatura … | m2 | ”: ieșea 2 m²).
-    // Rămâne poziție, cu 0, ca omul să scrie cantitatea (firma, 16 noiembrie: 0 e voie).
-    if (q === undefined && r.linie.um && golLa(r, cc.coloana)) q = 0;
+    // Coloana de cantitate știută și celula goală: cantitatea e 0, nu numărul găsit de
+    // euristică în altă coloană (Sun Plaza: „2 | Tubulatura … | m2 | ” ieșea 2 m², numărul
+    // poziției; „Spiro … | 280 | ” ieșea 280 m, diametrul, 4.611,60 € care nu erau în cerere).
+    // Rămâne poziție, cu 0, ca omul să scrie cantitatea (firma, 16 noiembrie: 0 e voie). Un
+    // titlu fără niciun număr și fără UM rămâne titlu.
+    if (q === undefined && golLa(r, cc.coloana) && (r.linie.um || r.linie.cantitate !== undefined)) q = 0;
     if (q === undefined || q === r.linie.cantitate) continue;
     r.linie.cantitate = q;
     schimbate++;

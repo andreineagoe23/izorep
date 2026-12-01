@@ -193,9 +193,11 @@ describe("lucrări fără listă proprie", () => {
     expect(motive(r.pret)).toContain("banda_armaturi");
   });
 
-  it("o jachetă pe care textul n-o numește nu intră în preț (spitalul, „protejată cu folie”)", async () => {
-    const text = "Teava din otel zincata serie medie, Dn 1\", imbinata prin cuplaje rapide, izolatie in grosime de 20 mm protejata cu folie";
-    const rez = await proceseazaRegistru(await parseFoi(await (async () => {
+  // Rândul spitalului, cu vata scrisă: jacheta pe care textul n-o numește iese din preț.
+  // Fără vata (cum e în cerere), din 1 decembrie 2026 e întrebare: materialul presupus
+  // de model nu tarifează (firma: lipsa materialului se întreabă de fiecare dată).
+  async function cuFolie(text: string) {
+    return proceseazaRegistru(await parseFoi(await (async () => {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet("Lista");
       ws.addRow(["Nr. crt.", "Denumire articol", "UM", "Cantitate"]);
@@ -210,8 +212,19 @@ describe("lucrări fără listă proprie", () => {
         straturi_extra: [{ sistem: "tabla", grosime_mm: null }],
       })),
     });
+  }
+
+  it("o jachetă pe care textul n-o numește nu intră în preț (spitalul, „protejată cu folie”)", async () => {
+    const rez = await cuFolie("Teava din otel zincata serie medie, Dn 1\", imbinata prin cuplaje rapide, izolatie vata in grosime de 20 mm protejata cu folie");
     const l = rez.linii.find((x) => x.extras.sistem !== null)!;
     expect((l.pret as RezultatTarifare).straturi.map((s) => s.sistem)).toEqual(["vata_minerala"]);
     expect(l.necesitaValidare).toBe(true);
+  });
+
+  it("fără material scris, citirea modelului nu-l presupune: întrebare pentru client", async () => {
+    const rez = await cuFolie("Teava din otel zincata serie medie, Dn 1\", imbinata prin cuplaje rapide, izolatie in grosime de 20 mm protejata cu folie");
+    const l = rez.linii.find((x) => x.extras.sistem !== null)!;
+    expect(l.pret).toBeUndefined();
+    expect(l.codEroare).toBe("lipseste_materialul");
   });
 });

@@ -109,7 +109,9 @@ export const tabel = (capete: string[], randuri: string[], clase: string[] = [],
   <div class="tabelwrap" tabindex="0">
     <table class="stiva${lat ? " lat" : ""}">
       <thead><tr>${capete
-        .map((c, i) => `<th scope="col" class="${clase[i] ?? ""}">${esc(c)}</th>`)
+        // Antetul lung se rupe pe rânduri: „Pret / robinet, vana, contor, flansa, compensator”
+        // ținea coloana de 317 px și scotea tabelul din pagină la 768 px.
+        .map((c, i) => `<th scope="col" class="${[clase[i] ?? "", c.length > 24 ? "lung" : ""].filter(Boolean).join(" ")}">${esc(c)}</th>`)
         .join("")}</tr></thead>
       <tbody>${etichetate.join("")}</tbody>
     </table>
