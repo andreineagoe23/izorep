@@ -289,8 +289,14 @@ export function aplicaMapareRand(rand: RandBrut, m: MapareFoaie, coloaneDN: Read
     const q = numar(laColoana(rand.celule, cCantitate));
     // Cantitatea din coloana mapata BATE euristica, inclusiv cand lipseste:
     // o cantitate ghicita dintr-o coloana gresita e mai rea decat una absenta.
-    if (q === undefined) delete rand.linie.cantitate;
-    else rand.linie.cantitate = q;
+    // Celula goala pe un rand de date (cu UM, sau cu un numar gasit in alta coloana)
+    // e 0, ca pe foile fara mapare: altfel oferta o lua 1 (Sun Plaza pe Render, „montat
+    // la exterior … | m2 | ”: 1 m² la 79,73 €).
+    const v = laColoana(rand.celule, cCantitate);
+    const gol = v === null || String(v).trim() === "";
+    if (q !== undefined) rand.linie.cantitate = q;
+    else if (gol && (rand.linie.um || rand.linie.cantitate !== undefined)) rand.linie.cantitate = 0;
+    else delete rand.linie.cantitate;
   }
 }
 

@@ -12,7 +12,7 @@ import { parseFoiBuffer } from "../src/import/parse-workbook.js";
 import { proceseazaRegistru } from "../src/import/nucleu.js";
 import { importaFisier } from "../src/import/pipeline.js";
 import { stocInMemorie } from "../src/import/memorie.js";
-import { coloanaDimensiune, coloaneCantitate, textDimensiune } from "../src/import/mapare.js";
+import { amprentaFoaie, coloanaDimensiune, coloaneCantitate, textDimensiune } from "../src/import/mapare.js";
 import { coloaneCitite, mapareAleasa } from "../src/import/coloane.js";
 
 /** Foaia „Spiro”, cu forma ei: antetul proiectului, antetul dublat, „Size” și „TOTAL”. */
@@ -56,6 +56,15 @@ describe("diametrul în coloana lui (N4)", () => {
     expect([textDimensiune(100), textDimensiune("125"), textDimensiune(" 88,9 "), textDimensiune(50, true)])
       .toEqual(["Ø100", "Ø125", "Ø88.9", "DN50"]);
     expect([textDimensiune("130/130"), textDimensiune("400x300"), textDimensiune("Ø450 mm")]).toEqual(["130/130", "400x300", "Ø450 mm"]);
+  });
+
+  it("cu coloanele alese (mapare), celula goală de cantitate e 0, nu 1, iar „Size” intră ca Ø", async () => {
+    const foi = await parseFoiBuffer(await foaieSpiro());
+    const m = mapareAleasa(foi[0]!, undefined, { cantitate: 5, denumire: 1, dimensiune: 4 });
+    const mapari = new Map([[amprentaFoaie(foi[0]!), { amprenta: amprentaFoaie(foi[0]!), mapare: m, fisier: "x", foaie: "Spiro", model: "om", generat: "" }]]);
+    const r = await proceseazaRegistru(foi, { stoc: stocInMemorie(), mapari: mapari as never });
+    const p = r.linii.filter((l) => l.extras.sistem !== null);
+    expect(p.map((l) => [l.extras.diametru_valoare, l.bruta.cantitate])).toEqual([[100, 50], [125, 20], [250, 285], [280, 0], [400, 13]]);
   });
 
   it("alegerea omului: „Diametrul e în coloana E” pune rolul, „în descriere” îl scoate", async () => {

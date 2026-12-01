@@ -479,7 +479,9 @@ export function ecranOferta(o: OptiuniOferta): string {
       <div class="imp-campuri">
         <label>Firma<select name="firma">${o.firme.map((f) =>
           `<option value="${esc(f.id)}"${f.id === o.antet.firma ? " selected" : ""}>${esc(f.denumire)}</option>`).join("")}</select></label>
-        ${camp("numar", "Număr ofertă", o.antet.numar, 'required inputmode="numeric" autocomplete="off"')}
+        ${camp("numar", "Număr ofertă", o.antet.numar,
+          // La prima ofertă a unei firme în aplicație nu e de la ce număr să continue: îl scrie omul.
+          'required inputmode="numeric" autocomplete="off" placeholder="scrie numărul, de ex. 291"')}
         ${camp("data", "Data", o.antet.data, "required")}
         ${camp("client", "Beneficiar", o.antet.client, "required")}
         ${/* Obligatoriu (Etapa 7): șantierul se numește după el, iar „Clientul a acceptat” pica după descărcare. */ ""}

@@ -84,13 +84,14 @@ describe("cantitatea vine din coloana mapata, nu din euristica", () => {
     expect(verificate).toBe(47);
   });
 
-  it("sterge cantitatea ghicita cand coloana mapata e goala pe rand", () => {
-    // Mai bine fara cantitate decat cu una luata din alta coloana: prima se
-    // vede in raport ca pozitie de completat, a doua ajunge in oferta.
+  it("cantitatea ghicita, cand coloana mapata e goala pe rand, devine 0", () => {
+    // Nu cea luata din alta coloana (5,99 e pretul). Pana pe 1 decembrie 2026 ramanea
+    // fara cantitate, iar oferta o lua 1 (`cantitate ?? 1`): Sun Plaza pe Render, 1 m².
+    // Cu 0, randul sta in oferta la valoarea 0, la vedere (firma: 0 e voie).
     const foaie = foaieSintetica();
     foaie.randuri[1]!.linie!.cantitate = 5.99;   // ce ghicise euristica
     aplicaMapare(foaie, MAPARE_SINTETICA);
-    expect(foaie.randuri[1]!.linie!.cantitate).toBeUndefined();
+    expect(foaie.randuri[1]!.linie!.cantitate).toBe(0);
   });
 
   it("compune textul din denumire, dimensiune si observatii", () => {
