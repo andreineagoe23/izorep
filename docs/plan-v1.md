@@ -31,6 +31,9 @@ a lucrat în aplicație după demo.
 
 ## Ce înseamnă „v1 gata”
 
+**Stadiul, 1 decembrie 2026: v1 e gata** (tag `v1.0`), cu punctele 1–6 bifate. Punctul 7 (Starter) așteaptă cardul
+firmei; până atunci serverul adoarme, iar prima deschidere din zi durează până la un minut.
+
 V1 e gata când toate punctele de mai jos sunt bifate, fiecare cu dovada scrisă în
 `.claude/stare.md`:
 
@@ -203,7 +206,11 @@ rute × 4 lățimi × 2 teme (320 de vizite), fără erori, fără derulare, fă
 (0 prețuri „Gata” diferite de reguli) și pe pozele Ecoterm (39 / 50, 33 / 35 pe cele sigure, ca în septembrie).
 Găsite și reparate pe drum: Ø280 fără cantitate citit 280 m (4.611,60 € în plus), materialul presupus de model
 („apă răcită” → elastomer) ieșea „Gata”, antetele lungi scoteau două tabele din pagină, Istoricul pe telefon.
-**Rămas:** punctul 4 din „v1 gata”, lucrarea dusă de mână **pe Render**: cere contul firmei.
+**Pe Render, cu contul firmei (1 decembrie):** o lucrare „TEST AGENT” din Sun Plaza dusă cap-coadă (ofertă,
+fișierul clientului, acceptare, situație, aprobare, recepție; totul rămas după reîncărcare), cele 4 fișiere deschise
+în Excel, apoi lucrarea ștearsă din pagina ei; datele firmei verificate neatinse după. Găsit pe drum: pe foile cu
+coloanele alese, cantitatea goală intra în ofertă ca 1 (reparat: 0); la prima ofertă a unei firme numărul e gol
+(acum cu exemplu în casetă).
 
 | Ce | Cum |
 |---|---|
@@ -216,7 +223,11 @@ Găsite și reparate pe drum: Ø280 fără cantitate citit 280 m (4.611,60 € �
 
 Ce pică se repară pe ramura etapei lui și se reia doar rândul acela.
 
-### Etapa 6. Predarea (o jumătate de zi)
+### Etapa 6. Predarea (făcută, 1 decembrie)
+
+**Făcut:** `docs/cum-lucrezi.md` și `docs/cum-lucrezi.pdf` (8 pagini, 11 capturi din aplicație), tag `v1.0`.
+**Rămas:** cheia de verificare a lui Adrian, refăcută după regulile noi (coloanele „ce trebuie să iasă” sunt
+hotărârea lui).
 
 - **O pagină pentru firmă** (`docs/cum-lucrezi.md`, și ca PDF): cum intri, cum faci
   o ofertă dintr-un Excel, ce faci cu întrebările, cum faci o situație și recepția.

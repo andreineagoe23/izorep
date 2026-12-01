@@ -35,6 +35,33 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 1 decembrie 2026 (după-amiază) · Andrei (neagoeandrei23) · `v1-predare` → `main`, tag `v1.0`
+
+Calculatorul: ca dimineață, plus contul firmei pe Render în `.env` (`IZOREP_RENDER_*`). Cerut: parola în `.env`,
+„continuă cu etapa 6”.
+
+### Făcut
+
+- Trecerea pe Render cu contul firmei (`docs/plan-v1.md`, Etapa 5); cantitatea goală pe foile cu mapare = 0.
+- Etapa 6: `docs/cum-lucrezi.md` / `.pdf`; `v1.0`.
+
+### Verificat
+
+- 871 de teste; A/B pe toate fișierele de client, nimic mișcat; pe Render tot drumul, apoi lucrarea ștearsă.
+
+### Neverificat
+
+- Cum citește ghidul un om de la firmă: de văzut la probă.
+
+### Pentru cine urmează
+
+1. Etapa 7 (proba la firmă), cu `docs/cum-lucrezi.pdf` în mână.
+2. Starter, după cardul firmei. Adrian: cheia de verificare după regulile noi.
+
+### De hotărât de oameni
+
+- Cine predă ghidul firmei și când e proba.
+
 ## 1 decembrie 2026 · Andrei (neagoeandrei23) · `v1-testare` → `main`
 
 Calculatorul: Docker (`izorep_v1`), fișierele clienților, cheia de model, **Microsoft Excel** instalat (nu mai trebuie

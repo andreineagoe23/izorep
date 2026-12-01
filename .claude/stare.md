@@ -3,6 +3,18 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 30 noiembrie 2026.
 
+## 1 decembrie 2026 (după-amiază): trecerea pe Render, Etapa 6, v1.0
+
+**871 de teste**, nimic sărit. Contul firmei pe Render e în `.env` (`IZOREP_RENDER_EMAIL`, `IZOREP_RENDER_PAROLA`;
+nu `IZOREP_CONT_*`, pe care le citește serverul local la pornire).
+
+- **Pe Render**, cu contul firmei: lucrarea „TEST AGENT” cap-coadă, fișierele în Excel, ștearsă după; datele firmei
+  neatinse (Sun Plaza ISO1, 6 mișcări, o comandă). Reparat: **cantitatea goală sub o coloană aleasă (mapare) e 0**,
+  nu 1 (`aplicaMapareRand`; testul vechi din `mapare.test.ts` o voia ștearsă, iar oferta o lua 1); numărul ofertei gol
+  la prima ofertă a unei firme are acum exemplu în casetă.
+- **Predarea**: `docs/cum-lucrezi.md` + `.pdf`, pentru oamenii firmei. Tag `v1.0`.
+- **După v1**: Starter (cardul firmei), cheia lui Adrian refăcută, proba la firmă (Etapa 7 din `plan-v1.md`).
+
 ## 1 decembrie 2026: Etapele 4 și 5 din `plan-v1.md`
 
 **870 de teste**, nimic sărit. Fără migrare.
