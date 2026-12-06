@@ -5,7 +5,7 @@
 > le putem afla singuri din ofertele și listele voastre. Cele cu ★ contează cel
 > mai mult.
 
-## Documente
+## Documente de trimis pe mail:
 
 1. ★ **Oferta trimisă pe cererea „Izolații Transavia” (tablă de inox).** Cu ea
    verificăm rând cu rând că aplicația dă aceleași prețuri ca voi.
