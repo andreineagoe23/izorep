@@ -296,6 +296,18 @@ are test; pe telefon dosarele se deschid fără derulare laterală.
 Gata când: o situație cu locuri scrise iese în Excel și PDF ca poza 2 (după ce vine), avertismentele apar pe TRANSAVIA
 la 40 din 50 și la 60 din 50, o pagină de carnet cu manșete și vane ajunge în situație cu prețul pe rând.
 
+**Făcut (21 decembrie 2026, `v2-faza-5-situatii`), în cod și în teste:** punctele 1, 3, 4 și 5; din punctul 2, Excelul
+pentru aprobare fără „Aprobat”, cu „Unde s-a executat” (și la recepție). Migrarea 0022. Cazurile 40 din 50 și 60 din
+50 pe TRANSAVIA: `tests/material-situatie.test.ts`; pagina cu manșete și vane: `tests/poze-pret.test.ts`.
+**Rămâne:** formatul din poza 2 și PDF-ul (tot Excelul se scrie în `web/situatie.ts`, deci acolo se schimbă);
+`compara-poze` cu promptul nou, înainte de publicare; testele pe bază (scrise în `tests/server.test.ts`, nerulate pe
+laptopul fără Postgres); browserul, 390 / 1440 px, ambele teme; fișierele deschise în Excel.
+Hotărâte de noi: „preț dublu” scris pe foaie se citește în continuare și dublează prețul ofertei din poze, dar nu mai
+e coloană, ci o notă pe rând, cu „Nu e dublu”; coloana „Preț” e doar la pozele pentru situație, în euro; un rând din
+afara ofertei fără preț scris rămâne la „Nu sunt în oferta șantierului”; zona din carnet devine locul execuției; un
+material se spune o singură dată, nu sub fiecare poziție; dacă oferta mai are de executat, materialul rămas e o
+informație, nu un îndemn de mutat.
+
 ## Faza 6: factura fără comandă (D15)
 
 În Comenzi, lângă „Comandă nouă”, **„Am primit o factură”**:

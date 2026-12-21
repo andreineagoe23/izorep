@@ -224,7 +224,7 @@ describe("situațiile de lucrări", () => {
 
   it("recepția are pozițiile, prețurile, totalurile și foaia Consum", async () => {
     const p0 = plan();
-    const s = { ...situatieNoua(p0, "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 50 }, stare: "aprobata" as const, aprobata: "2026-10-03T12:00:00.000Z" };
+    const s = { ...situatieNoua(p0, "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 50 }, locuri: { 1: "etajul 1" }, stare: "aprobata" as const, aprobata: "2026-10-03T12:00:00.000Z" };
     const articol = articolDin({ sistem: "vata_minerala", grosime_mm: 50, rand: 114 });
     const pus = [{ cheie: articol.cheie, articol, cantitate: 51.2 }];
     const wb = new ExcelJS.Workbook();
@@ -236,19 +236,22 @@ describe("situațiile de lucrări", () => {
     expect(ws.getCell("E10").value).toBe(p0.pozitii[0]!.pretUnitar);
     expect(ws.getCell("G10").value).toBe(50);
     expect(ws.getCell("I10").value).toBe(1284);
+    expect([ws.getCell("K9").value, ws.getCell("K10").value]).toEqual(["Unde s-a executat", "etajul 1"]);
     const wc = wb.getWorksheet("Consum")!;
     expect(String(wc.getCell("A4").value)).toContain("Vată minerală 50 mm");
     expect(wc.getCell("B4").value).toBe(51.2);
   });
 
-  it("situația pentru aprobare n-are niciun preț, doar ce s-a executat acum, și coloana „Aprobat”", async () => {
+  it("situația pentru aprobare n-are niciun preț, doar ce s-a executat acum și unde, fără coloana „Aprobat” (D16, D18)", async () => {
     const p0 = plan();
-    const s = { ...situatieNoua(p0, "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 50 } };
+    const s = { ...situatieNoua(p0, "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 50 }, locuri: { 1: "centrală" } };
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await registruSituatie({ ...p0, situatii: [s] }, s, "aprobare"));
     const ws = wb.worksheets[0]!;
     expect(String(ws.getCell("A1").value)).toContain("SPRE APROBARE");
-    expect(ws.getRow(9).values).toContain("Aprobat");
+    expect(ws.getRow(9).values).not.toContain("Aprobat");
+    expect(ws.getCell("H9").value).toBe("Unde s-a executat");
+    expect(ws.getCell("H10").value).toBe("centrală");
     expect(ws.getCell("F10").value).toBe(50);
     const pozitii = p0.pozitii.filter((x) => s.cantitati[x.nr as 1]);
     expect(ws.rowCount).toBeGreaterThanOrEqual(10 + pozitii.length - 1);

@@ -989,11 +989,11 @@ p.cel-ed.sant-zona-nume:focus { background: var(--panou); }
 .sant-col-prot { width: 8.25rem; }
 .sant-col-n { width: 5.5rem; }
 .sant-col-um { width: 2.75rem; }
-.sant-col-dublu { width: 4rem; }
+.sant-col-pret { width: 7rem; }
 /* Starea ia ce rămâne: motivul („cifră greu de citit”) are loc pe un rând. */
 .sant-col-stare { width: auto; }
-.sant-dublu { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; }
-.sant-tabel .sant-dublu input { width: 20px; height: 20px; min-height: 0; margin: 0; }
+.sant-pret-nota { display: block; font-size: 13px; line-height: 1.35; }
+.sant-dublu .legatura { vertical-align: middle; }
 /* Coloanele fixe au ~800 px: sub 1000 px de tabel starea n-ar mai avea loc, deci randul devine card. */
 @container sant (max-width: 999px) {
   .ver-tabel.sant-tabel, .ver-tabel.sant-tabel tbody, .ver-tabel.sant-tabel tr, .ver-tabel.sant-tabel td { display: block; width: auto; }
@@ -1008,7 +1008,6 @@ p.cel-ed.sant-zona-nume:focus { background: var(--panou); }
   }
   .ver-tabel.sant-tabel td.ver-stare { grid-column: 1 / -1; }
   .ver-tabel.sant-tabel td.n, .ver-tabel.sant-tabel td.n input.cel-ed { text-align: left; }
-  .ver-tabel.sant-tabel .sant-dublu { justify-content: flex-start; }
 }
 
 /* ======================================================= sistemul comun
@@ -1575,3 +1574,15 @@ tr.sterge-rand > td { padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { .schelet > span { animation: none; } }
 /* Banda „Colegul a schimbat…” (D27): informare, nu eroare. */
 .mesaje .banda-coleg { margin: 0; }
+
+/* Rândul de sub o poziție din situație (plan v2, Faza 5): unde s-a executat și ce spune materialul. */
+.imp-card tr.sit-sub[hidden] { display: none; }
+tr.sit-sub > td { padding: 0 12px 14px 0; border-top: 0; }
+.sit-loc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--slab); font-size: 14px; font-weight: 400; }
+.sit-loc > input { flex: 1 1 14rem; max-width: 28rem; }
+.sit-avert { margin: 6px 0 0; font-size: 14px; line-height: 1.5; font-weight: 400; color: var(--slab); }
+.sit-avert[data-ton="atentie"] { color: var(--atentie); }
+@container (max-width: 560px) {
+  table.stiva tr.sit-sub { border-top: 0; padding: 0 0 14px; }
+  table.stiva tr.sit-sub[hidden] { display: none; }
+}

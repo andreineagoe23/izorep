@@ -17,6 +17,7 @@ import { extrageDeterminist } from "../src/import/extract-regex.js";
 import { parseFoiBuffer } from "../src/import/parse-workbook.js";
 import { proceseazaRegistru } from "../src/import/nucleu.js";
 import { stocInMemorie } from "../src/import/memorie.js";
+import { tarifeaza } from "../src/pricing/engine.js";
 
 const termen = (p: Partial<TermenPoza>): TermenPoza => ({
   zona: "A) Zona 1", diametru_valoare: 60, diametru_tip: "exterior", izolatie: "vata_minerala", grosime_mm: 50,
@@ -68,6 +69,8 @@ describe("textul pentru motor", () => {
   ];
   const FORMA: Record<string, string | null> = {
     ml: "ml", cot: "cot", teu: "teu", robinet: "robinet", flansa: "flansa", reductie: "reductie", alt: null,
+    // „Vana” se citește „robinet”: aceeași coloană din tabelul de echivalență.
+    manseta: "manseta", vana: "robinet", contor: "contor", pompa: "pompa", filtru: "filtru", distribuitor: "distribuitor",
   };
   const SISTEM = { vata_minerala: "vata_minerala", elastomer: "elastomer" } as const;
   const JACHETA = { aluminiu: "tabla", inox: "tabla_inox", pvc: "pvc" } as const;
@@ -86,6 +89,28 @@ describe("textul pentru motor", () => {
       }
     }
     expect(gresite).toEqual([]);
+  });
+
+  it("fiecare piesă iese la multiplicatorul ei din tabelul de echivalență al motorului (D19)", async () => {
+    // Diametre din amândouă benzile listelor: 60 (fără coeficient la cot) și 168.
+    for (const od of [60, 168]) for (const s of STRATURI) {
+      const piese = ELEMENTE.filter((e) => e !== "alt");
+      const randuri = piese.map((element): RandSantier => ({
+        id: "", zona: "Z", diametru_valoare: od, diametru_tip: "exterior", element, pret_dublu: false, cantitate: 2, termeni: [], nesigur: false, ...s,
+      }));
+      const foi = await parseFoiBuffer(await registruCerere(spreCerere(randuri), "Piese"));
+      const linii = (await proceseazaRegistru(foi, { stoc: stocInMemorie() })).linii.filter((l) => l.extras.sistem !== null);
+      expect(linii).toHaveLength(piese.length);
+      piese.forEach((element, i) => {
+        const straturi = [
+          ...(s.izolatie ? [{ sistem: SISTEM[s.izolatie], grosime_mm: s.grosime_mm! }] : []),
+          ...(s.jacheta ? [{ sistem: JACHETA[s.jacheta] }] : []),
+        ];
+        let direct: number | null = null;
+        try { direct = tarifeaza({ diametru: { valoare: od, tip: "exterior" }, forma: element, straturi, cantitate: 2 }).pret_unitar; } catch { /* nu se ofertează */ }
+        expect([od, s, element, linii[i]!.pret?.pret_unitar ?? null]).toEqual([od, s, element, direct]);
+      });
+    }
   });
 
   it("DN ramane DN", () => {

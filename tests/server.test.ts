@@ -244,13 +244,19 @@ describe("ce nu se mai schimbă", () => {
     // Fara situatii, planul se poate reface din oferta.
     expect((await cere("/api/santiere/S-imu", "A", { method: "PUT", body: { ...plan, denumire: "Test 2" } })).status).toBe(200);
     // 0020: situația pleacă de trimis; cât nu e aprobată se schimbă, iar următoarea vine după aprobare.
-    const sit = (nr: number) => ({ id: `sit-${nr}`, nr, data: "2026-10-09T08:00:00.000Z", cantitati: { 1: 2 }, stare: "aprobata" });
+    const sit = (nr: number) => ({ id: `sit-${nr}`, nr, data: "2026-10-09T08:00:00.000Z", cantitati: { 1: 2 }, locuri: { 1: " centrală " }, stare: "aprobata" });
+    const locuri = async () => ((await cere("/api/date", "A")).corp as DateComune).planuri.find((x) => x.id === "S-imu")!.situatii[0]!.locuri;
     expect((await cere("/api/santiere/S-imu/situatii", "A", { method: "POST", body: sit(1) })).status).toBe(200);
     expect((await cere("/api/santiere/S-imu/situatii", "A", { method: "POST", body: sit(2) })).status).toBe(409);
     const schimba = (c: Record<number, number>) => cere("/api/santiere/S-imu/situatii/1", "A", {
       method: "PUT", body: { id: "sit-1", data: "2026-10-10T08:00:00.000Z", cantitati: c, nota: "etaj 1" },
     });
     expect((await schimba({ 1: 3 })).status).toBe(200);
+    // 0022: o pagină de dinainte de locuri nu le șterge; trimise, se schimbă; după aprobare rămân.
+    expect(await locuri()).toEqual({ 1: "centrală" });
+    expect((await cere("/api/santiere/S-imu/situatii/1", "A", {
+      method: "PUT", body: { id: "sit-1", data: "2026-10-10T08:00:00.000Z", cantitati: { 1: 3 }, nota: "etaj 1", locuri: { 1: "etajul 1" } },
+    })).status).toBe(200);
     expect((await cere("/api/santiere/S-imu/situatii/1", "A", { method: "PUT", body: { id: "alta", data: "2026-10-10T08:00:00.000Z", cantitati: { 1: 3 } } })).status).toBe(409);
     expect((await cere("/api/santiere/S-imu/situatii/1/trimisa", "A", { method: "POST", body: { id: "sit-1", cand: "2026-10-11T08:00:00.000Z" } })).status).toBe(200);
     expect((await cere("/api/santiere/S-imu/situatii/1/aprobata", "A", { method: "POST", body: { id: "sit-1", cand: "2026-10-12T08:00:00.000Z", cantitati: { 1: 2 } } })).status).toBe(200);
@@ -259,7 +265,7 @@ describe("ce nu se mai schimbă", () => {
     expect((await cere("/api/santiere/S-imu/situatii/1/aprobata", "A", { method: "POST", body: { id: "sit-1", cand: "2026-10-13T08:00:00.000Z", cantitati: { 1: 9 } } })).status).toBe(200);
     const d1 = (await cere("/api/date", "A")).corp as DateComune;
     expect(d1.planuri.find((x) => x.id === "S-imu")!.situatii[0]).toMatchObject({
-      stare: "aprobata", cantitati: { 1: 2 }, nota: "etaj 1", trimisa: "2026-10-11T08:00:00.000Z", aprobata: "2026-10-12T08:00:00.000Z",
+      stare: "aprobata", cantitati: { 1: 2 }, locuri: { 1: "etajul 1" }, nota: "etaj 1", trimisa: "2026-10-11T08:00:00.000Z", aprobata: "2026-10-12T08:00:00.000Z",
     });
     const r2 = await cere("/api/santiere/S-imu/situatii", "A", { method: "POST", body: sit(2) });
     expect(r2.status).toBe(200);
@@ -283,6 +289,7 @@ describe("ce nu se mai schimbă", () => {
     // iar peste una neaprobată nu intră alta.
     const inBaza = (q: ReturnType<typeof sql>) => caTenant(app$.db, tenantA, (tx) => tx.execute(q));
     await expect(inBaza(sql`update situatie set cantitati = '{"1": 9}' where santier_id = 'S-imu' and nr = 1`)).rejects.toThrow();
+    await expect(inBaza(sql`update situatie set locuri = '{"1": "altundeva"}' where santier_id = 'S-imu' and nr = 1`)).rejects.toThrow();
     await inBaza(sql`insert into situatie (tenant_id, santier_id, nr, id, data, cantitati, stare)
       values (${tenantA}, 'S-imu', 2, 'sit-2b', now(), '{"1": 1}', 'trimisa')`);
     await expect(inBaza(sql`update situatie set stare = 'de_trimis' where santier_id = 'S-imu' and nr = 2`)).rejects.toThrow();
@@ -353,7 +360,7 @@ describe("mutarea datelor din browser", () => {
       id: "S-mut", creat: "2026-10-01T08:00:00.000Z", denumire: "Mutat", client: "C", firma: "RADOIA ISOLIRUNG SRL",
       oferta: "", fisier: "mut.xlsx", destinatie: "rezidential", ajustareProcent: 0, discountProcent: 0, adaosFocProcent: 0,
       pozitii: [{ nr: 1, denumire: "p", um: "ml", cantitate: 10, pretUnitar: 5, foc: false }],
-      situatii: [{ id: "ms-1", nr: 1, data: "2026-10-02T08:00:00.000Z", cantitati: { 1: 4 } }],
+      situatii: [{ id: "ms-1", nr: 1, data: "2026-10-02T08:00:00.000Z", cantitati: { 1: 4 }, locuri: { 1: "subsol" } }],
     };
     const ex = miscareMica("mut-ex", { exemplu: true });
     const d: Mutare = {
@@ -376,7 +383,7 @@ describe("mutarea datelor din browser", () => {
 
     const dupa = (await cere("/api/date", "A")).corp as DateComune;
     expect(dupa.oferte["mut-c1"]).toMatchObject({ numar: "RAD9", valoare: 1234.5 });
-    expect(dupa.planuri.find((p) => p.id === "S-mut")!.situatii).toHaveLength(1);
+    expect(dupa.planuri.find((p) => p.id === "S-mut")!.situatii).toMatchObject([{ locuri: { 1: "subsol" } }]);
     expect(dupa.depozit.ambalaje).toEqual({ "elastomer|19|22": { unitate: "cutie", continut: 24 } });
     expect(dupa.depozit.miscari.some((m) => m.id === "mut-ex" || m.id === "mut-st")).toBe(false);
   });
@@ -681,6 +688,11 @@ describe("serverul verifică ce primește (audit 16 octombrie)", () => {
     const sit = (cantitati: Record<string, number>) => ({ id: "v-sit", nr: 1, data: "2026-10-10T08:00:00.000Z", cantitati });
     expect(await eroare("/api/santiere/S-ver/situatii", "POST", sit({ 7: 1 }))).toEqual({ status: 400, eroare: "Poziția 7 nu e în planul șantierului." });
     expect((await eroare("/api/santiere/S-ver/situatii", "POST", sit({ 1: -3 }))).status).toBe(400);
+    // Locurile (0022): tot pe pozițiile planului, text scurt.
+    const cuLoc = (locuri: Record<string, unknown>) => ({ ...sit({ 1: 1 }), locuri });
+    expect(await eroare("/api/santiere/S-ver/situatii", "POST", cuLoc({ 7: "etaj" }))).toEqual({ status: 400, eroare: "Poziția 7 nu e în planul șantierului." });
+    expect((await eroare("/api/santiere/S-ver/situatii", "POST", cuLoc({ 1: "x".repeat(121) }))).status).toBe(400);
+    expect((await eroare("/api/santiere/S-ver/situatii", "POST", cuLoc({ 1: 5 }))).status).toBe(400);
   });
 
   daca()("lista de materiale: cantități reale, pe un șantier care există", async () => {

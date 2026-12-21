@@ -34,6 +34,11 @@ import {
 } from "../../src/lucrari/situatii.js";
 import { PIERDERI_IMPLICITE, PRAG_TUB_MM, type Pierderi } from "../../src/stoc/necesar.js";
 import type { ReguliNecesar } from "../santier-din.js";
+import { cuTotRestul, faraCompletare, schimbari } from "../../src/lucrari/completare.js";
+import { adaugaLoc, locuriPeScurt } from "../../src/lucrari/locuri.js";
+import { avertismenteMaterial, type AvertismentMaterial } from "../../src/lucrari/material-situatie.js";
+import { FARA_ZONA } from "../../src/santier/agrega.js";
+import { avertismente, butonAnulare, listaLocuri, randSub, type Completare } from "../situatie-vizual.js";
 
 export type FilaSantier = "situatii" | "materiale" | "inchidere" | "plan";
 
@@ -86,6 +91,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   let mod: "noua" | "modifica" | "aproba" = "noua";
   /** De ce n-a intrat lucrarea în plus (N11). */
   let eroarePozitie = "";
+  /** Completările în masă ale situației în lucru, ultima la sfârșit: „Anulează” le întoarce pe rând (D21). */
+  let completari: Completare[] = [];
   let eroare = "";
   let mesaj = "";
   /** Ce a facut ultima salvare (consumul scris): informatie, nu eroare. */
@@ -118,6 +125,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     inLucru = {
       ...situatieNoua(tinta, idNou(), new Date().toISOString()),
       cantitati: { ...venita.potrivire.cantitati },
+      ...(venita.locuri ? { locuri: { ...venita.locuri } } : {}),
       nota: `Din măsurători (${venita.pagini === 1 ? "o pagină" : `${venita.pagini} pagini`} din carnet)`,
     };
     dinPoze = venita.potrivire;
@@ -270,7 +278,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       const material = pus.length === 0 ? "" : `<br><span class="hint">Material pus: ${pus.map((m) =>
         `${esc(numeArticol(m.articol))} ${cant(m.cantitate, m.articol.um === "m2" ? "m²" : "ml")}`).join("; ")}</span>`;
       return `<tr>
-        <td><b>Situația ${s.nr}</b> · ${esc(zi(s.data))}${s.nota ? `<br><span class="hint">${esc(s.nota)}</span>` : ""}${material}</td>
+        <td><b>Situația ${s.nr}</b> · ${esc(zi(s.data))}${s.nota ? `<br><span class="hint">${esc(s.nota)}</span>` : ""}${
+          s.locuri ? `<br><span class="hint">Unde: ${esc(locuriPeScurt(s))}</span>` : ""}${material}</td>
         <td>${starea}</td>
         <td class="n">${b(t.curent.total)}</td>
         <td class="n">${b(t.cumulat.total)}</td>
@@ -341,8 +350,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     } : v0;
     const dinCarnet = new Set(dinPoze?.puse.map((x) => x.pozitie) ?? []);
     const cuTitluri = v.grupuri.some((g) => g.titlu !== null);
+    const averturi = averturiSituatie(p, s);
     const tabele = v.grupuri.map((g) => {
-      const randuri = g.randuri.map((x) => `<tr>
+      const randuri = g.randuri.flatMap((x) => [`<tr>
         <td>${x.poz.nr}. ${esc(x.poz.denumire)}<br><span class="hint">${b(x.poz.pretUnitar)}${x.poz.um ? ` / ${esc(x.poz.um)}` : ""}</span>${
           x.poz.peste ? ` ${stare("în plus față de ofertă")}` : ""}</td>
         <td class="n">${x.poz.peste ? cant(x.anterior, x.poz.um) : `${cant(x.anterior, x.poz.um)} din ${cant(x.poz.cantitate, x.poz.um)}`}</td>
@@ -351,7 +361,10 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
           x.pesteOferta && !x.poz.peste ? `<br>${stare("peste ofertă", "atentie")}` : ""}${
           trimisa ? `<br><span class="hint">trimis: ${cant(trimisa.cantitati[x.poz.nr] ?? 0, x.poz.um)}</span>` : ""}${
           dinCarnet.has(x.poz.nr) && x.curent > 0 ? `<br>${stare("din poze")}` : ""}</td>
-      </tr>`);
+      </tr>`, randSub(x.poz, {
+        scris: x.curent, loc: s.locuri?.[x.poz.nr] ?? "", blocat: !!trimisa,
+        averturi: avertismente(averturi.get(x.poz.nr), x.poz, x.curent, legaturaMateriale(p)),
+      })]);
       return `${cuTitluri ? `<h3>${esc(g.titlu ?? "Alte poziții")}</h3>` : ""}${
         tabel(["Poziția", "Executat înainte", trimisa ? "Aprobat" : "Executat acum"], randuri, ["", "n", "n"])}`;
     }).join("");
@@ -364,6 +377,30 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     return `${gol}${tabele}${terminate}`;
   }
 
+  /** Materialul față de ce e scris (D17), din lista și stocul șantierului de acum. */
+  function averturiSituatie(p: PlanSantier, s: Situatie): Map<number, AvertismentMaterial[]> {
+    const dep = citesteDepozit();
+    return avertismenteMaterial(p, s, dep.necesare.find((n) => n.santier === p.id)?.materiale ?? [], dep.miscari);
+  }
+  const legaturaMateriale = (p: PlanSantier): string | undefined =>
+    mod === "noua" ? `#/lucrari/${encodeURIComponent(p.id)}/materiale` : undefined;
+
+  /** Rândurile de sub poziții, la fiecare tastă, fără să se redeseneze casetele. */
+  function reimprospateazaSub(f: HTMLFormElement, p: PlanSantier, s: Situatie): void {
+    const averturi = averturiSituatie(p, s);
+    for (const rand of f.querySelectorAll<HTMLElement>("[data-sub]")) {
+      const nr = Number(rand.dataset["sub"]);
+      const scris = s.cantitati[nr] ?? 0;
+      const poz = p.pozitii.find((x) => x.nr === nr);
+      if (!poz) continue;
+      rand.hidden = !(scris > 0);
+      const loc = rand.querySelector<HTMLElement>("[data-avert]")!;
+      const html = avertismente(averturi.get(nr), poz, scris, legaturaMateriale(p));
+      // Același text nu se rescrie: cititorul de ecran l-ar spune la fiecare tastă.
+      if (loc.dataset["text"] !== html) { loc.innerHTML = html; loc.dataset["text"] = html; }
+    }
+  }
+
   function formularSituatie(p: PlanSantier, s: Situatie): string {
     const t = totalSituatie(inMonedaPlanului(p), s);
     const b = bani(p);
@@ -373,7 +410,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         situația nu se mai schimbă, iar materialul pus se scade de pe șantier.`
       : `Scrie cât s-a executat în perioada asta (din pozele și notițele de pe șantier). Aici sunt doar pozițiile care mai
         au de executat. „Tot restul” pune la toate pozițiile goale ce a mai rămas din ofertă. Situația pleacă întâi fără
-        prețuri la client, spre aprobare.`;
+        prețuri la client, spre aprobare. Sub fiecare cantitate scrii și unde s-a executat.`;
     const salveaza = mod === "aproba" ? "Aprobă" : mod === "modifica" ? "Salvează schimbările" : "Salvează";
     return `<form class="imp-card" id="situatie">
       <h2>${titlu}</h2>
@@ -384,6 +421,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         <label>Caută o poziție<input id="cauta-pozitie" name="cauta" type="search" value="${esc(cauta)}" autocomplete="off"
           placeholder="de ex. DN50, cot, etaj 1" /></label>
       </div>
+      ${mod === "aproba" ? "" : listaLocuri(p, s)}
       <div id="situatie-randuri">${randuriFormular(p, s)}</div>
       ${mod === "aproba" ? "" : `<details class="imp-card" style="margin:12px 0"${eroarePozitie ? " open" : ""}>
         <summary>Adaugă o lucrare care nu e în ofertă</summary>
@@ -404,7 +442,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       ${eroare ? `<p class="alerta" role="alert">${esc(eroare)}</p>` : ""}
       <div class="imp-formular-butoane">
         <button type="submit" class="primar">${salveaza}</button>
-        ${mod === "aproba" ? "" : `<button type="button" class="secundar" data-act="tot-restul">Tot restul</button>`}
+        ${mod === "aproba" ? "" : `<button type="button" class="secundar" data-act="tot-restul">Tot restul</button>
+          ${butonAnulare(completari.at(-1))}`}
         <button type="button" class="secundar" data-act="renunta">Renunță</button>
       </div>
     </form>`;
@@ -419,7 +458,15 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     if (!inLucru) return;
     const date = new FormData(f);
     const cantitati: Record<number, number> = { ...inLucru.cantitati };
+    const locuri: Record<number, string> = { ...inLucru.locuri };
     for (const [k, v] of date) {
+      const l = /^loc-(\d+)$/.exec(k);
+      if (l) {
+        // Spațiile de la capăt se taie la salvare, nu sub degetele omului.
+        if (String(v).trim()) locuri[Number(l[1])] = String(v);
+        else delete locuri[Number(l[1])];
+        continue;
+      }
       const m = /^cant-(\d+)$/.exec(k);
       if (!m) continue;
       const val = String(v).trim();
@@ -428,12 +475,45 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     }
     const d = String(date.get("data") ?? "");
     const notaSit = String(date.get("nota") ?? "").trim();
-    const { nota: _, ...rest } = inLucru;
+    const { nota: _, locuri: _l, ...rest } = inLucru;
     inLucru = {
       ...rest, cantitati,
       data: d ? new Date(`${d}T12:00:00`).toISOString() : inLucru.data,
+      ...(Object.keys(locuri).length ? { locuri } : {}),
       ...(notaSit ? { nota: notaSit } : {}),
     };
+  }
+
+  /** Ce e scris în casete și nu e număr: nu stă în cantități, dar „Anulează” trebuie să-l poată pune la loc. */
+  function textePeJumatate(f: HTMLFormElement): Record<number, string> {
+    const out: Record<number, string> = {};
+    for (const el of f.querySelectorAll<HTMLInputElement>("input[name^='cant-']")) {
+      if (el.value.trim() && numarScris(el.value) === null) out[Number(el.name.slice(5))] = el.value;
+    }
+    return out;
+  }
+
+  /** Întoarce ultima completare în masă: casetele revin exact cum erau; ce a corectat omul după ea rămâne. */
+  function anuleazaCompletarea(): void {
+    const c = completari.pop();
+    const f = root.querySelector<HTMLFormElement>("#situatie");
+    if (!c || !inLucru || !f) return;
+    citesteFormular(f);
+    const r = faraCompletare(inLucru.cantitati, c.puse);
+    const locuri = { ...inLucru.locuri };
+    if (c.loc && locuri[c.loc.nr] === c.loc.dupa) {
+      if (c.loc.inainte === undefined) delete locuri[c.loc.nr];
+      else locuri[c.loc.nr] = c.loc.inainte;
+    }
+    inLucru = { ...inLucru, cantitati: r.cantitati, locuri };
+    if (c.dinPoze) dinPoze = c.dinPoze;
+    tine();
+    deseneaza();
+    for (const nr of r.laLoc) {
+      const el = root.querySelector<HTMLInputElement>(`#situatie input[name="cant-${nr}"]`);
+      if (el && c.texte[nr] !== undefined) el.value = c.texte[nr]!;
+    }
+    root.querySelector<HTMLElement>('[data-act="tot-restul"]')?.focus();
   }
 
   /** Regulile listei, cum le arată cardul: pornesc de la cele cu care s-a făcut lista de acum. */
@@ -491,14 +571,14 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     info = "";
     switch (b.dataset["act"]) {
       case "situatie-noua": deschideNoua(p); break;
-      case "renunta": inLucru = null; dinPoze = null; eroare = ""; cauta = ""; arataTerminate = false; mod = "noua"; break;
+      case "renunta": inLucru = null; dinPoze = null; completari = []; eroare = ""; cauta = ""; arataTerminate = false; mod = "noua"; break;
       case "modifica":
       case "aproba": {
         const s = p?.situatii.find((x) => x.id === b.dataset["id"]);
         if (!p || !s || inLucru) return;
         mod = b.dataset["act"] === "aproba" ? "aproba" : "modifica";
         inLucru = structuredClone(s);
-        dinPoze = null; eroare = ""; cauta = ""; arataTerminate = false;
+        dinPoze = null; completari = []; eroare = ""; cauta = ""; arataTerminate = false;
         deseneaza();
         root.querySelector<HTMLInputElement>("#situatie input[name^='cant-']")?.focus();
         return;
@@ -560,8 +640,16 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         const f = root.querySelector<HTMLFormElement>("#situatie");
         if (f) citesteFormular(f);
         const cantitati = { ...inLucru.cantitati };
-        cantitati[nr] = Math.round(((cantitati[nr] ?? 0) + ales.rand.cantitate) * 1000) / 1000;
-        inLucru = { ...inLucru, cantitati };
+        // Un text care nu e număr („12a”) stă în cantități ca NaN: rândul din carnet îl înlocuiește.
+        cantitati[nr] = Math.round(((cantitati[nr] || 0) + ales.rand.cantitate) * 1000) / 1000;
+        // Zona din carnet e locul unde s-a executat (D16).
+        const era = inLucru.locuri?.[nr];
+        const loc = ales.rand.zona === FARA_ZONA ? "" : adaugaLoc(era, ales.rand.zona);
+        completari.push({
+          eticheta: `Pune la poziția ${nr}`, puse: schimbari(inLucru.cantitati, cantitati), texte: f ? textePeJumatate(f) : {}, dinPoze,
+          ...(loc ? { loc: { nr, dupa: loc, ...(era === undefined ? {} : { inainte: era }) } } : {}),
+        });
+        inLucru = { ...inLucru, cantitati, ...(loc ? { locuri: { ...inLucru.locuri, [nr]: loc } } : {}) };
         dinPoze = {
           ...dinPoze,
           puse: [...dinPoze.puse, { rand: ales.rand, pozitie: nr }],
@@ -572,13 +660,14 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       case "tot-restul": {
         if (!p || !inLucru) return;
         citesteFormular(b.form!);
-        const cantitati = { ...inLucru.cantitati };
-        for (const x of randuriSituatie(p, { ...inLucru, cantitati: {} })) {
-          if (x.rest > 0 && !(cantitati[x.poz.nr]! > 0)) cantitati[x.poz.nr] = x.rest;
-        }
+        const cantitati = cuTotRestul(p, inLucru);
+        const puse = schimbari(inLucru.cantitati, cantitati);
+        // Fără nimic de completat, „Anulează” n-ar avea ce întoarce.
+        if (puse.length > 0) completari.push({ eticheta: "Tot restul", puse, texte: textePeJumatate(b.form!) });
         inLucru = { ...inLucru, cantitati };
         break;
       }
+      case "anuleaza-completarea": anuleazaCompletarea(); return;
       case "scoate-situatie":
         if (!p) return;
         // Consumul situatiei se anuleaza odata cu ea (Faza 6).
@@ -663,6 +752,16 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     const p = plan();
     if (!f || !p || !inLucru) return;
     citesteFormular(f);
+    // „Pune la poziția 5”, apoi altă cifră la 5: rândul din carnet nu se mai poate scoate din ea,
+    // deci nici „Anulează” nu se mai oferă pentru el (ar aduce rândul înapoi și l-ar număra de două ori).
+    const nrScris = Number(/^cant-(\d+)$/.exec(camp.name)?.[1] ?? NaN);
+    const inainteDe = completari.at(-1);
+    completari = completari.filter((c) => !c.dinPoze || !c.puse.some((x) => x.nr === nrScris));
+    const buton = f.querySelector<HTMLElement>('[data-act="anuleaza-completarea"]');
+    if (completari.at(-1) !== inainteDe) {
+      if (completari.length === 0) buton?.remove();
+      else if (buton) buton.outerHTML = butonAnulare(completari.at(-1));
+    }
     tine();
     // Căutarea: doar pozițiile se redesenează, cursorul rămâne în casetă.
     if (camp.id === "cauta-pozitie") {
@@ -670,6 +769,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       f.querySelector("#situatie-randuri")!.innerHTML = randuriFormular(p, inLucru);
       return;
     }
+    if (Number.isFinite(nrScris)) reimprospateazaSub(f, p, inLucru);
     const t = totalSituatie(inMonedaPlanului(p), inLucru);
     f.querySelector("#total-situatie")!.textContent = bani(p)(t.curent.total);
     f.querySelector("#total-situatie + span")!.textContent = `cumulat ${bani(p)(t.cumulat.total)}`;
@@ -677,7 +777,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
 
   // Enter în căutare nu salvează situația.
   root.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.target as HTMLElement).id === "cauta-pozitie") e.preventDefault();
+    const t = e.target as HTMLInputElement;
+    // Nici în „Unde s-a executat”: acolo Enter alege o propunere din listă.
+    if (e.key === "Enter" && (t.id === "cauta-pozitie" || t.name?.startsWith("loc-"))) e.preventDefault();
   });
 
   root.addEventListener("submit", (e) => {
@@ -731,6 +833,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     mod = "noua";
     inLucru = null;
     dinPoze = null;
+    completari = [];
     eroare = "";
     cauta = "";
     arataTerminate = false;
@@ -763,7 +866,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     if (opreste) { mesaj = opreste; return; }
     mod = "noua";
     inLucru = situatieNoua(p, idNou(), new Date().toISOString());
-    eroare = ""; cauta = ""; arataTerminate = false;
+    completari = []; eroare = ""; cauta = ""; arataTerminate = false;
   }
 
   deseneaza();

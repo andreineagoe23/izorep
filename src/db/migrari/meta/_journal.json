@@ -148,6 +148,13 @@
       "when": 1796074166762,
       "tag": "0020_situatie_stari",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797879489022,
+      "tag": "0022_situatie_locuri",
+      "breakpoints": true
     }
   ]
 }

@@ -7,14 +7,17 @@ import { spreCerere } from "../../src/santier/spre-cerere.js";
 import { registruCerere } from "../../src/santier/registru.js";
 import type { Destinatie } from "../../src/pricing/lists.js";
 import { preda, predaSituatie } from "../predare.js";
-import { citesteDepozit, citestePlanuri, modDate, puneComanda, salveazaMasuratori } from "../date.js";
+import { adaugaPozitiePeste, citesteDepozit, citestePlanuri, modDate, puneComanda, salveazaMasuratori } from "../date.js";
 import {
-  cardComparatie, cardIncarca, cardPagina, cardTrimite, previzualizare, type ListaClient, type PaginaSantier, type SantierAles, type Scop,
+  cardComparatie, cardIncarca, cardPagina, cardTrimite, cineRand, pretAratat, previzualizare, type ListaClient, type PaginaSantier, type SantierAles, type Scop,
 } from "../santier-vizual.js";
 import { incarca as incarcaImport, listeaza as listeazaImporturi } from "../date.js";
 import { stocSabloane } from "../stoc-sabloane.js";
 import type { Comparatie } from "../../src/lucrari/comparatie.js";
 import { esc, titluEcran, type Ecran } from "./tip.js";
+import type { PretRand } from "../../src/lucrari/potrivire.js";
+import { opresteSituatiaNoua } from "../../src/lucrari/situatii.js";
+import { celulaPret, randuriFaraPret } from "../pret-rand-vizual.js";
 import { citesteLucru, paginaRefacuta, scrieLucru } from "../masuratori-local.js";
 
 /**
@@ -69,6 +72,15 @@ let comparaCu = "";
 let comparatie: { lista: string; c: Comparatie } | null = null;
 /** Ce a ieșit la „Fă ciornele comenzii” când n-a fost nimic de comandat. */
 let mesajComanda = "";
+
+/**
+ * Prețul fiecărui rând din pozele pentru situație, pe id-ul lui (D20): din
+ * poziția găsită în planul șantierului. Se socotește din nou după fiecare
+ * schimbare; un rând schimbat își pierde prețul vechi până vine cel nou.
+ */
+const preturi = new Map<string, PretRand>();
+let ceasPreturi: ReturnType<typeof setTimeout> | undefined;
+let randPreturi = 0;
 
 /** Lucrul din IndexedDB se reface o singura data, la prima deschidere dupa incarcarea paginii. */
 let refacut = false;
@@ -224,10 +236,11 @@ export async function montezaPoze(
   const deseneaza = (): void => {
     gazda.querySelector("#sant-incarca")!.innerHTML = incarca();
     gazda.querySelector("#sant-pagini")!.innerHTML = pagini
-      .map((p, i) => `<div data-pagina="${p.id}">${cardPagina(p, i + 1, { destinatie: destinatiaPaginii(), cuModel: model === "pornit", deScos: deScos === p.id })}</div>`).join("");
+      .map((p, i) => `<div data-pagina="${p.id}">${cardPagina(p, i + 1, optiuniPagina(p))}</div>`).join("");
     deseneazaTrimite();
     legaDrop();
     salveazaLucru();
+    cautaPreturile();
     // Cu pagini, tabelul rândurilor are nevoie de lățime, ca la import: bara se pliază.
     ceriSpatiu(gazda, pagini.length > 0);
   };
@@ -236,6 +249,7 @@ export async function montezaPoze(
       pagini, titlu, scop, lucreaza, santier: santiere().find((x) => x.id === planAles) ?? null,
       ...(scop === "oferta" ? { liste, comparaCu } : {}),
       ...(scop === "comanda" && mesajComanda ? { mesaj: mesajComanda } : {}),
+      ...(scop === "situatie" ? { faraPret: randuriFaraPret(pagini.flatMap((p) => p.randuri), preturi) } : {}),
     });
     gazda.querySelector("#sant-comparatie")!.innerHTML =
       comparatie && scop === "oferta" && pagini.length > 0 ? cardComparatie(comparatie.c, comparatie.lista) : "";
@@ -248,10 +262,43 @@ export async function montezaPoze(
     const i = pagini.findIndex((p) => p.id === id);
     const loc = gazda.querySelector(`[data-pagina="${CSS.escape(id)}"]`);
     if (i < 0 || !loc) return deseneaza();
-    loc.innerHTML = cardPagina(pagini[i]!, i + 1, { destinatie: destinatiaPaginii(), cuModel: model === "pornit", deScos: deScos === id });
+    loc.innerHTML = cardPagina(pagini[i]!, i + 1, optiuniPagina(pagini[i]!));
     deseneazaTrimite();
     salveazaLucru();
+    cautaPreturile();
   };
+  /** Doar celulele de preț: omul poate scrie chiar atunci într-un rând, deci caseta lui nu se atinge. */
+  const deseneazaPreturi = (): void => {
+    for (const td of gazda.querySelectorAll<HTMLElement>("[data-pret-rand]")) {
+      if (td.contains(document.activeElement)) continue;
+      const p = pagini.find((x) => x.randuri.some((r) => r.id === td.dataset["pretRand"]));
+      const r = p?.randuri.find((x) => x.id === td.dataset["pretRand"]);
+      if (p && r) td.innerHTML = celulaPret(r, pretAratat(r, preturi), cineRand(r), { pag: p.id, rand: r.id });
+    }
+    if (!gazda.querySelector("#sant-trimite")!.contains(document.activeElement)) deseneazaTrimite();
+  };
+  /** Caută prețurile, amânat: importul rulează o dată după ce omul termină de scris, nu la fiecare tastă. */
+  const cautaPreturile = (): void => {
+    if (scop !== "situatie") return;
+    clearTimeout(ceasPreturi);
+    const acum = ++randPreturi;
+    const plan = citestePlanuri().find((p) => p.id === planAles);
+    const randuri = pagini.flatMap((p) => p.randuri);
+    if (!plan || randuri.length === 0) return;
+    ceasPreturi = setTimeout(() => {
+      void import("../../src/lucrari/potrivire.js").then(({ preturiPeRanduri }) => preturiPeRanduri(plan, randuri)).then((noi) => {
+        // Între timp s-a mai schimbat ceva, sau s-a plecat pe alt șantier: răspunsul ăsta e vechi.
+        if (acum !== randPreturi) return;
+        preturi.clear();
+        for (const [id, x] of noi) preturi.set(id, x);
+        if (gazda.isConnected) deseneazaPreturi();
+      }).catch((e: unknown) => console.error(e));
+    }, 300);
+  };
+  const optiuniPagina = (p: PaginaSantier) => ({
+    destinatie: destinatiaPaginii(), cuModel: model === "pornit", deScos: deScos === p.id,
+    ...(scop === "situatie" ? { preturi } : {}),
+  });
   redeseneaza = (id) => (id ? deseneazaPagina(id) : deseneaza());
 
   const pagina = (id: string | undefined): PaginaSantier | undefined => pagini.find((p) => p.id === id);
@@ -270,6 +317,8 @@ export async function montezaPoze(
     Object.assign(r, campuri, { nesigur: false });
     if (r.izolatie === null) r.grosime_mm = null;
     p.verificata = false;
+    // Alt diametru sau alt strat e altă poziție: prețul vechi nu mai e al rândului. Cantitatea nu-l schimbă.
+    if (!("cantitate" in campuri)) preturi.delete(r.id);
   };
 
   // Poza mare: panoul de deasupra paginii, cu ✕ în colț; Escape îl închide singur.
@@ -330,7 +379,7 @@ export async function montezaPoze(
     gazda.querySelector("#sant-incarca")!.innerHTML = incarca();
     legaDrop();
     gazda.querySelector("#sant-pagini")!.insertAdjacentHTML("beforeend", noi.map(({ p }, k) =>
-      `<div data-pagina="${p.id}">${cardPagina(p, inainte + k + 1, { destinatie: destinatiaPaginii(), cuModel: model === "pornit", deScos: deScos === p.id })}</div>`).join(""));
+      `<div data-pagina="${p.id}">${cardPagina(p, inainte + k + 1, optiuniPagina(p))}</div>`).join(""));
     deseneazaTrimite();
     ceriSpatiu(gazda, true);
     let i = 0;
@@ -411,6 +460,9 @@ export async function montezaPoze(
       case "confirma":
         if (r) r.nesigur = false;
         break;
+      case "fara-dublu":
+        if (p && r) schimbat(p, r, { pret_dublu: false });
+        break;
       case "scoate-rand":
         if (p) { p.randuri = p.randuri.filter((x) => x !== r); p.verificata = false; }
         break;
@@ -447,15 +499,14 @@ export async function montezaPoze(
     deseneazaPagina(p.id);
   });
 
-  // Alegerile din rând (notația, piesa, izolația, protecția, prețul dublu) se aplică pe loc.
+  // Alegerile din rând (notația, piesa, izolația, protecția) se aplică pe loc.
   gazda.addEventListener("change", (e) => {
-    const t = e.target as HTMLSelectElement | HTMLInputElement;
+    const t = e.target as HTMLSelectElement;
     const camp = t.dataset["sc"];
     const x = camp ? randDin(t) : null;
     if (!camp || !x) return;
     const v = t.value;
-    schimbat(x.p, x.r, camp === "pret_dublu" ? { pret_dublu: (t as HTMLInputElement).checked }
-      : camp === "diametru_tip" ? { diametru_tip: v === "DN" ? "DN" : "exterior" }
+    schimbat(x.p, x.r, camp === "diametru_tip" ? { diametru_tip: v === "DN" ? "DN" : "exterior" }
       : camp === "element" ? { element: v as Element }
       : camp === "izolatie" ? { izolatie: (v || null) as Izolatie | null }
       : { jacheta: (v || null) as Jacheta | null });
@@ -484,6 +535,12 @@ export async function montezaPoze(
       // Un text care nu e număr („12a”) nu se aplică; golul înseamnă „lipsește”.
       if (n === null && text.trim() !== "") return false;
       if (n !== null && n < 0) return false;
+      if (el.dataset["ed"] === "pret") {
+        // Prețul nu e citit de pe foaie: scris după „Am verificat pagina”, nu o strică.
+        if (n === null) delete x.r.pret; else x.r.pret = n;
+        deRedesenat = x.p.id;
+        return true;
+      }
       const campuri: Partial<RandSantier> = el.dataset["ed"] === "diam" ? { diametru_valoare: n }
         : el.dataset["ed"] === "gros" ? { grosime_mm: n }
         : el.dataset["ed"] === "cant" ? { cantitate: n ?? 0 } : {};
@@ -505,6 +562,7 @@ export async function montezaPoze(
     for (const p of pagini) URL.revokeObjectURL(p.url);
     pagini = [];
     fisiere.clear();
+    preturi.clear();
     titlu = "";
     comparatie = null;
     salveazaLucru();
@@ -571,13 +629,18 @@ export async function montezaPoze(
   async function puneInSituatie(): Promise<void> {
     const plan = citestePlanuri().find((p) => p.id === planAles);
     if (!plan || lucreaza) return;
+    // Înainte de orice scriere în plan: oprită după, pozele s-ar goli, iar lucrările în plus ar rămâne.
+    const opreste = opresteSituatiaNoua(plan);
+    if (opreste) { eroare = opreste; deseneaza(); return; }
     lucreaza = true;
     deseneazaTrimite();
     try {
       // Importul (ExcelJS) se incarca abia acum, ca la citirea unui fisier.
-      const { executatDinMasuratori, potriveste } = await import("../../src/lucrari/potrivire.js");
+      const { cuLucrariInPlus, executatDinMasuratori, locuriDinPoze, potriveste } = await import("../../src/lucrari/potrivire.js");
       const executat = await executatDinMasuratori(pagini.flatMap((p) => p.randuri), plan.destinatie as Destinatie);
-      predaSituatie({ plan: plan.id, potrivire: potriveste(plan, executat), pagini: pagini.length });
+      // Ce nu e în ofertă și are prețul scris de om devine lucrare în plus, cu aceeași operație ca butonul din situație.
+      const { potrivire } = cuLucrariInPlus(plan, potriveste(plan, executat), (x) => adaugaPozitiePeste(plan.id, x));
+      predaSituatie({ plan: plan.id, potrivire, locuri: locuriDinPoze(potrivire), pagini: pagini.length });
       await pastreazaPagini(plan.id);
     } catch (e) {
       console.error(e);

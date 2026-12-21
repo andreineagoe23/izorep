@@ -17,16 +17,24 @@ export interface RandSantier {
   grosime_mm: number | null;
   jacheta: Jacheta | null;
   element: Element;
+  /** Scris pe foaie „(pret dublu)”: oferta il ia dublu; se vede ca nota pe rand, nu ca o coloana. */
   pret_dublu: boolean;
+  /**
+   * Pretul unitar scris de om, in euro, la un rand care nu e in oferta
+   * santierului: randul devine „lucrare in plus” la pretul asta (D20). Al
+   * randurilor din oferta vine din plan si nu se tine aici.
+   */
+  pret?: number;
   cantitate: number;
   termeni: { text: string; cantitate: number; multiplicator: number; nesigur: boolean }[];
   /** Macar un termen e nesigur: omul trebuie sa se uite la poza. */
   nesigur: boolean;
 }
 
-export type CampuriRand = Omit<RandSantier, "id" | "cantitate" | "termeni" | "nesigur">;
+export type CampuriRand = Omit<RandSantier, "id" | "cantitate" | "termeni" | "nesigur" | "pret">;
 
-const FARA_ZONA = "Fără zonă";
+/** Randurile fara antet pe foaie. */
+export const FARA_ZONA = "Fără zonă";
 
 /** Cheia unui rand, fara zona. Si pentru comparatia cu referinta. */
 export function cheieElement(r: Omit<CampuriRand, "zona">): string {

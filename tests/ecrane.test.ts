@@ -51,7 +51,9 @@ describe("pagina de santier se corecteaza in tabel (21 octombrie 2026)", () => {
     const html = cardPagina(pagina({ randuri: [rand({ nesigur: true })] }), 1, { destinatie: "rezidential" });
     expect(html).not.toMatch(/data-act="modifica"|>Scoate</);
     for (const ed of ["diam", "gros", "cant"]) expect(html).toContain(`data-ed="${ed}"`);
-    for (const sc of ["diametru_tip", "element", "izolatie", "jacheta", "pret_dublu"]) expect(html).toContain(`data-sc="${sc}"`);
+    for (const sc of ["diametru_tip", "element", "izolatie", "jacheta"]) expect(html).toContain(`data-sc="${sc}"`);
+    // „Preț dublu” nu mai e coloană (D20, 21 decembrie 2026); scris pe foaie, rămâne o notă pe rând.
+    expect(html).not.toMatch(/preț dublu/i);
     expect(html).toMatch(/class="cel-scoate" data-act="scoate-rand"/);
     expect(html).toMatch(/data-act="confirma"/);
     // Poza e mica, cu „Mărește”; nu mai se deschide in alta fila.

@@ -438,6 +438,8 @@ export const situatie = pgTable("situatie", {
   data: timestamp("data", { withTimezone: true }).notNull(),
   /** Cantitatea executata in perioada, pe numarul pozitiei. */
   cantitati: jsonb("cantitati").notNull(),
+  /** Unde s-a executat, pe numarul pozitiei (0022). Se schimba cat situatia nu e aprobata. */
+  locuri: jsonb("locuri").$type<Record<number, string>>().notNull().default({}),
   nota: text("nota"),
   creatDe: uuid("creat_de").references(() => utilizator.id, { onDelete: "set null" }),
   /** de_trimis | trimisa | aprobata (`StareSituatie`). Cele de dinainte de 0020: aprobata. */
