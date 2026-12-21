@@ -1,7 +1,43 @@
 # Stare curentă
 
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
-> Ultima actualizare: 30 noiembrie 2026.
+> Ultima actualizare: 21 decembrie 2026.
+
+## 21 decembrie 2026: v1.1, constatările lui Adrian rămase deschise
+
+Pe `v1-1-constatari`, unită pe `main`. **882 de teste**, nimic sărit. Fără migrare. Starea fiecărei constatări:
+`docs/constatari.md` (multe erau deja reparate între 23 noiembrie și 1 decembrie; acum au commit-ul scris).
+
+| Ce (constatarea) | Acum |
+|---|---|
+| C-24: „Casetă armături DN80” fără „cu flanșe” rămânea pe metru (39,26 în loc de 78,52 €) | `RE_CASETA_ARMATURI` în `FORMA` (flanșă); aleasă de om, 78,52 €; citită din text, „De verificat” (`caseta_armaturi`) |
+| C-25: comanda primită parțial nu lăsa factura | „A venit factura” lângă „A venit marfa” |
+| C-26: o factură pe două avize punea transportul de două ori | `facturaTrecuta`: aceeași serie și număr pe comandă → fără transport pe al doilea aviz; propoziție în formular |
+| C-27: rândul fără UM de pe aviz ajungea la „Nu sunt pe comandă” | `faraUm`: pus pe linie, cu „verifică unitatea”; tabla fără UM rămâne la alt UM |
+| C-29: eroarea `setStart` la clic pe un rând „Gata” | `puneCursorul` doar în casete care se scriu |
+| C-30: ✓ pe Materiale și „Închide șantierul” cu materiale cu minus | `cuMinus` (din `stocSantier`): „Urmează” cere întâi recepția, fără ✓; „sold negativ” spus în cuvinte la Închidere |
+| C-32: valoarea situației fără să spună de discount | `eticheteSituatie`: „Valoarea situației, cu discountul de 3 % scăzut” |
+| C-12 / C-34 / C-13: prețurile de cumpărare | „Folie PVC” citită (Banda Tech, 15,96 lei/m²); inoxul pe foaie (BUC) trecut pe kg (21,53 lei/kg la 0,4 mm); facturile de peste 2,5 × mediana ultimilor doi ani lăsate deoparte (Ravago 19 mm: 330 → 39,90 lei/m²; Isoline 50×54: 286,74 → 20,43) |
+| Dependențele | `hono` 4.13.27, `@hono/node-server` 2.1.13, `drizzle-orm` 0.45.4, `jszip` 3.10.2, `postgres` 3.4.11, `vite` 6.4.6, `tsx` 4.23.16 |
+
+Decise de noi (se pot întoarce):
+
+- **Caseta de armături = flanșă**, „De verificat” cât n-a ales omul materialul: e cheia lui Adrian (78,52), dar nu e
+  scrisă în nicio ofertă semnată. Întrebarea 52 din `intrebari-firma-3.md`.
+- **Transportul unei facturi se socotește o singură dată**, pe primul aviz trecut; numărul se compară fără
+  zerourile din față și fără litere mari/mici la serie.
+- **Rândul fără UM de pe aviz** ia unitatea comenzii (cochilia în ml), cu atenționare; tabla nu, pentru că pe aviz
+  poate fi kg sau m².
+- **Abaterile de preț la furnizori**: peste 2,5 × sau sub 1/2,5 din mediana aceluiași articol la același furnizor,
+  din 2024 încoace, cu cel puțin trei facturi. Mediana pe ultimii doi ani, nu pe toți: prețurile au urcat de 2,5 ori
+  din 2018 (cochilia 60×60 la Isoline).
+- **Tabla rămâne la Banda Tech** pe ciornă: cel mai des furnizor în evidența 2025–2026 (comentariul din
+  `furnizorPropus`); PVC-ul se cumpără tot de la ei.
+- **`npm update` nu**: urca `traverse` (prin ExcelJS → unzipper), care aducea ~100 de pachete noi de polyfill.
+  Doar dependențele directe, cu lockfile-ul altfel neatins. `npm audit`: tot 10 (zod 3, uuid prin ExcelJS), ca înainte.
+
+Rămân: C-19 (caseta UM pe rândul fără celulă de UM), C-14 (restul listelor din aplicație), Starter (C-15 / C-28),
+C-33 (lucrările de test de pe Render, de hotărât), C-34 la firmă.
 
 ## 1 decembrie 2026 (seara): testul final pe toate etapele
 
@@ -533,7 +569,7 @@ schimba din interfață.
 ## Comenzi
 
 ```bash
-npm test                                       # 846 de teste (cu IZOREP_DB pe o bază de probă)
+npm test                                       # 882 de teste (cu IZOREP_DB pe o bază de probă)
 npm run typecheck
 npm run dev                                    # UI local, /izorep/
 npm run import -- ../attachments/clienti/cerere-de-oferta-spital.xlsx   # pipeline complet

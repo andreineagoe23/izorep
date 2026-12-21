@@ -35,6 +35,47 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 21 decembrie 2026 · Andrei (neagoeandrei23) · `v1-1-constatari` → `main`
+
+Calculatorul: Docker (`izorep_v1`), fișierele clienților, cheia de model (nefolosită: serverul pornit fără ea).
+Cerut: auditul stării, apoi „repară C-25 și tot ce a rămas”, totul pe `main` cu teste. Adus întâi de pe GitHub ce
+scrisese Adrian (`constatari.md`, `plan-teste.md`, `ghid-prezentare.md`, întrebările 2 și 3).
+
+### Făcut
+
+| Commit | Ce |
+|---|---|
+| `a6ea063` | C-24 (caseta de armături = flanșă), C-25, C-26, C-27, C-29, C-30, C-32; teste noi în `tests/constatari-v1-1.test.ts` |
+| `b3aad98` | prețurile de cumpărare: folia PVC, inoxul pe foaie, abaterile lăsate deoparte (C-12, C-13); `data/preturi-furnizori.json` refăcut |
+| `d404993` | dependențele directe, minore (`hono`, `@hono/node-server`, `drizzle-orm`, `jszip`, `postgres`, `vite`, `tsx`) |
+| (acesta) | `docs/constatari.md` cu starea tuturor (multe erau reparate de la 23 noiembrie), `stare.md`, `pricing.md` |
+
+### Verificat
+
+- Typecheck, **882 de teste**, nimic sărit (`izorep_v1`), `build:server`, după fiecare pas și după dependențe.
+- A/B pe 4.082 de rânduri (toate fișierele de client, demo-ul din 16 noiembrie, cele două exemple, ambele tipuri):
+  s-a mișcat doar exemplul 1 r21 (piesa „flanșă”, tot „Fără preț” până se alege materialul).
+- În browser, pe `build:server` + `izorep_v1`: recepție parțială pe comanda Isoline → „A venit factura” și „A venit
+  marfa”, formularul facturii se deschide; Comenzi, Situații, Materiale, Închidere la 1440 și 390 px, zero erori,
+  zero derulare laterală.
+
+### Neverificat
+
+- Nimic pe Render cu mâna după publicare (doar că pornește și servește versiunea nouă).
+- Factura pe două avize și avizul fără UM, citite din PDF de model: doar cu teste, fără model.
+
+### Pentru cine urmează
+
+1. Pe `izorep_v1` am lăsat o recepție de probă (aviz `TEST-C25`, 10 ml pe comanda Isoline) și am schimbat parola
+   contului `test-v1@izorep.invalid`: `npm run om -- --reseteaza` dacă îți trebuie.
+2. C-19 (caseta UM pe rândul fără celulă de UM), apoi Etapa 7 (proba la firmă).
+3. Starter, după cardul firmei; Adrian: cheia de verificare după regulile noi.
+
+### De hotărât de oameni
+
+- C-33: lucrările de test de pe Render (se șterg sau rămân).
+- C-34: tabla pe ciornă rămâne la Banda Tech (cel mai des în evidență); firma poate spune altfel (întrebarea 27).
+
 ## 1 decembrie 2026 (seara) · Andrei (neagoeandrei23) · `main`
 
 Cerut: „fă un test final la toate cele 6 etape”. Nicio linie de cod schimbată; rezultatul în `.claude/stare.md`.

@@ -27,6 +27,8 @@ intră în ofertă până răspunde. Unde secțiunile de mai jos spun altfel, e 
 - **Conlit** fără grosime: 60 mm. **Demontarea izolației**: „Fără preț”, preț de mână (`demontare`).
 - **Fără UM**: „De verificat” (`um_lipsa`), afară de piesă numită sau „ML” în text.
 - **Pat de cabluri** la goluri: „De verificat” (`pat_cabluri`).
+- **Casetă de armături** fără „cu flanșe” (21 decembrie 2026, C-24): piesa e flanșa (`RE_CASETA_ARMATURI`);
+  citită din text, „De verificat” (`caseta_armaturi`), aleasă de om, „Gata” (exemplul 1 r21: 78,52 €).
 
 Din 26 noiembrie 2026 (Etapa 4): **± % pe rând** (`procentRand`) bate ajustarea pe toată oferta, ca
 prețul pus de mână; **adaosul de 20 % la foc pe industrial** e o bifă (`AntetOferta.adaosFoc`; lipsă =
