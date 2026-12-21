@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ExcelJS from "exceljs";
@@ -34,6 +34,9 @@ const fisiereClienti = (): string[] => (areClienti
   ? readdirSync(CLIENTI).filter((f) => f.endsWith(".xlsx") && !f.startsWith("~$")).map((f) => join(CLIENTI, f))
   : []);
 const MAPARI = new Map([...mapariStatice()].map(([k, v]) => [k, v.mapare]));
+/** Fișierele de la demo-ul din 16 noiembrie: nu sunt pe toate calculatoarele. */
+const DEMO = join(CLIENTI, "demo-16-nov");
+const areDemo = existsSync(DEMO);
 const TRANSAVIA = join(CLIENTI, "cerere-de-oferta-transavia-abur.xlsx");
 const LOGO = { base64: readFileSync(join(__dirname, "../web/public/logo-radoia.jpg")).toString("base64"), latime: 315, inaltime: 58 };
 
@@ -220,10 +223,18 @@ describe("oferta în fișierul clientului", () => {
     for (const f of fisiere) await verifica(f);
   }, 120_000);
 
-  cuClienti("fișierele de la demo-ul din 16 noiembrie (Sun Plaza, LISTA BOQ)", async () => {
-    const dir = join(CLIENTI, "demo-16-nov");
-    for (const f of readdirSync(dir).filter((x) => x.endsWith(".xlsx"))) await verifica(join(dir, f));
+  it.skipIf(!areDemo)("fișierele de la demo-ul din 16 noiembrie (Sun Plaza, LISTA BOQ)", async () => {
+    for (const f of readdirSync(DEMO).filter((x) => x.endsWith(".xlsx"))) await verifica(join(DEMO, f));
   }, 120_000);
+
+  const verificaColoanele = async (asteptat: Record<string, Record<string, string | null>>): Promise<void> => {
+    const text = (c: { unitar: number; valoare: number | null } | null): string | null =>
+      c ? `${literaColoana(c.unitar)},${c.valoare ? literaColoana(c.valoare) : "-"}` : null;
+    for (const [fisier, foi] of Object.entries(asteptat)) {
+      const c = coloanePretRegistru(await parseFoi(join(CLIENTI, fisier)), MAPARI);
+      for (const [foaie, cols] of Object.entries(foi)) expect(text(c.get(foaie) ?? null), `${fisier} ${foaie}`).toBe(cols);
+    }
+  };
 
   cuClienti("coloanele de preț, pe fiecare fișier, cum le-am măsurat", async () => {
     const asteptat: Record<string, Record<string, string | null>> = {
@@ -239,20 +250,20 @@ describe("oferta în fișierul clientului", () => {
       "cerere-de-oferta-transavia-inox.xlsx": { Sheet1: null },
       // „Price Unit (lei)” / „Value (lei)” pe foile de țevi (fără poziții), „Valoare (lei)” singură pe CENT.
       "cerere-de-oferta-cet-constanta-motoare-termice.xlsx": { CENT: null, GSS: "N,O", OMS: "M,N", CCS: "M,N", HWS: "N,O" },
-      "demo-16-nov/1. I-OFFER REQUEST_OFM_P&C Sun Plaza_ izolatii.xlsx": { Rectang: null, Spiro: null },
-      // Preț pe material și pe manoperă: coloane noi.
-      "demo-16-nov/LISTA BOQ.xlsx": { "LB_40.20_Incalzire CTA A-B-C Et": null, "LB_40.35_Racire Etaj 3_IMC_Rev ": null },
     };
-    const text = (c: { unitar: number; valoare: number | null } | null): string | null =>
-      c ? `${literaColoana(c.unitar)},${c.valoare ? literaColoana(c.valoare) : "-"}` : null;
-    for (const [fisier, foi] of Object.entries(asteptat)) {
-      const c = coloanePretRegistru(await parseFoi(join(CLIENTI, fisier)), MAPARI);
-      for (const [foaie, cols] of Object.entries(foi)) expect(text(c.get(foaie) ?? null), `${fisier} ${foaie}`).toBe(cols);
-    }
+    await verificaColoanele(asteptat);
     // Spitalul (7 foi) și exemplele n-au nicio coloană de preț.
     for (const cale of [join(CLIENTI, "cerere-de-oferta-spital.xlsx"), ...EXEMPLE]) {
       expect([...coloanePretRegistru(await parseFoi(cale), MAPARI).values()].every((c) => c === null), cale).toBe(true);
     }
+  });
+
+  it.skipIf(!areDemo)("coloanele de preț pe fișierele de la demo-ul din 16 noiembrie", async () => {
+    await verificaColoanele({
+      "demo-16-nov/1. I-OFFER REQUEST_OFM_P&C Sun Plaza_ izolatii.xlsx": { Rectang: null, Spiro: null },
+      // Preț pe material și pe manoperă: coloane noi.
+      "demo-16-nov/LISTA BOQ.xlsx": { "LB_40.20_Incalzire CTA A-B-C Et": null, "LB_40.35_Racire Etaj 3_IMC_Rev ": null },
+    });
   });
 
   cuClienti("Book15: prețul în RATE (H), iar formula lor E × H din TOTAL (I) rămâne, cu valoarea noastră", async () => {

@@ -73,6 +73,11 @@ Andrei le cere. Ce nu vine, hotărâm noi (ca în v1) și scriem hotărârea în
 2. Cerute firmei lucrurile din tabelul de mai sus.
 3. Notițele D1–D27 și hotărârile de mai jos trecute în `docs/intrebari-firma-3.md`, la J, unde sunt întrebări pentru ei.
 
+**Făcut (21 decembrie 2026, `v2-faza-0-pregatire`), după Fazele 1–3:** punctele 2 și 3 (întrebările 57–64 din
+`intrebari-firma-3.md`, de trimis firmei de Andrei). Punctul 1 nu se mai poate face: Fazele 1–3 sunt deja pe Render.
+Tot aici: testul lui `schimbatDeOm`, care lipsea din `0a58252` (`tests/inlocuire.test.ts`), iar testele pe fișierele
+demo-ului din 16 noiembrie se sar vizibil pe un calculator fără `attachments/clienti/demo-16-nov`.
+
 ## Faza 1: verificarea fără surprize (D5–D9)
 
 Buguri pe care tehnicul le vede la fiecare cerere. Cauzele sunt găsite pe cod; fiecare primește întâi un test care
@@ -358,6 +363,29 @@ Ca la v1: suita, A/B, ofertele semnate și oracolul; toate ecranele la 4 lățim
 același cont**, pe Render, pe tot drumul (cerere → ofertă în lei în fișierul clientului → dosarul beneficiarului →
 comandă și factură fără comandă → situație cu locuri, în Excel și PDF → închidere, redeschidere, închidere); fișierele
 deschise în Excel; backup restaurat o dată. `docs/cum-lucrezi.md` / `.pdf` cu ce e nou. Tag `v2.0`.
+
+## Fazele 4–8 în paralel (hotărât pe 21 decembrie 2026)
+
+Pe un calculator fără Docker și fără bază locală. Patru ramuri din `v2-faza-0-pregatire`, fiecare cu copia ei de lucru
+(`git worktree`, lângă repo, ca `../attachments` să se vadă):
+
+| Ramura | Faza | Migrarea | `when` în `_journal.json` | Fișierele ei |
+|---|---|---|---|---|
+| `v2-faza-4-beneficiari` | 4 | 0021 | 1797879489021 | `web/ecrane/beneficiari.ts`, `src/server/dosare.ts`, meniul |
+| `v2-faza-5-situatii` | 5, fără formatul din poza 2 | 0022 | 1797879489022 | `santier-panou.ts`, `src/santier/`, `situatii.ts`, `web/situatie.ts` |
+| `v2-faza-6-7-factura-inchidere` | 6, apoi 7 | 0023 | 1797879489023 | `comenzi.ts`, `src/stoc/`, `inchidere*.ts`, „⋯” pe lucrarea închisă |
+| `v2-faza-8-liste` | 8 | – | – | `src/pricing/lists.ts`, `web/ecrane/preturi.ts`, `src/server/liste.ts` |
+
+- Drizzle aplică doar migrările cu `when` mai mare decât ultima aplicată: **se unesc în ordinea 0021, 0022, 0023** și
+  niciuna nu ajunge pe Render înaintea celei de dinaintea ei.
+- În fișierele comune (`app.ts`, `repo.ts`, `web/date.ts`, `schema.ts`) fiecare adaugă blocuri proprii; rutele și
+  funcțiile noi stau în fișiere noi, montate dintr-un rând. `stare.md`, `istoric.md`, `ui.md` le scrie cine unește.
+- **Testele pe bază** se scriu la fiecare fază, dar aici se sar; rulează în CI (Postgres 18), pe PR. O fază cu teste
+  de bază nerulate **nu e gata** și nu intră pe `main`.
+- Baza de pe Render e a firmei: pe ea nu se rulează suita (face și purjează tenanți) și nici migrări neverificate.
+  Acolo se face doar proba în aplicație, pe o lucrare de probă, după ce CI-ul e verde.
+
+Unirea: 4 → 5 → 6/7 → 8, apoi Faza 9 (are nevoie de toate), apoi Faza 10.
 
 ## Ordinea și ce merge în paralel
 

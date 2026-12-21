@@ -290,6 +290,35 @@ Nu se pot face fără voi. Aplicația merge și fără ele, cu varianta scrisă 
 56. **Rândul fără unitate de măsură în cerere.** Aplicația îl pune „De verificat”, iar unitatea vine din piesă
     (ml la țeavă, buc la cot, robinet, flanșă); omul o poate alege și din lista UM a rândului. [ ] e bine  [ ] altfel: ……………
 
+### Din notițele de pe 21 decembrie (D1–D27, `docs/plan-v2.md`)
+
+Ce ne trebuie de la voi:
+
+57. ★ **Formatul situației de lucrări** (D16, D18): un model gol și unul completat, în Excel, cum îl trimiteți azi
+    (poza 2). Până vine, situația iese în formatul nostru, fără coloana „Aprobat”, cu locul pe fiecare poziție.
+
+58. ★ **Prețurile pentru rafinărie** (D24): lista sau fișierul, pe materiale și grosimi. Până vin, cererile de
+    rafinărie nu au tip de ofertă în aplicație.
+
+59. **Rândul de tubulatură rectangulară care se bloca** (D7, poza 1): poza sau fișierul cererii, ca să-l verificăm pe
+    al vostru. Reparat după descriere: pe rând se scriu A × B sau se trece pe m².
+
+Ce am hotărât noi; bifați doar ce vreți altfel:
+
+60. **Cursul pe situații** (D11): situațiile unei oferte în lei merg toate la cursul din ofertă.
+    [ ] e bine  [ ] alt curs la fiecare situație
+
+61. **Prețul 0** (D6): rândul rămâne în ofertă cu 0,00 și nu intră în total. [ ] e bine  [ ] altfel: ……………
+
+62. **Dosarele beneficiarilor** (D1–D4, D10): fiecare ofertă, situație, recepție și comandă descărcată se păstrează
+    exact cum a plecat, în dosarul lucrării. Fișierele puse de voi: cel mult 15 MB fiecare. [ ] e bine  [ ] altfel: ……………
+
+63. **Factura fără comandă** (D15): aplicația face singură comanda din factură, cu nota „din factura …”.
+    [ ] e bine  [ ] altfel: ……………
+
+64. **Șantierul redeschis** (D23): materialul mutat la închidere rămâne unde a plecat, iar șantierul pornește cu
+    stocul gol. [ ] e bine  [ ] altfel: ……………
+
 ## K. Pentru noi, nu pentru firmă
 
 - **Starter pe Render** (7 $ pe lună): serverul gratuit adoarme, prima deschidere durează ~40 s (C-15, C-28). Cere
