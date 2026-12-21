@@ -3,6 +3,11 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 21 decembrie 2026.
 
+## 22 decembrie 2026: Faza 9 (anularea), pe ramură
+
+Pe `v2-faza-9-anulare`, neunită: migrarea 0024, anularea trimiterii și a aprobării situației (consumul stornat),
+„Anulează recepția” pe comandă, Ctrl+Z la import. Testele pe bază și browserul: nerulate. Detalii în `istoric.md`.
+
 ## 21 decembrie 2026 (noaptea, spre 22): planul v2, Fazele 4–8
 
 Pe `v2-fazele-4-8`, nepublicat. Migrările 0021, 0022, 0023. Hotărârile fiecărei faze: `docs/plan-v2.md`, „Făcut”.

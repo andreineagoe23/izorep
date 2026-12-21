@@ -35,6 +35,49 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 (noaptea) · Adrian (popescuadi15) · `v2-faza-9-anulare` (neunită)
+
+Calculatorul: laptop de firmă, fără Docker și fără Postgres; cheia Render și contul firmei în `.env`. Sesiunea s-a
+oprit la limita de folosire, în mijlocul Fazei 9.
+
+### Făcut
+
+- **Pe `main` și pe Render** (`e78a8ae`, CI verde, publicat): Fazele 4–8, situația și recepția în formatul firmei
+  (Excel + PDF), răspunsurile la 66, 70 (tabla de 1,0 mm la ø600–710 cu prețul din listă), 71 (manșeta are coeficient
+  doar la elastomer; pe vată e „Fără preț”). CI-ul a rulat testele pe bază și migrările 0021–0023: verzi.
+- **Pe Render, cu acordul lui Adrian:** `npm run dosare -- --scrie`: 2 dosare noi (Sun Plaza, Campus Ailinei); a doua
+  rulare „2 erau deja”. Lista de IP-uri a bazei golită după.
+- Ramurile unite șterse (`v2-fazele-4-8` și ramurile agenților, local și pe GitHub).
+- **Faza 9 (anularea), pe ramura `v2-faza-9-anulare` (`21435b2`), NEUNITĂ:** migrarea 0024 (situația
+  trimisă se poate întoarce la „de trimis”; aprobarea se anulează cu stornarea consumului), „Anulează recepția” pe
+  comandă, anularea pe mai mulți pași la import (Ctrl+Z), lista acțiunilor ireversibile în `docs/plan-v2.md`.
+  „Scoate toată lista” cu confirmare. Rute: `…/situatii/:nr/netrimisa`, `…/situatii/:nr/neaprobata`,
+  `/api/comenzi/:id/receptii/anulare` (409 dacă ar lăsa sold negativ sau șantierul e închis). Hotărârile, în
+  `docs/plan-v2.md`, Faza 9. Local: 970 de teste, typecheck, build verzi; `tests/anulari.test.ts` (12) recitit de mine.
+  `tests/anulari-server.test.ts` (6, pe bază) n-a rulat nicăieri.
+
+### Neverificat
+
+- Faza 9: diff-ul nu l-am citit rând cu rând, testele pe bază nu au rulat (doar CI le poate rula aici), nimic văzut în
+  browser. **Nu o uniți pe `main` fără CI verde**: migrarea 0024 rulează pe Render la publicare.
+- Restaurarea backup-ului (cere Docker), fișierele deschise în Microsoft Excel (logo-ul pe fiecare pagină).
+
+### Pentru cine urmează
+
+1. Faza 9: `git checkout v2-faza-9-anulare`, citit diff-ul (mai ales `0024_anulari.sql` și snapshot-ul, `drizzle-kit
+   check`), `npm test` cu Docker, apoi în browser cele patru anulări; reparat ce pică; unit pe `main` și push; CI verde.
+2. Faza 10 (`docs/plan-v2.md`): suita, A/B, toate ecranele la 4 lățimi × 2 teme; pe Render, două browsere pe același
+   cont, pe o lucrare de probă ștearsă după (cerere → ofertă în lei în fișierul clientului → dosar → comandă și factură
+   fără comandă → situație cu locuri în Excel și PDF → închidere, redeschidere, închidere); fișierele în Excel; backup
+   restaurat o dată; `docs/cum-lucrezi.md` / `.pdf` cu capturi noi; tag `v2.0`. Scripturile de probă pe Render (Playwright,
+   intrarea cu contul din `.env`) erau în scratchpad-ul sesiunii, nu în repo: se refac după tiparul din `plan-v2.md`.
+3. Răspunsurile firmei la întrebările 65, 67, 68, 69 (`intrebari-firma-3.md`).
+
+### De hotărât de oameni
+
+- Manșeta pe vată: dacă firma are totuși un preț pentru ea (întrebarea 71).
+- Beneficiarul de probă din Faza 10: lucrarea ștearsă își ia dosarul, dar beneficiarul gol rămâne.
+
 ## 22 decembrie 2026 · Adrian (popescuadi15) · `v2-fazele-4-8` → `main`
 
 Calculatorul: ca în intrarea de dedesubt. Cerut: răspunsurile la 66, 70, 71 și push direct pe `main`, fără PR.
