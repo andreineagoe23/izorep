@@ -61,6 +61,43 @@ export interface AntetOferta {
    * prețurile unitare deja ajustate (`cuAjustare`).
    */
   ajustareProcent?: number;
+  /**
+   * Moneda ofertei (plan v2, Faza 3, D11): firma vrea și oferte în lei. Lipsă =
+   * euro, ca ofertele de dinainte. În lei, fiecare preț unitar e prețul în euro
+   * × `curs`, rotunjit la ban, iar totalurile se fac din el, ca în Excelul firmei.
+   */
+  moneda?: Moneda;
+  /** Lei pentru un euro: cursul BNR al zilei sau cel scris de tehnic. Ținut în ofertă, nu luat din nou. */
+  curs?: number;
+  /** Ziua cursului, cum apare în document: `21.12.2026`. */
+  dataCurs?: string;
+}
+
+export type Moneda = "EUR" | "RON";
+
+/** În lei doar cu un curs bun; altfel oferta rămâne în euro (nu ghicim cursul). */
+export const inLei = (a: Pick<AntetOferta, "moneda" | "curs">): boolean =>
+  a.moneda === "RON" && typeof a.curs === "number" && Number.isFinite(a.curs) && a.curs > 0;
+
+/** „€” sau „lei”, după sumă: „94.575,06 €”, „470.511,93 lei”. */
+export const simbolMoneda = (a: Pick<AntetOferta, "moneda" | "curs">): string => (inLei(a) ? "lei" : "€");
+/** „Euro” sau „Lei”, în capetele de coloană ale ofertei („Pret unitar Euro”). */
+export const numeMoneda = (a: Pick<AntetOferta, "moneda" | "curs">): string => (inLei(a) ? "Lei" : "Euro");
+
+/**
+ * Liniile cu prețurile în moneda ofertei. Euro: aceleași obiecte. Lei: prețul
+ * unitar × curs, rotunjit la ban (ca un preț din listă, regula 4 din
+ * arhitectură), iar valoarea liniei se face apoi din el. Se aplică DUPĂ
+ * ajustare: ajustarea și procentul pe rând mută prețul în euro.
+ */
+export function cuMoneda(linii: LinieProcesata[], a: Pick<AntetOferta, "moneda" | "curs">): LinieProcesata[] {
+  if (!inLei(a)) return linii;
+  const curs = a.curs!;
+  return linii.map((l) => {
+    if (!l.pret) return l;
+    const unitar = bani(l.pret.pret_unitar * curs);
+    return { ...l, pret: { ...l.pret, pret_unitar: unitar, total: bani(unitar * l.pret.cantitate), moneda: "RON" } } as unknown as LinieProcesata;
+  });
 }
 
 /**
@@ -234,6 +271,17 @@ export function valoareOferta(c: CerereOferta): { valoare: number; pozitii: numb
 }
 
 /**
+ * Ce plătește clientul, în moneda ofertei: aceeași socoteală ca
+ * `valoareOferta`, pe prețurile în lei când oferta e în lei. `valoareOferta`
+ * rămâne în euro: ea e valoarea din bază (listele, Acasă, verificarea serverului).
+ */
+export function valoareInMoneda(c: CerereOferta): { valoare: number; moneda: Moneda } {
+  const { oferta } = imparte(cuMoneda(cuAjustare(c.linii, c.antet.ajustareProcent ?? 0), c.antet));
+  const brut = totalCuAdaos(oferta, c.provenienta.destinatie, c.antet.adaosFoc !== false);
+  return { valoare: bani(brut - bani(brut * (c.antet.discountProcent ?? 0) / 100)), moneda: inLei(c.antet) ? "RON" : "EUR" };
+}
+
+/**
  * UM-ul poziției: cel scris de client; fără el, din piesa citită (Etapa 7, 26
  * noiembrie 2026): „Di60, g40 - ML” fără coloană de UM ieșea cu UM gol în
  * ofertă, deși prețul era pe metru. Tubulatura pe suprafață e m², piesele sunt bucăți.
@@ -317,6 +365,8 @@ export function planDinOferta(c: CerereOferta, id: string, sectiuni?: ReadonlyMa
     ajustareProcent: ajustare,
     discountProcent: c.antet.discountProcent ?? 0,
     adaosFocProcent: c.provenienta.destinatie === "industrial" && c.antet.adaosFoc !== false ? ADAOS_FOC_INDUSTRIAL * 100 : 0,
+    // Pozițiile rămân în euro; situațiile și recepția le trec în lei la cursul ofertei (`inMonedaPlanului`).
+    ...(inLei(c.antet) ? { moneda: "RON" as const, curs: c.antet.curs!, ...(c.antet.dataCurs ? { dataCurs: c.antet.dataCurs } : {}) } : {}),
     pozitii: oferta.map((l, i) => ({
       nr: i + 1, denumire: denumirea(l), um: umLinie(l), cantitate: cantitatea(l),
       pretUnitar: bani(l.pret!.pret_unitar), foc: l.extras.sistem === "goluri_foc",

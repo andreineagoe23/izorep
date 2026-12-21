@@ -2,7 +2,7 @@ import type { LinieProcesata } from "../src/import/nucleu.js";
 import type { Sistem } from "../src/pricing/types.js";
 import { bani } from "../src/pricing/engine.js";
 import { listaDe, type BandaMultiplicator, type Destinatie, type ListaPreturi } from "../src/pricing/lists.js";
-import { adaosFocIndustrial, codRand, cuAjustare, denumireScrisa, imparte, segmente, totalOferta, valoareLinie, type AntetOferta, type CerereOferta, procentRand, umLinie } from "./oferta.js";
+import { adaosFocIndustrial, codRand, cuAjustare, cuMoneda, inLei, denumireScrisa, imparte, segmente, totalOferta, valoareLinie, type AntetOferta, type CerereOferta, procentRand, umLinie } from "./oferta.js";
 import { motiveLinie, stareLinie, type CodMotiv, type Stare } from "./import/text.js";
 
 /**
@@ -96,6 +96,17 @@ export const NOTA = [
   "Preturile sunt exprimate in Euro si nu contin TVA . Plata se face in Lei la cursul BNR din ziua facturarii.",
   "Plata lucrarilor se face pe baza cantitatilor real executate si aprobate in situatii de lucrari.",
 ];
+
+/**
+ * Prima frază a notei, pe o ofertă în lei (plan v2, Faza 3): prețurile nu mai
+ * sunt în euro, iar cursul cu care s-au făcut se scrie, ca peste o lună să se
+ * știe de unde vine fiecare preț.
+ */
+export function notaLei(curs: number, dataCurs?: string): string {
+  const c = curs.toLocaleString("ro-RO", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  return `Preturile sunt exprimate in Lei si nu contin TVA . Preturile in Lei sunt calculate la cursul de ${c} lei/euro`
+    + (dataCurs ? ` din ${dataCurs}.` : ".");
+}
 
 /**
  * „Nota 1” și „Nota 2” din oferta 118.1, cuvânt cu cuvânt, doar când oferta are
@@ -378,7 +389,8 @@ export function documentOferta(c: CerereOferta, pastreaza: number | null = null)
   // `pastreaza`: rândul la care scrie omul rămâne în document și când textul,
   // pe drum, nu mai e izolație (descrierea ștearsă ca s-o rescrie): altfel ar
   // dispărea de sub cursor. Fără preț, nu intră în ofertă.
-  const linii = cuAjustare(c.linii, c.antet.ajustareProcent ?? 0)
+  // În lei, prețurile unitare se trec după ajustare (`cuMoneda`): tot documentul e într-o monedă.
+  const linii = cuMoneda(cuAjustare(c.linii, c.antet.ajustareProcent ?? 0), c.antet)
     .filter((l) => l.extras.sistem !== null || l.extras.index === pastreaza);
   const foi = new Set(linii.map((l) => l.bruta.foaie));
 
@@ -450,7 +462,7 @@ export function documentOferta(c: CerereOferta, pastreaza: number | null = null)
     discount,
     totalGeneral: bani(total - discount),
     numarate,
-    note: foc ? [...NOTA, ...NOTA_FOC] : NOTA,
+    note: [...(inLei(c.antet) ? [notaLei(c.antet.curs!, c.antet.dataCurs), NOTA[1]!] : NOTA), ...(foc ? NOTA_FOC : [])],
     speciale: elementeSpeciale(linii, c.provenienta.destinatie as Destinatie),
   };
 }

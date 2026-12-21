@@ -2,7 +2,7 @@ import type { Cell, Worksheet } from "exceljs";
 import type { LinieProcesata } from "../src/import/nucleu.js";
 import { ADAOS_FOC_INDUSTRIAL } from "../src/pricing/goluri-foc.js";
 import { documentOferta, type DocumentOferta, type PozitieOferta, type TabelSpeciale } from "./document-oferta.js";
-import { cuAjustare, imparte, type CerereOferta, procentRand } from "./oferta.js";
+import { cuAjustare, imparte, inLei, numeMoneda, simbolMoneda, type CerereOferta, procentRand } from "./oferta.js";
 import { ETICHETE_BLOCAJ, intrebareaPentru } from "./validare.js";
 
 /**
@@ -49,8 +49,8 @@ function coloane(d: DocumentOferta): Coloana[] {
     { titlu: "UM", latime: 7 },
     { titlu: "Cantitate", latime: 11 },
     ...(d.coloaneGol ? [{ titlu: "Dimensiune gol", latime: 14 }, { titlu: "Suprafata (mp)", latime: 11 }] : []),
-    { titlu: "Pret unitar Euro", latime: 14 },
-    { titlu: "Pret total Euro", latime: 16 },
+    { titlu: `Pret unitar ${numeMoneda(d.antet)}`, latime: 14 },
+    { titlu: `Pret total ${numeMoneda(d.antet)}`, latime: 16 },
   ];
 }
 
@@ -146,7 +146,7 @@ function foaiaOferta(ws: Worksheet, d: DocumentOferta): void {
   let rand = r + 1;
   if (d.adaosFoc > 0) {
     total(rand, `ADAOS INCHIDERI GOLURI LA FOC, OFERTA INDUSTRIALA ${ADAOS_FOC_INDUSTRIAL * 100} % `
-      + `(pe totalul lor de ${d.bazaFoc.toFixed(2)} €)`, d.adaosFoc);
+      + `(pe totalul lor de ${d.bazaFoc.toFixed(2)} ${simbolMoneda(d.antet)})`, d.adaosFoc);
     rand += 2;
   }
   total(rand, "TOTAL LUCRARI IZOLATII TERMICE (fara TVA)", d.total);
@@ -224,6 +224,10 @@ function foaiaPentruNoi(ws: Worksheet, c: CerereOferta, d: DocumentOferta): void
     ["Sesiune de import", c.provenienta.sesiune],
     ["În afara ofertei", `${d.numarate.de_validat} de verificat, ${d.numarate.netarifate} fără preț — mai jos`],
   ];
+  if (inLei(c.antet)) {
+    detalii.push(["Moneda", `lei, la cursul de ${c.antet.curs} lei/euro${c.antet.dataCurs ? ` din ${c.antet.dataCurs}` : ""}; `
+      + "prețurile din foaia asta sunt în euro, cum ies din liste"]);
+  }
   if (ajustare) detalii.push(["Ajustare prețuri", `${ajustare > 0 ? "+" : ""}${ajustare} % pe toate prețurile unitare din liste`]);
   const manuale = oferta.filter((l) => l.pret && "manual" in l.pret && l.pret.manual);
   if (manuale.length > 0) {

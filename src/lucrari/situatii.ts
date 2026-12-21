@@ -126,6 +126,14 @@ export interface PlanSantier {
   discountProcent: number;
   /** Adaosul pe totalul inchiderilor la foc: 20 pe industrial, 0 altfel. */
   adaosFocProcent: number;
+  /**
+   * Oferta in lei (plan v2, Faza 3): moneda si cursul ofertei. Pozitiile raman
+   * in euro (costul materialului e in euro); situatiile si receptia ies in lei
+   * la cursul asta (`inMonedaPlanului`), nu la cursul zilei. Lipsa = euro.
+   */
+  moneda?: "EUR" | "RON";
+  curs?: number;
+  dataCurs?: string;
   pozitii: PozitiePlan[];
   situatii: Situatie[];
   /**
@@ -163,6 +171,21 @@ export function totaluri(plan: PlanSantier, cantitati: { poz: PozitiePlan; canti
   const discount = bani(brut * plan.discountProcent / 100);
   return { lucrari: bani(lucrari), adaosFoc, discount, total: bani(brut - discount) };
 }
+
+/**
+ * Planul cu preturile in moneda ofertei: in lei, fiecare pret unitar × cursul
+ * ofertei, rotunjit la ban, exact ca in oferta (`cuMoneda` din `web/oferta.ts`),
+ * deci situatia cu tot executat da totalul ofertei in lei. In euro, acelasi plan.
+ */
+export function inMonedaPlanului(plan: PlanSantier): PlanSantier {
+  if (plan.moneda !== "RON" || !plan.curs || !(plan.curs > 0)) return plan;
+  const curs = plan.curs;
+  return { ...plan, pozitii: plan.pozitii.map((p) => ({ ...p, pretUnitar: bani(p.pretUnitar * curs) })) };
+}
+
+/** „€” sau „lei”, dupa moneda ofertei din care s-a facut planul. */
+export const simbolPlan = (plan: Pick<PlanSantier, "moneda" | "curs">): string =>
+  plan.moneda === "RON" && plan.curs && plan.curs > 0 ? "lei" : "€";
 
 /** Valoarea ofertei din care s-a facut planul. */
 export const valoareOferta = (plan: PlanSantier): Totaluri =>
