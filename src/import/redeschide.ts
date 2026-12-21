@@ -9,14 +9,14 @@
  */
 import { parseFoiBuffer } from "./parse-workbook.js";
 import { reconstruieste, scrieCelula } from "./editare.js";
-import { proceseazaRegistru, reevalueaza, type OptiuniNucleu, type Rezultat } from "./nucleu.js";
+import { proceseazaRegistru, reevalueaza, type CampPastrat, type OptiuniNucleu, type Rezultat } from "./nucleu.js";
 import type { LinieExtrasa, Sursa } from "./schema.js";
 
 /** Ce trebuie dintr-un import salvat ca sa fie refacut. */
 export interface ImportSalvat {
   fisier: ArrayBuffer;
   editari: { foaie: string; rand: number; cel: number; v: string | number | null }[];
-  extrase: { index: number; extras: LinieExtrasa; sursa: Sursa; text?: string }[];
+  extrase: { index: number; extras: LinieExtrasa; sursa: Sursa; text?: string; confirmat?: boolean; dupaConfirmare?: boolean; pastrate?: CampPastrat[] }[];
 }
 
 export async function redeschideImport(s: ImportSalvat, optiuni: OptiuniNucleu): Promise<Rezultat> {
@@ -30,7 +30,13 @@ export async function redeschideImport(s: ImportSalvat, optiuni: OptiuniNucleu):
   const { extrage: _faraModel, ...fara } = optiuni;
   const rez = await proceseazaRegistru(foi, fara);
   for (const x of s.extrase) {
-    rez.rezolvate.set(x.index, { extras: x.extras, sursa: x.sursa, ...(x.text !== undefined ? { text: x.text } : {}) });
+    // `confirmat` lipsă pe rândul omului = cerere salvată înainte de D5: era confirmat.
+    rez.rezolvate.set(x.index, {
+      extras: x.extras, sursa: x.sursa, ...(x.text !== undefined ? { text: x.text } : {}),
+      ...(x.sursa === "om" && x.confirmat === false ? { confirmat: false } : {}),
+      ...(x.dupaConfirmare ? { dupaConfirmare: true } : {}),
+      ...(x.pastrate?.length ? { pastrate: x.pastrate } : {}),
+    });
   }
   reevalueaza(rez, fara);
   return rez;

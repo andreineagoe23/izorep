@@ -1,5 +1,5 @@
 import {
-  citesteText, proceseazaRegistru, recitesteNecitite, reevalueaza, type Extractor, type LinieProcesata, type OptiuniNucleu, type Rezultat,
+  citesteText, proceseazaRegistru, recitesteNecitite, reevalueaza, type Extractor, type LinieProcesata, type OptiuniNucleu, type Rezolvare, type Rezultat,
 } from "../../src/import/nucleu.js";
 import { campuriRand, scrieCelula, reconstruieste, type CampuriRand } from "../../src/import/editare.js";
 import { invataDinCorectie } from "../../src/import/memorie.js";
@@ -501,6 +501,10 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       valoare: s.rez.statistici.valoareTotala,
       extrase: [...s.rez.rezolvate].map(([index, r]) => ({
         index, extras: r.extras, sursa: r.sursa, ...(r.text !== undefined ? { text: r.text } : {}),
+        // Pe rândul omului mereu scris: lipsa înseamnă o cerere salvată înainte de D5 (confirmat).
+        ...(r.sursa === "om" ? { confirmat: r.confirmat !== false } : {}),
+        ...(r.dupaConfirmare ? { dupaConfirmare: true } : {}),
+        ...(r.pastrate?.length ? { pastrate: r.pastrate } : {}),
       })),
       editari: s.editari,
       destinatie,
@@ -764,6 +768,18 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
    * `laAnulare` pune inapoi ce a mai schimbat apelantul odata cu corectura
    * (celulele scrise din editor).
    */
+  /**
+   * Rândul scris de om, neconfirmat (D5): schimbarea lui rămâne, dar regulile îl
+   * judecă iar până apasă „E bine”. Ține minte dacă fusese confirmat înainte.
+   */
+  function randOm(extras: LinieExtrasa, vechi: Rezolvare | undefined): Rezolvare {
+    const dupa = vechi?.sursa === "om" && (vechi.confirmat !== false || vechi.dupaConfirmare === true);
+    return {
+      extras, sursa: "om", confirmat: false, ...(dupa ? { dupaConfirmare: true } : {}),
+      ...(vechi?.text !== undefined ? { text: vechi.text } : {}),
+    };
+  }
+
   function corecteaza(idx: number, patch: Partial<LinieExtrasa>, invata = true, laAnulare?: () => void): void {
     const s = sesiune;
     const l = s?.rez.linii.find((x) => x.extras.index === idx);
@@ -777,11 +793,18 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
     const extras: LinieExtrasa = {
       ...l.extras, ...(dinPropunere && !("grosime_mm" in patch) ? { grosime_mm: null } : {}), ...patch,
     };
-    s.rez.rezolvate.set(idx, { extras, sursa: "om" });
+    s.rez.rezolvate.set(idx, randOm(extras, vechi));
+    // Scos din listă, rândul nu mai are ce căuta sub filtru: ținut ca „în lucru”,
+    // `documentOferta` îl păstra pe ecran, deși mesajul spunea că a ieșit (D7).
+    if (extras.sistem === null && randInLucru === idx) randInLucru = null;
+    const eraGata = l.pret !== undefined && !l.necesitaValidare;
     retarifeaza();
     const noua = s.rez.linii.find((x) => x.extras.index === idx);
     editIdx = null;
-    arataMesaj(extras.sistem === null ? "Rândul a fost scos din listă." : "Salvat.", () => {
+    const acumGata = noua !== undefined && potrivit(noua, "gata");
+    arataMesaj(extras.sistem === null ? "Rândul a fost scos din listă."
+      : acumGata && !eraGata ? "Salvat. Rândul e acum Gata."
+        : noua?.dupaConfirmare ? "Salvat. Ai schimbat rândul după „E bine”: e iar la „De verificat”." : "Salvat.", () => {
       laAnulare?.();
       if (vechi) s.rez.rezolvate.set(idx, vechi); else s.rez.rezolvate.delete(idx);
       if (propusa !== undefined) grosimiPropuse.set(idx, propusa);
@@ -826,7 +849,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
     // Pretul pus de mana nu e o corectura a extragerii: se tine separat.
     const pmVechi = preturiManuale.get(idx);
     const pmScris = numarScris(form.querySelector<HTMLInputElement>('[name="pret_manual"]')?.value ?? "");
-    const pmNou = pmScris === null || !(pmScris > 0) ? undefined : pmScris;
+    const pmNou = pmScris === null || !(pmScris >= 0) ? undefined : pmScris;
     const pretSchimbat = pmNou !== pmVechi;
     if (pmNou === undefined) preturiManuale.delete(idx); else preturiManuale.set(idx, pmNou);
     const inapoi = (): void => {
@@ -1327,12 +1350,18 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   function scriePretul(idx: number, valoare: number | null, peLoc = false): boolean {
     const vechi = preturiManuale.get(idx);
     // Prețul scris e cel final din ofertă: ajustarea nu-l mai atinge (`cuAjustare`).
-    const nou = valoare === null || !(valoare > 0) ? undefined : valoare;
+    // Gol = prețul din listă; 0 = preț 0 voit, rândul rămâne în ofertă (D6, 21 decembrie 2026).
+    if (valoare !== null && !(valoare >= 0)) {
+      if (!peLoc) arataMesaj("Prețul se scrie ca număr, de exemplu 0, 12 sau 12,5. Gol = prețul din listă.");
+      return false;
+    }
+    const nou = valoare === null ? undefined : valoare;
     if (nou === vechi) return false;
     if (nou === undefined) preturiManuale.delete(idx); else preturiManuale.set(idx, nou);
     retarifeaza();
     if (peLoc) return true;
-    arataMesaj(nou === undefined ? "Poziția ia din nou prețul din listă." : "Prețul a fost scris.", () => {
+    arataMesaj(nou === undefined ? "Poziția ia din nou prețul din listă."
+      : nou === 0 ? "Prețul 0 a fost scris: rândul rămâne în ofertă, fără să adauge la total." : "Prețul a fost scris.", () => {
       if (vechi === undefined) preturiManuale.delete(idx); else preturiManuale.set(idx, vechi);
       retarifeaza();
     });
@@ -1533,6 +1562,15 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
         if (!m.hidden) m.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
         return;
       }
+      case "pret-zero": {
+        // Rândul fără preț intră în ofertă cu 0 (D6); rămâne pe ecran sub filtrul ales.
+        if (idx === null) return;
+        randInLucru = idx;
+        scriePretul(idx, 0);
+        deseneaza();
+        focuseaza(idx);
+        return;
+      }
       case "scoate-pozitie": {
         if (idx === null) return;
         const urm = urmatorul(idx);
@@ -1635,11 +1673,12 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
         deseneaza();
         return;
       case "pune-grosime": {
+        // Rândul rămâne pe ecran sub filtrul ales, deși trece la „Gata” (D8).
         if (idx === null) return;
-        const urm = urmatorul(idx);
+        randInLucru = idx;
         corecteaza(idx, { grosime_mm: Number(b.dataset["g"]) }, false);
         deseneaza();
-        focuseaza(pagina.querySelector(`:is(.imp-poz, tr)[data-idx="${idx}"]`) ? idx : urm);
+        focuseaza(idx);
         return;
       }
       case "grosimi": {
@@ -1859,6 +1898,24 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   }
 
   /**
+   * D9 (plan v2): un rând citit de model, cu descrierea schimbată și câmpuri
+   * păstrate de dinainte (regulile nu-l citesc întreg), pleacă din nou la model
+   * la ieșirea din casetă, nu la fiecare tastă. Fără model rămâne cu ce s-a
+   * păstrat, „De verificat”.
+   */
+  function recitesteLaIesire(el: HTMLElement): void {
+    const s = sesiune;
+    if (!s || !info || reincercareInLucru) return;
+    const rand = s.foi.find((f) => f.nume === (el.dataset["foaie"] ?? ""))?.randuri.find((r) => r.rand === Number(el.dataset["rand"]));
+    const idx = rand?.linie?.index;
+    if (idx === undefined) return;
+    const rez = s.rez.rezolvate.get(idx);
+    if (rez?.sursa !== "model" || !rez.pastrate?.length) return;
+    necitite.add(idx);
+    void reincearca();
+  }
+
+  /**
    * UM-ul ales în rândul de verificare e celula UM din fișierul clientului, ca
    * descrierea: rândul se recitește (forma, „buc.” pe izolație dreaptă) și se
    * retarifează. „Anulează” pune la loc celula.
@@ -1911,7 +1968,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
         retarifeaza();
       });
     }
-    s.rez.rezolvate.set(idx, { extras: { ...l.extras, ...patchDinCamp(l.extras, camp, text) }, sursa: "om" });
+    s.rez.rezolvate.set(idx, randOm({ ...l.extras, ...patchDinCamp(l.extras, camp, text) }, s.rez.rezolvate.get(idx)));
     if (peLoc) randInLucru = idx;
     retarifeaza();
     return true;
@@ -1924,7 +1981,11 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       if (!sesiune) return false;
       const idx = Number(el.dataset["idx"]);
       if (el.dataset["ed"] === "den") { if (!peLoc) scrieDenumirea(el); return false; }
-      if (el.dataset["ed"] === "desc") return scrieDescrierea(el, peLoc);
+      if (el.dataset["ed"] === "desc") {
+        const r = scrieDescrierea(el, peLoc);
+        if (!peLoc) recitesteLaIesire(el);
+        return r;
+      }
       const ed = el.dataset["ed"] ?? "";
       const camp = CAMPURI_RAND[ed] ?? (/^stratg\d+$/.test(ed) ? ed : undefined);
       if (camp) return scrieCampul(idx, camp, (el as HTMLInputElement).value, peLoc);

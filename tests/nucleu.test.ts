@@ -511,11 +511,17 @@ describe("reevalueaza", () => {
     reconstruieste(rand);
     reevalueaza(rez, { stoc: stocInMemorie(), descrieriSchimbate: schimbate });
 
+    // Din 21 decembrie 2026 (D9, `docs/plan-v2.md`) recitirea completează: diametrul
+    // scris acum (Di89) vine din text, grosimea pe care textul n-o spune rămâne cea
+    // citită de model (50), iar rândul e „De verificat”, cu câmpul păstrat numit.
+    // Înainte se recitea de la zero și pierdea grosimea, deci și prețul.
     const dupa = rez.linii.find((l) => l.extras.index === idx)!;
-    expect(dupa.sursa).not.toBe("model");
     expect(dupa.extras.diametru_valoare).toBe(89);
+    expect(dupa.extras.grosime_mm).toBe(50);
+    expect(dupa.pastrate).toEqual(["grosime"]);
+    expect(dupa.pret).toBeDefined();
     expect(dupa.necesitaValidare).toBe(true);
-    expect(schimbate.has(idx)).toBe(true);
+    expect(schimbate.has(idx)).toBe(false);
   });
 });
 

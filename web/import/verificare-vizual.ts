@@ -1,4 +1,4 @@
-import { LIPSESTE_MATERIALUL, PUS_DE_OM, TABLA_DE_ALES, faraMotiv, type LinieProcesata } from "../../src/import/nucleu.js";
+import { LIPSESTE_MATERIALUL, PUS_DE_OM, TABLA_DE_ALES, dimensiuniRectangulare, faraMotiv, type LinieProcesata } from "../../src/import/nucleu.js";
 import type { LinieExtrasa } from "../../src/import/schema.js";
 import type { StratTarifat } from "../../src/pricing/types.js";
 import { esc } from "../ecrane/tip.js";
@@ -155,11 +155,17 @@ function stare(l: LinieProcesata, propunere: number | null, cine: string, faraAc
   // Șantierul pornit (`doarText`): fără „E bine”, doar starea.
   const actiune = faraActiune ? "" : actiuniPozitie(l, propunere, false, false);
   // Pe „De verificat” motivul e propoziția de sub descriere (`explicatie`): aici ar fi de două ori.
-  const motive = explicaRand(l) ? [] : motiveLinie(l).map((m) => MOTIV[m]);
+  // Tubulatura rectangulară fără A × B (D7): ambele drumuri spre preț, nu doar „lipsește diametrul”.
+  const rectFara = st === "netarifate" && l.codEroare === "fara_diametru" && dimensiuniRectangulare(l.extras, l.bruta.text) !== null;
+  const motive = explicaRand(l) ? []
+    : rectFara ? ["Scrie dimensiunile A × B sau alege piesa „m²” (cu cantitatea în m²)"]
+      : motiveLinie(l).map((m) => MOTIV[m]);
   const e = l.extras;
   const areStraturi = e.straturi_extra.some((x) => !JACHETE.has(x.sistem));
   const poateStrat = e.sistem !== null && e.sistem !== "goluri_foc" && 1 + e.straturi_extra.length < STRATURI_MAXIM;
-  return `<div class="ver-actiuni">${actiune || `<span class="imp-stare" data-stare="${st}">${STARE[st]}</span>`}
+  // Prețul 0 voit (D6): se spune pe stare, ca să nu pară uitat.
+  const zero = st === "gata" && l.pret && "manual" in l.pret && l.pret.manual && l.pret.pret_unitar === 0;
+  return `<div class="ver-actiuni">${actiune || `<span class="imp-stare" data-stare="${st}">${STARE[st]}${zero ? " · preț 0" : ""}</span>`}
       <div class="cel-meniu-loc">
         <button type="button" class="cel-meniu" data-act="meniu-rand" data-idx="${e.index}" aria-haspopup="menu" aria-expanded="false"
           aria-label="${esc(`Ce faci cu ${cine}`)}" title="Adaugă un strat sau scoate rândul">⋯</button>
@@ -167,6 +173,7 @@ function stare(l: LinieProcesata, propunere: number | null, cine: string, faraAc
           <button type="button" role="menuitem" data-act="strat-nou" data-idx="${e.index}"${poateStrat ? "" : " disabled"}>${
             poateStrat ? "Adaugă un strat" : `Adaugă un strat (cel mult ${STRATURI_MAXIM})`}</button>
           ${areStraturi ? `<button type="button" role="menuitem" data-act="scoate-primul" data-idx="${e.index}">Scoate stratul 1</button>` : ""}
+          ${st === "netarifate" ? `<button type="button" role="menuitem" data-act="pret-zero" data-idx="${e.index}">Lasă-l în ofertă cu preț 0</button>` : ""}
           <button type="button" role="menuitem" data-act="scoate-pozitie" data-idx="${e.index}">Scoate rândul din ofertă</button>
         </div>
       </div></div>
@@ -213,7 +220,7 @@ type SchimbariRand = { cant?: string; pret?: string; den?: string };
 /** Unde merge cursorul când se deschide rândul text, după coloana pe care s-a dat clic. */
 export const CASETA_COLOANEI: Record<string, string> = {
   desc: '[data-ed="desc"]', material: '[data-vc="sistem"]', gros: '[data-ed="gros"], [data-ed="gol_l"]',
-  prot: '[data-vc="protectie"], [data-ed="gol_h"]', diam: '[data-ed="diam"]', piesa: '[data-vc="forma"]',
+  prot: '[data-vc="protectie"], [data-ed="gol_h"]', diam: '[data-ed="diam"], [data-ed="gol_l"]', piesa: '[data-vc="forma"]',
   um: "[data-um]", cant: '[data-ed="cant"]', pret: '[data-ed="pret"]',
 };
 
@@ -228,8 +235,10 @@ function randText(p: PozitieOferta, l: LinieProcesata, o: OptiuniDocument, c: Co
   const td = (camp: string, et: string, v: string, clasa = ""): string =>
     `<td data-camp="${camp}"${clasa ? ` class="${clasa}"` : ""} data-eticheta="${esc(et)}"><span class="ver-val">${v}</span></td>`;
   const mijloc = e.straturi_extra.filter((x) => !JACHETE.has(x.sistem));
-  const diametru = e.diametru_valoare === null ? "—"
-    : `${eticheta(NOTATII, e.diametru_tip ?? "exterior")}${numarInCelula(e.diametru_valoare)}`;
+  const rect = dimensiuniRectangulare(e, l.bruta.text);
+  const diametru = rect ? `${rect.a ?? "?"} × ${rect.b ?? "?"}`
+    : e.diametru_valoare === null ? "—"
+      : `${eticheta(NOTATII, e.diametru_tip ?? "exterior")}${numarInCelula(e.diametru_valoare)}`;
   const desc = o.descriere?.(l)?.text ?? p.textClient;
   return `<tr class="ver-poz ver-citit" data-idx="${i}" data-stare="${p.stare}" tabindex="0"
       aria-label="${esc(`${cine[0]!.toUpperCase()}${cine.slice(1)}, gata. Apasă Enter ca s-o schimbi.`)}">
@@ -270,6 +279,7 @@ function randVerificare(p: PozitieOferta, o: OptiuniDocument, c: Coloane): strin
       date: { idx: i, foaie: p.sursa.foaie, rand: p.sursa.rand, cel: cel.cel } })
     : `<p class="ver-text">${esc(p.textClient)}</p>`;
   const gol = e.sistem === "goluri_foc";
+  const rect = gol ? null : dimensiuniRectangulare(e, l.bruta.text);
   const td = (eticheta: string, continut: string, clasa = ""): string =>
     `<td${clasa ? ` class="${clasa}"` : ""} data-eticheta="${esc(eticheta)}">${continut}</td>`;
   // Rândul spune izolație fără material: caseta nu arată materialul pus doar
@@ -316,7 +326,11 @@ function randVerificare(p: PozitieOferta, o: OptiuniDocument, c: Coloane): strin
         + td("Diametru", "") + td("Piesă", "")
       : td(c.gros, numarPeLoc("gros", i, e.grosime_mm, `Grosimea, ${cine}`, "—"))
         + td(c.prot, mijloc.length ? SUB_STRAT : protectie)
-        + td("Diametru", `<div class="ver-diametru"${ajutorDiametru(l) ? ` title="${esc(ajutorDiametru(l))}"` : ""}>${
+        + td(rect ? "A × B (mm)" : "Diametru", rect
+          // Tubulatura rectangulară (D7): dimensiunile, nu un diametru; prețul pe regula firmei.
+          ? `<div class="ver-diametru ver-ab">${numarPeLoc("gol_l", i, rect.a, `Latura A a tubulaturii, în mm, ${cine}`, "A")}<span aria-hidden="true">×</span>${
+            numarPeLoc("gol_h", i, rect.b, `Latura B a tubulaturii, în mm, ${cine}`, "B")}</div>`
+          : `<div class="ver-diametru"${ajutorDiametru(l) ? ` title="${esc(ajutorDiametru(l))}"` : ""}>${
           select("diam_tip", i, `Notația diametrului, ${cine}`, NOTATII, e.diametru_tip ?? "exterior")}${
           numarPeLoc("diam", i, e.diametru_valoare, `Diametrul, ${cine}`, "—")}</div>`)
         + td("Piesă", select("forma", i, `Piesa, ${cine}`, FORME_EDITOR, e.forma ?? "ml"))}

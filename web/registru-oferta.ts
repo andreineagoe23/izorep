@@ -231,6 +231,12 @@ function foaiaPentruNoi(ws: Worksheet, c: CerereOferta, d: DocumentOferta): void
       .map((l) => `rândul ${l.bruta.rand}${l.bruta.foaie ? ` (${l.bruta.foaie})` : ""}: ${l.pret!.pret_unitar} €`)
       .join("; ")]);
   }
+  // D6 (plan v2): prețul 0 e voit, rândul rămâne în ofertă fără să adune la total.
+  const zero = manuale.filter((l) => l.pret!.pret_unitar === 0);
+  if (zero.length > 0) {
+    detalii.push(["Rânduri cu preț 0", `${zero.length}: ${zero
+      .map((l) => `rândul ${l.bruta.rand}${l.bruta.foaie ? ` (${l.bruta.foaie})` : ""}`).join("; ")}`]);
+  }
   const cuProcent = oferta.filter((l) => procentRand(l) !== undefined && !(l.pret && "manual" in l.pret && l.pret.manual));
   if (cuProcent.length > 0) {
     detalii.push(["Discount sau adaos pe rând", cuProcent

@@ -1,6 +1,7 @@
 import type { LinieExtrasa, Sursa } from "../src/import/schema.js";
 import type { Destinatie } from "../src/pricing/lists.js";
 import type { MapareFoaie } from "../src/import/mapare.js";
+import type { CampPastrat } from "../src/import/nucleu.js";
 
 /**
  * Istoricul importurilor si importul curent, in IndexedDB.
@@ -89,7 +90,7 @@ export interface SesiuneImport extends IntrareIstoric {
   /** Pe server: versiunea citita, trimisa inapoi la salvare (un coleg nu se mai suprascrie). */
   versiune?: number;
   /** `text` lipseste la sesiunile salvate inainte sa existe: nucleul il ia pe cel de acum. */
-  extrase: { index: number; extras: LinieExtrasa; sursa: Sursa; text?: string }[];
+  extrase: { index: number; extras: LinieExtrasa; sursa: Sursa; text?: string; confirmat?: boolean; dupaConfirmare?: boolean; pastrate?: CampPastrat[] }[];
   editari: EditareCelula[];
   /** Grosimile uzuale cerute de om, `[index, mm]`. Vezi `OptiuniNucleu.grosimiPropuse`. */
   grosimiPropuse?: [number, number][];

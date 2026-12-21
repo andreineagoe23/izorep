@@ -36,7 +36,8 @@ const SISTEM: [LinieExtrasa["sistem"], RegExp][] = [
   // „cauciuc” e elastomer când e izolația (confirmat de firmă, 23 noiembrie 2026):
   // „izolații cu cauciuc”, „cauciuc sintetic”. Nu „garnitură / tamburi de cauciuc”
   // (spitalul, SRU, Book15: suporții tubulaturii) și nici „izolatoare antivibrații din cauciuc”. „elastmer”, „elastomr”: o literă lipsă.
-  ["elastomer", /elastomer|elast(?:mer|omr)|armaflex|c?auciuc\s+sinte|(?:izola[țt]i[ie]?|izolare)\s+(?:[a-zăâîșț]+\s+){0,2}c?auciuc|k[aä]lteiso|k-?flex|kaiflex|kautschuk/i],
+  // Mărcile cu spațiu sau cratimă („K flex”, „Kai-flex”, „Arma flex”) ca scrise lipit (D9, 21 decembrie 2026).
+  ["elastomer", /elastomer|elast(?:mer|omr)|arma[\s-]?flex|c?auciuc\s+sinte|(?:izola[țt]i[ie]?|izolare)\s+(?:[a-zăâîșț]+\s+){0,2}c?auciuc|k[aä]lteiso|k-?flex|\bk\s+flex|kai[\s-]?flex|kautschuk/i],
   // "mineral wool" lipsea, desi `cerere-de-oferta-book15.xlsx` e integral in engleza: acolo
   // pozitiile se recunosteau doar din coloana romana de descriere.
   // „vată min.”, „vată minrală”: prescurtarea și litera lipsă (auditul din 15 noiembrie).
@@ -186,7 +187,7 @@ const ALTE_MESERII =
  * elastomeric tube”), „Gata” la pretul tubului pe bucata de aparat.
  */
 const GRUNDUIRE = /grundu|priming/i;
-const MATERIAL_IZOLATIE = /elastomer|armaflex|k-?flex|kaiflex|c?auciuc\s+sinte|vat[aă]\s+min|mineral\s+wool|cochil/i;
+const MATERIAL_IZOLATIE = /elastomer|arma[\s-]?flex|k-?flex|\bk\s+flex|kai[\s-]?flex|c?auciuc\s+sinte|vat[aă]\s+min|mineral\s+wool|cochil/i;
 
 /**
  * Randul spune ca NU se izoleaza: SRU Craiova, „Tubulatura rectangulara din
@@ -223,7 +224,7 @@ const LIVRARE_TUBULATURA =
  * daca spune "sistem", iar "Supply and installation of aluminum sheet
  * jacketing" e tot a noastra.
  */
-const SEMN_IZOLATIE = /izola[țt]|izolatii|insulat|d[aä]mmung|jachet|jacket|armaflex|elastomer|vat[aă]\s+mineral|mineral\s+wool|protec[țt]i\w*\s+mecanic/i;
+const SEMN_IZOLATIE = /izola[țt]|izolatii|insulat|d[aä]mmung|jachet|jacket|arma[\s-]?flex|k-?flex|\bk\s+flex|kai[\s-]?flex|elastomer|vat[aă]\s+mineral|mineral\s+wool|protec[țt]i\w*\s+mecanic/i;
 
 /**
  * Numarul se termina la prima non-cifra, nu la granita de cuvant: "flanse

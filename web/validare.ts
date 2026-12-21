@@ -203,8 +203,11 @@ export function potrivit(l: LinieProcesata, f: Lentila): boolean {
 
 /** O intrare de dinainte de confirmare, cat sa poata fi pusa inapoi. */
 export interface Instantaneu {
-  intrari: { index: number; extras: LinieExtrasa; sursa: Sursa }[];
+  intrari: ({ index: number } & Rand)[];
 }
+
+/** Ce tine `rezolvate` pe un rand (`Rezolvare` din nucleu, fara sa-l importe). */
+interface Rand { extras: LinieExtrasa; sursa: Sursa; text?: string; confirmat?: boolean; dupaConfirmare?: boolean }
 
 /**
  * Confirma liniile date: le pune `sursa: "om"` in `rezolvate` si intoarce
@@ -225,22 +228,26 @@ export interface Instantaneu {
  * (bugul „g48 → Confirmă”, 14 noiembrie 2026; pe fisierele clientilor, 15
  * pozitii: TRANSAVIA inox g48, golurile EI180 de la Matari, banda pe armaturi).
  *
- * Nu atinge liniile deja `sursa: "om"`: n-au ce sa confirme a doua oara, si
+ * Nu atinge liniile deja confirmate de om: n-au ce sa confirme a doua oara, si
  * nu intra in instantaneu — altfel anularea le-ar pune inapoi pe sursa lor
  * VECHE (model/sablon/memorie), stricand o confirmare mai veche pe care omul
- * n-a cerut s-o anuleze acum.
+ * n-a cerut s-o anuleze acum. Linia omului schimbata fara „E bine” dupa
+ * (`confirmat: false`, D5) se confirma: anularea o pune inapoi neconfirmata.
  */
 export function confirma(
   indecsi: number[],
-  rezolvate: Map<number, { extras: LinieExtrasa; sursa: Sursa }>,
+  rezolvate: Map<number, Rand>,
   vazute?: ReadonlyMap<number, LinieExtrasa>,
 ): Instantaneu {
   const intrari: Instantaneu["intrari"] = [];
   for (const index of indecsi) {
     const r = rezolvate.get(index);
-    if (!r || r.sursa === "om") continue;
-    intrari.push({ index, extras: r.extras, sursa: r.sursa });
-    rezolvate.set(index, { extras: vazute?.get(index) ?? r.extras, sursa: "om" });
+    // Rândul omului schimbat fără „E bine” după (D5) se confirmă ca oricare altul.
+    if (!r || (r.sursa === "om" && r.confirmat !== false)) continue;
+    intrari.push({ index, ...r });
+    rezolvate.set(index, {
+      extras: vazute?.get(index) ?? r.extras, sursa: "om", ...(r.text !== undefined ? { text: r.text } : {}),
+    });
   }
   return { intrari };
 }
@@ -258,7 +265,7 @@ export const vazute = (rez: { linii: readonly LinieProcesata[] }): Map<number, L
  */
 export function anuleaza(
   inst: Instantaneu,
-  rezolvate: Map<number, { extras: LinieExtrasa; sursa: Sursa }>,
+  rezolvate: Map<number, Rand>,
 ): void {
-  for (const { index, extras, sursa } of inst.intrari) rezolvate.set(index, { extras, sursa });
+  for (const { index, ...r } of inst.intrari) rezolvate.set(index, r);
 }

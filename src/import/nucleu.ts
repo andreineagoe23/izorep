@@ -268,6 +268,10 @@ export interface LinieProcesata {
    * camp de text liber nu se poate deduce.
    */
   codEroare?: CodNetarifare;
+  /** Rândul omului, schimbat după „E bine”, care cere iar ochi (D5). */
+  dupaConfirmare?: true;
+  /** Câmpurile păstrate de dinainte la o descriere schimbată (D9): rândul cere ochi. */
+  pastrate?: CampPastrat[];
   /**
    * Ce n-a trecut de validarea de plauzibilitate. Se recalculeaza aici, desi
    * un `Extractor` poate sa fi aplicat deja aceleasi reguli (`extrageCuModel`
@@ -364,7 +368,66 @@ export interface Rezolvare {
   extras: LinieExtrasa;
   sursa: Sursa;
   text?: string;
+  /**
+   * Doar pe `sursa: "om"` (D5, 21 decembrie 2026). `false` = omul a schimbat
+   * rândul (o casetă, „Pune grosimea”, editorul), dar nu l-a confirmat cu
+   * „E bine” după: schimbarea rămâne a lui (nu se recitește din text), dar
+   * regulile îl judecă iar, deci un motiv de verificat îl ține „De verificat”.
+   * Lipsă = confirmat: ce pune `confirma` și rândurile omului salvate înainte.
+   */
+  confirmat?: boolean;
+  /** Rândul fusese confirmat („E bine”), apoi schimbat: propoziția o spune. */
+  dupaConfirmare?: boolean;
+  /**
+   * Descrierea s-a schimbat, iar recitirea n-a spus aceste câmpuri: au rămas
+   * cele de dinainte (D9). Rândul e „De verificat” până la „E bine” sau o corectură.
+   */
+  pastrate?: CampPastrat[];
 }
+
+/** Câmpurile pe care recitirea le poate păstra de dinainte (D9). */
+export type CampPastrat = "sistem" | "diametru" | "grosime" | "forma" | "gol" | "protectie";
+
+/**
+ * Recitirea unei descrieri schimbate **completează**, nu înlocuiește (D9, 21
+ * decembrie 2026). Până atunci rândul se recitea de la zero, doar cu regulile:
+ * ce citise modelul sau scrisese omul și regulile nu știu citi (diametrul,
+ * materialul) dispărea, cu tot cu preț („material K flex” adăugat în descriere).
+ * Acum un câmp pe care textul nou îl spune se ia din text; unul pe care nu-l
+ * spune rămâne cel de dinainte. Protecția e excepția: dacă textul vechi o
+ * numea, iar cel nou nu, omul a scos-o din descriere (ca până acum).
+ */
+export function intregesteRecitirea(
+  vechi: LinieExtrasa, nou: LinieExtrasa | undefined, textVechi: string,
+): { extras: LinieExtrasa; pastrate: CampPastrat[] } {
+  if (!nou || nou.sistem === null) {
+    const pastrate: CampPastrat[] = vechi.sistem === null ? [] : ["sistem"];
+    if (vechi.diametru_valoare !== null) pastrate.push("diametru");
+    if (vechi.grosime_mm !== null) pastrate.push("grosime");
+    if (vechi.gol_latime_mm !== null) pastrate.push("gol");
+    if (vechi.straturi_extra.some((x) => JACHETE.has(x.sistem))) pastrate.push("protectie");
+    return { extras: { ...vechi, incredere: 0 }, pastrate };
+  }
+  const pastrate: CampPastrat[] = [];
+  const e: LinieExtrasa = { ...nou, incredere: 0 };
+  if (nou.diametru_valoare === null && vechi.diametru_valoare !== null && nou.gol_latime_mm === null) {
+    e.diametru_valoare = vechi.diametru_valoare; e.diametru_tip = vechi.diametru_tip; pastrate.push("diametru");
+  }
+  if (nou.grosime_mm === null && vechi.grosime_mm !== null && nou.sistem !== "goluri_foc") {
+    e.grosime_mm = vechi.grosime_mm; pastrate.push("grosime");
+  }
+  if (nou.forma === null && vechi.forma !== null) { e.forma = vechi.forma; pastrate.push("forma"); }
+  if (nou.gol_latime_mm === null && vechi.gol_latime_mm !== null && nou.sistem === "goluri_foc") {
+    e.gol_latime_mm = vechi.gol_latime_mm; e.gol_inaltime_mm = vechi.gol_inaltime_mm; pastrate.push("gol");
+  }
+  const jachete = vechi.straturi_extra.filter((x) => JACHETE.has(x.sistem)
+    && !sistemScris(textVechi, x.sistem) && !nou.straturi_extra.some((y) => JACHETE.has(y.sistem)));
+  if (jachete.length) { e.straturi_extra = [...nou.straturi_extra, ...jachete]; pastrate.push("protectie"); }
+  return { extras: e, pastrate };
+}
+
+/** Rândul omului pe care l-a confirmat cu „E bine” (sau salvat înainte de 21 decembrie 2026). */
+export const omConfirmat = (r: Rezolvare | undefined): boolean => r?.sursa === "om" && r.confirmat !== false;
 
 export interface Rezultat {
   foi: FoaieBruta[];
@@ -541,6 +604,20 @@ export function mpPeMlRectangular(text: string, grosime: number): { a: number; b
   const a = Number(m[1]);
   const b = Number(m[2]);
   return { a, b, mp: bani(2 * (a + b + 2 * grosime) / 1000) };
+}
+
+/**
+ * Tubulatura rectangulară fără diametru (D7, 21 decembrie 2026): rândul pe care
+ * verificarea arată „A × B” în coloana Diametru. Dimensiunile scrise de om stau
+ * în câmpurile golului (`gol_latime_mm`, `gol_inaltime_mm`), care pe altceva
+ * decât o închidere de gol nu se folosesc; altfel, cele din text.
+ */
+export function dimensiuniRectangulare(
+  e: Pick<LinieExtrasa, "sistem" | "diametru_valoare" | "gol_latime_mm" | "gol_inaltime_mm">, text: string,
+): { a: number | null; b: number | null } | null {
+  if (e.sistem === null || e.sistem === "goluri_foc" || e.diametru_valoare !== null || !RE_RECTANGULAR.test(text)) return null;
+  const din = mpPeMlRectangular(text, 0);
+  return { a: e.gol_latime_mm ?? din?.a ?? null, b: e.gol_inaltime_mm ?? din?.b ?? null };
 }
 
 /** Unitatea scrisa in descriere, cand coloana UM e goala: „Di60, g40 - ML”, „m.l.”, „m²”. */
@@ -805,8 +882,10 @@ function tarifeazaIzolatie(
     // dupa regula firmei, × pretul pe m² al straturilor (`mpPeMlRectangular`).
     const izolatie = straturi.filter((x) => !JACHETE.has(x.sistem));
     const g = izolatie.reduce((sum, x) => sum + (x.grosime_mm ?? 0), 0);
-    const rect = textLucrare !== undefined && (extras.forma === "ml" || extras.forma === null)
-      && izolatie.every((x) => x.grosime_mm !== undefined) ? mpPeMlRectangular(textLucrare, g) : null;
+    // A × B scrise de om în verificare (D7, în câmpurile golului) bat cele din text.
+    const dim = textLucrare !== undefined && (extras.forma === "ml" || extras.forma === null)
+      && izolatie.every((x) => x.grosime_mm !== undefined) ? dimensiuniRectangulare(extras, textLucrare) : null;
+    const rect = dim?.a && dim.b ? { a: dim.a, b: dim.b, mp: bani(2 * (dim.a + dim.b + 2 * g) / 1000) } : null;
     if (rect) {
       const peMp = tarifeazaPeMp({ straturi, cantitate: 1, destinatie });
       const pe = peMp.straturi.map((x) => ({ ...x, multiplicator: rect.mp }));
@@ -1171,6 +1250,9 @@ function construiesteLinii(
     const r = rezolvate.get(b.index);
     if (!r) continue;
     const { sursa } = r;
+    // Rândul omului confirmat („E bine”): regulile nu-l mai marchează. Schimbat
+    // după (sau doar scris, fără „E bine”), motivele lor se aprind iar (D5).
+    const confirmat = omConfirmat(r);
 
     if (sursa !== "om" && !pusDeOm(r) && r.extras.sistem !== null && estePreizolat(b.text)) {
       linii.push({
@@ -1190,7 +1272,8 @@ function construiesteLinii(
     // `extract-regex.ts`, deci pe calea determinista nu trecea pe la niciun
     // validator — si tocmai acolo `DN125` se tarifa tacut pe seria de otel,
     // cu +21%. Singura sursa exceptata ramane "om": el s-a uitat la fisier.
-    const avertismente = sursa === "om" ? [] : [
+    // Păstrate de dinainte (D9): valorile nu sunt în textul nou, iar asta rândul o spune deja.
+    const avertismente = sursa === "om" || r.pastrate?.length ? [] : [
       ...(sursa === "regex"
         ? []
         : valideazaExtragere(r.extras, { text: b.text, ...(b.um ? { um: b.um } : {}) })),
@@ -1368,7 +1451,7 @@ function construiesteLinii(
     // cotul, 102,88 €. Nu stim care greseste, deci se pastreaza UM-ul si se
     // marcheaza — dar numai daca cele doua forme chiar dau alt pret: la Di76
     // cotul de vata are coeficient 1, iar un semnal fara efect nu mai e citit.
-    if (t.pret && sursa !== "om" && b.um && deTarifat.sistem !== "goluri_foc"
+    if (t.pret && !confirmat && b.um && deTarifat.sistem !== "goluri_foc"
         && (deTarifat.forma === "ml" || deTarifat.forma === "mp")) {
       const dinText = formaElementDinText(b.text);
       if (dinText) {
@@ -1390,7 +1473,7 @@ function construiesteLinii(
     // dreapta in bucati, deci nu exista regula de dedus: pretul ramane pe ml,
     // dar pozitia merge la om.
     // Echipamentul se tarifeaza chiar pe bucata (suprafata lui), deci nu intra aici.
-    if (t.pret && sursa !== "om" && extras.forma === null && deTarifat.sistem !== "goluri_foc"
+    if (t.pret && !confirmat && extras.forma === null && deTarifat.sistem !== "goluri_foc"
         && b.um && RE_UM_BUCATA.test(b.um.trim()) && !("suprafata_mp" in t.pret)) {
       const n = `UM-ul e "${b.um.trim()}", dar textul nu numeste nicio piesa: pretul e pe metru liniar`;
       t.pret.note = [...(t.pret.note ?? []), n];
@@ -1400,7 +1483,7 @@ function construiesteLinii(
     // Fara UM pe rand: firma „isi da seama din denumire” (23 noiembrie 2026).
     // O piesa numita sau „ML” in text spun unitatea; altfel pretul ramane pe
     // metru, dar pozitia merge la om (exemplul 1, r17, era „Gata”).
-    if (t.pret && sursa !== "om" && !b.um?.trim() && deTarifat.sistem !== "goluri_foc"
+    if (t.pret && !confirmat && !b.um?.trim() && deTarifat.sistem !== "goluri_foc"
         && (deTarifat.forma === "ml" || deTarifat.forma === null) && formaElementDinText(b.text) === null
         && !RE_UM_IN_TEXT.test(b.text) && "straturi" in t.pret) {
       marcheaza(t.pret, "randul n-are unitate de masura: pretul e pe metru liniar", "um_lipsa");
@@ -1408,7 +1491,7 @@ function construiesteLinii(
     // Inchiderea de gol pe un pat de cabluri: firma, „se ia in functie de ce
     // trece prin perete si de dimensiunea golului” — 300x100 poate fi patul,
     // nu golul (exemplul 2, D08, iesea „Gata”).
-    if (t.pret && sursa !== "om" && deTarifat.sistem === "goluri_foc" && RE_PAT_CABLURI.test(b.text)) {
+    if (t.pret && !confirmat && deTarifat.sistem === "goluri_foc" && RE_PAT_CABLURI.test(b.text)) {
       const n = "pe rand e un pat de cabluri: dimensiunea scrisa poate fi a patului, nu a golului";
       t.pret.note = [...(t.pret.note ?? []), n];
       t.pret.noteDeVerificat = [...(t.pret.noteDeVerificat ?? []), n];
@@ -1416,7 +1499,7 @@ function construiesteLinii(
     }
     // Caseta de armaturi fara „cu flanse” (C-24): forma e flansa, ca in Oferta
     // 284, dar firma n-a confirmat ca e aceeasi piesa (intrebarea 52).
-    if (t.pret && sursa !== "om" && deTarifat.forma === "flansa" && RE_CASETA_ARMATURI.test(b.text) && !/flan[sșş]/i.test(b.text)) {
+    if (t.pret && !confirmat && deTarifat.forma === "flansa" && RE_CASETA_ARMATURI.test(b.text) && !/flan[sșş]/i.test(b.text)) {
       const n = "caseta de armaturi fara „cu flanse”: tarifata ca flansa";
       t.pret.note = [...(t.pret.note ?? []), n];
       t.pret.noteDeVerificat = [...(t.pret.noteDeVerificat ?? []), n];
@@ -1428,12 +1511,16 @@ function construiesteLinii(
     // "cot/teu de vata sub o60 nu intra in pret" era si ea aici pana cand
     // firma a confirmat-o (11 sep 2026): nota ramane, dar nu mai cheama omul.
     //
-    // Nu si pe "om": confirmarea ESTE raspunsul la nota. Fara exceptia asta, o
+    // Nu si pe randul confirmat de om: confirmarea ESTE raspunsul la nota. Fara exceptia asta, o
     // pozitie confirmata ramanea marcata la nesfarsit si nu ajungea niciodata
     // pe foaia `Ofertă` — butonul de confirmare n-avea niciun efect pe ea.
-    if (sursa !== "om" && t.pret?.noteDeVerificat?.length && cereOchi(t.pret.motiveDeVerificat)) {
+    if (!confirmat && t.pret?.noteDeVerificat?.length && cereOchi(t.pret.motiveDeVerificat)) {
       proc.necesitaValidare = true;
     }
+    // Schimbat după „E bine” și iar de verificat: propoziția spune de ce (D5).
+    if (sursa === "om" && r.dupaConfirmare && proc.necesitaValidare) proc.dupaConfirmare = true;
+    // Descrierea schimbată, câmpuri păstrate de dinainte (D9): omul se uită.
+    if (r.pastrate?.length) { proc.pastrate = r.pastrate; proc.necesitaValidare = true; }
     // Regulile de citire au lasat randul incomplet, dar o regula dovedita l-a
     // completat (golul de la aceeasi teava, grosimea cea mai apropiata, D si L
     // la echipament): pretul e al regulii, deci nu mai cere ochi.
@@ -1730,9 +1817,16 @@ export function reevalueaza(rez: Rezultat, o: OptiuniNucleu): void {
   // cel pe care l-a vazut omul. Altfel corectia lui nu mai descrie randul:
   // linia se reciteste ca oricare alta si trece la „de verificat".
   const candidati: LinieCuSectiune[] = [];
+  // Rândurile omului și ale modelului cu descrierea schimbată: recitirea le completează (D9).
+  const deIntregit = new Map<number, Rezolvare>();
   for (const b of brute) {
     const existent = vechi.get(b.index);
-    if (pusDeOm(existent) && (existent!.text ?? b.text) === b.text) {
+    if (existent && existent.text !== undefined && existent.text !== b.text
+        && (existent.sursa === "om" || existent.sursa === "model" || existent.sursa === "sablon")) {
+      deIntregit.set(b.index, existent);
+    }
+    // Recitit cu câmpuri păstrate (D9): rămâne cum e cât textul nu se schimbă iar.
+    if ((pusDeOm(existent) || (existent?.pastrate?.length ?? 0) > 0) && (existent!.text ?? b.text) === b.text) {
       rezolvate.set(b.index, { ...existent!, text: b.text });
       necitite?.delete(b.index);
       continue;
@@ -1785,6 +1879,17 @@ export function reevalueaza(rez: Rezultat, o: OptiuniNucleu): void {
   }
 
   completeazaCuPartiale(rezolvate, partiale);
+  for (const [index, v] of deIntregit) {
+    const nou = rezolvate.get(index);
+    // Citit întreg de memorie (învățat de la om) sau nimic de păstrat: recitirea simplă, ca până acum.
+    if (nou?.sursa === "memorie") continue;
+    const { extras, pastrate } = intregesteRecitirea(v.extras, nou?.extras, v.text ?? "");
+    if (pastrate.length === 0) continue;
+    rezolvate.set(index, v.sursa === "om"
+      ? { extras, sursa: "om", confirmat: false, pastrate, ...(v.dupaConfirmare || v.confirmat !== false ? { dupaConfirmare: true } : {}) }
+      : { extras, sursa: "model", pastrate });
+    schimbate.delete(index);
+  }
   stampileazaText(brute, rezolvate);
   rez.rezolvate = rezolvate;
   rez.linii = construiesteLinii(

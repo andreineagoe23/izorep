@@ -125,6 +125,13 @@ lui, dacă are (ca la prețul de mână).
 
 Gata când: fiecare din cele cinci are test și e văzut în browser pe pașii din notiță; A/B fără nicio mișcare la import.
 
+**Făcut (21 decembrie 2026, `v2-faza-1-verificare`):** toate cinci, cu teste în `tests/plan-v2-faza1.test.ts` și
+`tests/oferta.test.ts`; A/B pe 4.082 de rânduri fără nicio mișcare; văzute în browser la 1440 și 390 px. D7 „scos,
+Anulează, scos iar”: reprodus (al doilea „scos” nu scotea rândul, `randInLucru` îl ținea pe ecran), reparat.
+Neverificat: retrimiterea la model la ieșirea din descriere (D9) doar cu test, fără cheie de model locală.
+Hotărâte de noi: „E bine” trece tot la rândul următor (rândul confirmat iese din „De verificat”, ca într-o listă de
+lucru), nu rămâne pe ecran; A × B stă în câmpurile golului (`gol_latime_mm` / `gol_inaltime_mm`), fără câmp nou.
+
 ## Faza 2: repede și la zi, pentru doi oameni pe același cont (D14, D26, D27)
 
 Cauza clipirii și a așteptării, găsită pe cod: la fiecare navigare `navigheaza` (`web/main.ts`) golește ecranul

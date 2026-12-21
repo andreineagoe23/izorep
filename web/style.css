@@ -1212,6 +1212,8 @@ p.ver-text:not(.cel-ed) { padding: 10px 0; }
 /* Al doilea strat de izolație, sub primul, cu grosimea lui sub grosime: aceleași rânduri de 44 px. */
 .ver-straturi { display: grid; gap: 6px; }
 .ver-diametru { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: 3px; }
+/* Tubulatura rectangulară (D7): „A × B” pe un rând, în locul notației și al diametrului. */
+.ver-diametru.ver-ab { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
 .ver-actiuni { display: flex; align-items: center; gap: 6px; min-height: 44px; }
 .ver-actiuni .imp-stare { flex: 1 1 auto; }
 .imp .ver-actiuni button { min-height: 44px; height: 44px; padding: 0 10px; font-size: 14px; white-space: nowrap; }

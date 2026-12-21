@@ -304,3 +304,21 @@ describe("prețul pus de mână și ajustarea (audit 16 octombrie)", () => {
     }
   });
 });
+
+describe("prețul 0 voit (plan v2, D6)", () => {
+  it("rândul rămâne în ofertă cu 0, iar „Cum a fost calculată oferta” îl numără", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const zero = linie({ unitar: 0 });
+    (zero.pret as { manual?: boolean }).manual = true;
+    const plin = linie({ unitar: 10 });
+    const buf = await registruOferta({ linii: [zero, plin], antet: ANTET, provenienta: PROV });
+    const o = await citesteOferta(buf);
+    expect(o.pozitii.map((p) => [p.pretUnitar, p.valoare])).toEqual([[0, 0], [10, 10 * plin.bruta.cantitate!]]);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    const noi = wb.worksheets.find((w) => String(w.getCell("A1").value).startsWith("Pentru noi"))!;
+    const randuri: [unknown, unknown][] = [];
+    noi.eachRow((r) => randuri.push([r.getCell(1).value, r.getCell(3).value]));
+    expect(randuri).toContainEqual(["Rânduri cu preț 0", `1: rândul ${zero.bruta.rand} (izolatie)`]);
+  });
+});

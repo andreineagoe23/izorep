@@ -1,5 +1,5 @@
 import {
-  diametreNotate, diametreScrise, diferenteDinMotiv, MOTIVE_DOVEDITE, PUS_DE_OM, type LinieProcesata,
+  diametreNotate, diametreScrise, diferenteDinMotiv, MOTIVE_DOVEDITE, PUS_DE_OM, type CampPastrat, type LinieProcesata,
 } from "../../src/import/nucleu.js";
 import { DN_TO_OD } from "../../src/pricing/dn-table.js";
 import type { MotivVerificare } from "../../src/pricing/types.js";
@@ -194,15 +194,46 @@ function propozitie(l: LinieProcesata, m: CodMotiv): Explicatie {
  * Motivele care cer ochi vin întâi (cele dovedite stau pe rând doar ca notă);
  * cel mult două propoziții, pe casete diferite; „Schimb” duce la prima.
  */
+/** Câmpul păstrat la o descriere schimbată (D9) → coloana lui. */
+const CAMP_PASTRAT: Record<CampPastrat, Camp> = {
+  sistem: "material", diametru: "diam", grosime: "gros", forma: "piesa", gol: "gros", protectie: "prot",
+};
+
+/** „Descrierea s-a schimbat: am păstrat diametrul DN50 de dinainte.” (D9) */
+function propozitiePastrate(l: LinieProcesata, pastrate: readonly CampPastrat[]): Explicatie {
+  const e = l.extras;
+  const nume = (c: CampPastrat): string => {
+    switch (c) {
+      case "sistem": return e.sistem && e.sistem in MATERIAL ? `izolația (${MATERIAL[e.sistem as Sistem].toLowerCase()})` : "izolația";
+      case "diametru": return `diametrul ${diametruText(e) ?? ""}`.trim();
+      case "grosime": return `grosimea ${mm(e.grosime_mm)}`;
+      case "forma": return `piesa (${(e.forma && FORMA_RO[e.forma]) ?? e.forma ?? ""})`;
+      case "gol": return `golul ${e.gol_latime_mm ?? "?"}/${e.gol_inaltime_mm ?? "?"}`;
+      case "protectie": return `protecția (${e.straturi_extra.filter((x) => x.sistem === "tabla" || x.sistem === "tabla_inox" || x.sistem === "pvc")
+        .map((x) => MATERIAL[x.sistem as Sistem].toLowerCase()).join(", ")})`;
+    }
+  };
+  const p = pastrate.map(nume);
+  const lista = p.length > 1 ? `${p.slice(0, -1).join(", ")} și ${p[p.length - 1]}` : p[0]!;
+  return { text: `Descrierea s-a schimbat: am păstrat ${lista} de dinainte.`, camp: CAMP_PASTRAT[pastrate[0]!] };
+}
+
 export function explicaRand(l: LinieProcesata): Explicatie | null {
   if (stareLinie(l) !== "de_validat") return null;
   const motive = motiveLinie(l);
   const dovedit = (m: CodMotiv): boolean => MOTIVE_DOVEDITE.has(m as MotivVerificare);
   const ordonate = [...motive.filter((m) => !dovedit(m)), ...motive.filter(dovedit)];
-  const prop = ordonate.map((m) => propozitie(l, m)).filter((p) => p.text);
+  // Cu câmpuri păstrate, „citit nesigur” (cel de rezervă) n-ar spune nimic în plus.
+  const pastrate = l.pastrate?.length ? l.pastrate : null;
+  const prop = [
+    ...(pastrate ? [propozitiePastrate(l, pastrate)] : []),
+    ...ordonate.filter((m) => !pastrate || m !== "citit_nesigur").map((m) => propozitie(l, m)).filter((p) => p.text),
+  ];
   if (prop.length === 0) return null;
   // A doua propoziție doar pe altă casetă: „două diametre” și „DN contrazis de Ø” spun același lucru.
   const alese = [prop[0]!, ...prop.slice(1).filter((p) => p.camp !== prop[0]!.camp).slice(0, 1)];
   const text = alese.map((p) => p.text).join(" ");
-  return { text, camp: prop.find((p) => p.camp !== null)?.camp ?? null };
+  // Schimbat după „E bine” (D5): întâi de ce s-a întors rândul aici.
+  const inainte = l.dupaConfirmare ? "Ai schimbat rândul după „E bine”. " : "";
+  return { text: inainte + text, camp: prop.find((p) => p.camp !== null)?.camp ?? null };
 }

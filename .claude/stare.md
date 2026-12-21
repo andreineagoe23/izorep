@@ -3,6 +3,23 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 21 decembrie 2026.
 
+## 21 decembrie 2026 (noaptea): planul v2, Faza 1 (verificarea)
+
+Pe `v2-faza-1-verificare`. Fără migrare. Teste: `tests/plan-v2-faza1.test.ts`. A/B (doar regulile, ambele tipuri,
+4.082 de rânduri): zero diferențe.
+
+| Notița | Acum |
+|---|---|
+| D8: „Pune 13 mm” ascundea rândul | rândul rămâne pe ecran sub filtru (`randInLucru`), cu „Salvat. Rândul e acum Gata.” |
+| D5: o schimbare după „E bine” rămânea „Gata” | rândul omului ține `confirmat` (`omConfirmat`): schimbat fără „E bine”, regulile îl judecă iar; după „E bine” schimbat: „De verificat”, cu „Ai schimbat rândul după „E bine”.” (`dupaConfirmare`) |
+| D9: descrierea schimbată pierdea diametrul | `intregesteRecitirea`: câmpul pe care textul nou nu-l spune rămâne (`pastrate`), „De verificat”, „Descrierea s-a schimbat: am păstrat diametrul DN50 de dinainte.”; rândul citit de model pleacă iar la model la ieșirea din casetă; „K flex”, „Kai-Flex”, „Arma flex” sunt elastomer |
+| D7: rectangularul în ml n-avea unde scrie A × B; „scos, Anulează, scos iar” nu scotea | coloana Diametru are A × B pe rândul rectangular (`dimensiuniRectangulare`); scoaterea golește `randInLucru` |
+| D6: prețul 0 = „fără preț de mână” | gol = lista, 0 = preț voit („Gata · preț 0”, „Lasă-l în ofertă cu preț 0” din „⋯”), numărat în „Cum a fost calculată oferta” |
+
+Decise de noi: „E bine” trece la rândul următor (rândul iese din „De verificat”, ca dintr-o listă de lucru; planul
+spunea să rămână); A × B în câmpurile golului, fără câmp nou; un câmp păstrat cere mereu „E bine”, chiar dacă prețul
+iese din listă.
+
 ## 21 decembrie 2026 (seara): planul v2
 
 Notițele lui Andrei din 21 decembrie (Beneficiari, bugurile de la verificare, oferta în lei și în fișierul clientului,
