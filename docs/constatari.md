@@ -42,7 +42,7 @@
 | C-30 | 15 nov. noaptea, Render | T7.2 | B | Cu tot executat și 12 materiale necomandate: ✓ pe fila Materiale și „Totul e executat. Închide șantierul”, dar fila Închidere spune „12 materiale sunt în registru cu minus… trece întâi intrările lipsă”. Cele două se contrazic | **reparat** (`a6ea063`, 21 dec.): cu materiale puse fără să fi venit, fără ✓ pe Materiale, iar „Urmează” cere întâi recepția; „sold negativ” spus în cuvinte |
 | C-31 | 15 nov. noaptea, local | T4.2 | C | Oferta se descarcă și cu obiectivul gol; „Clientul a acceptat” îl cere abia după | **reparat** (`b5103d3`): obiectivul e obligatoriu la descărcare |
 | C-32 | 15 nov. noaptea, Render | T6.1 | C | „Valoarea situației” e cu discountul scăzut (22.625,17 €), fără să scrie asta pe ecran | **reparat** (`a6ea063`, 21 dec.): „Valoarea situației, cu discountul de 3 % scăzut” (și adaosul la foc, când e) |
-| C-33 | 15 nov. noaptea, Render | — | C | Date de curățat înainte de prezentare: lucrarea „test” (beneficiar „1 Fabrica Demo Abur”, trei comenzi trimise) și „Mătari”, care are ofertă dar cere „12 poziții cer să te uiți” | „test” și Mătari șterse pe 21 dec. dimineața de contul comun; rămâne „Campus Ailinei” (Nisal, ISORAD 6345, făcută și închisă tot pe 21 dec.): de hotărât dacă e probă |
+| C-33 | 15 nov. noaptea, Render | — | C | Date de curățat înainte de prezentare: lucrarea „test” (beneficiar „1 Fabrica Demo Abur”, trei comenzi trimise) și „Mătari”, care are ofertă dar cere „12 poziții cer să te uiți” | rezolvat (21 dec.): „test” și Mătari șterse dimineața de contul comun; „Campus Ailinei”, ultima, ștearsă de agent cu acordul lui Andrei. Pe Render n-a rămas nicio lucrare, doar trei intrări „stoc de pornire” în central |
 | C-34 | 15 nov. noaptea, Render | T5.4 | Î | Tabla de aluminiu și folia PVC ajung pe comanda Banda Tech; lista furnizorilor spune Color Metal / STEELMET la tablă | pe jumătate (`b3aad98`, 21 dec.): PVC are preț de la Banda Tech, de la care se cumpără; tabla rămâne la Banda Tech, cel mai des furnizor în evidență (47 de rânduri); la firmă (întrebarea 27) |
 | C-35 | 15 nov. noaptea, Render | T1.2 | C | `RENDER_PASSWORD` din `.env` e refuzată de server (o încercare); intrarea s-a făcut de mână | **nu e în repo**: `.env`-ul lui Adrian; al nostru folosește `IZOREP_RENDER_EMAIL` / `IZOREP_RENDER_PAROLA` |
 
@@ -113,7 +113,7 @@ T7.1, T7.3, T8.1–T8.3, T8.5, T8.6.
 **Local, `izorep_v1`, fără AI** (Andrei: „repară C-25 și tot ce a rămas”). Multe constatări erau deja
 reparate între 23 noiembrie și 1 decembrie: starea lor e scrisă mai sus, cu commit-ul. Reparate acum:
 C-12, C-13, C-19, C-24 – C-27, C-29, C-30, C-32. Rămân: C-14 (restul listelor), C-15 / C-28 (Starter, după
-cardul firmei), C-22 (de văzut pe lista nouă), C-33 (datele de pe Render, de hotărât), C-34 (la firmă).
+cardul firmei), C-22 (de văzut pe lista nouă), C-34 (la firmă). C-33: Render curățat.
 
 | Test | Rezultat |
 |---|---|

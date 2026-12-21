@@ -3,6 +3,13 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 21 decembrie 2026.
 
+## 21 decembrie 2026 (seara): planul v2
+
+Notițele lui Andrei din 21 decembrie (Beneficiari, bugurile de la verificare, oferta în lei și în fișierul clientului,
+doi oameni pe același cont, situațiile, factura fără comandă, redeschiderea, listele de mână) sunt în
+**`docs/plan-v2.md`**, pe faze (0–10), cu cauzele găsite pe cod și hotărârile noastre. Pe Render: nicio lucrare
+(„Campus Ailinei” ștearsă cu acordul lui Andrei), doar trei intrări „stoc de pornire” în central, din 16 septembrie.
+
 ## 21 decembrie 2026: v1.1, constatările lui Adrian rămase deschise
 
 Pe `v1-1-constatari`, unită pe `main`. **883 de teste**, nimic sărit. Fără migrare. Starea fiecărei constatări:
@@ -38,7 +45,7 @@ Decise de noi (se pot întoarce):
   Doar dependențele directe, cu lockfile-ul altfel neatins. `npm audit`: tot 10 (zod 3, uuid prin ExcelJS), ca înainte.
 
 Rămân: C-14 (restul listelor din aplicație), Starter (C-15 / C-28),
-C-33 (pe Render a rămas doar „Campus Ailinei”, făcută și închisă pe 21 decembrie: probă sau lucru real, de hotărât), C-34 la firmă.
+C-34 la firmă. C-33: Render curățat (seara).
 
 ## 1 decembrie 2026 (seara): testul final pe toate etapele
 

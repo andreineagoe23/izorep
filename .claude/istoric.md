@@ -35,6 +35,38 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 21 decembrie 2026 (seara) · Andrei (neagoeandrei23) · `main`
+
+Calculatorul: ca în intrarea de dedesubt, plus contul firmei pe Render (`.env`). Cerut: „șterge Campus Ailinei de pe
+Render”, apoi un plan pe faze pentru notițele firmei din aceeași zi.
+
+### Făcut
+
+- Pe Render, „Campus Ailinei” ștearsă (cererea, oferta ISO6345, șantierul închis, 2 comenzi, necesarul, mișcările).
+  Au rămas doar trei intrări „stoc de pornire” în central (16 septembrie), neatinse.
+- `docs/plan-v2.md`: notițele D1–D27, fiecare cu faza ei; cauzele găsite pe cod la bugurile din verificare (D5–D9),
+  la clipirea și încetineala de la navigare (D14, D26) și la listele de prețuri fixe în cod (D25).
+
+### Verificat
+
+- După ștergere, `/api/cereri` gol, `/api/date` fără planuri, comenzi, necesare și oferte.
+- Pe cod, cu probe în `scratchpad`: tubulatura rectangulară în m² are preț, în ml fără A × B nu, iar verificarea n-are
+  unde scrie A × B; „K flex” cu spațiu nu e elastomer; prețul 0 e luat drept „fără preț de mână”.
+
+### Neverificat
+
+- Bugul „scos, Anulează, scos iar” (D7): doar bănuiala din cod, nereprodus. Primul lucru din Faza 1.
+
+### Pentru cine urmează
+
+1. `docs/plan-v2.md`, Faza 0, apoi Faza 1 (bugurile de la verificare) și Faza 2 (repede și la zi), în paralel.
+2. Andrei: poza 1, poza 2 (formatul situației), prețurile rafinăriei, cardul pentru Starter.
+
+### De hotărât de oameni
+
+- Hotărârile din `plan-v2.md` marcate „hotărât de noi” (de întors doar dacă firma spune altfel); mai ales cursul
+  situațiilor (cel din ofertă) și descărcarea principală (fișierul clientului cu foaia „Calcul”).
+
 ## 21 decembrie 2026 · Andrei (neagoeandrei23) · `v1-1-constatari` → `main`
 
 Calculatorul: Docker (`izorep_v1`), fișierele clienților, cheia de model (nefolosită: serverul pornit fără ea).

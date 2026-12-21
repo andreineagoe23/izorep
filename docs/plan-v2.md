@@ -1,0 +1,362 @@
+# Plan pentru v2: notițele din 21 decembrie 2026
+
+> Pentru Andrei, Adrian și agenții lor. Scris pe 21 decembrie 2026, pe `main` la `905d796` (același pe GitHub și
+> pe Render). Pornește de la notițele lui Andrei din aceeași zi (D1–D27, mai jos), fiecare citită pe cod.
+> **Se lucrează pe faze, în ordinea de aici**, fiecare pe ramura ei, unită pe `main` după verificare.
+
+## Starea de la care pornim
+
+- v1.1 e pe `main` și pe Render: 883 de teste, constatările lui Adrian închise afară de C-14, C-15 / C-28, C-34.
+- Pe Render nu mai e nicio lucrare. Au rămas doar trei intrări „stoc de pornire” în depozitul central (16 sept.).
+- Serverul e tot pe planul gratuit: adoarme, prima deschidere durează aproape un minut (Starter cere cardul firmei).
+
+## Notițele, pe scurt, și unde intră
+
+| | Ce cere firma | Faza |
+|---|---|---|
+| D1 | Filă nouă **Beneficiari**, cu dosarul fiecăruia și toate documentele; **Lucrări rămâne cum e** | 4 |
+| D2 | Un dosar pe client, sub firma lui: RADOIA › beneficiar › câte un dosar pe lucrare | 4 |
+| D3 | Dosare făcute de om | 4 |
+| D4 | Un client are mai multe lucrări, fiecare cu dosarul ei | 4 |
+| D5 | După „E bine”, o schimbare pe rând îl lasă „Gata”: ar trebui iar „E bine” | 1 |
+| D6 | Rând cu preț 0 care rămâne în ofertă, fără să intre în valoare | 1 |
+| D7 | Tubulatura rectangulară în m² rămâne fără preț („se blochează la ø/DN”); rândul scos, „Anulează”, scos iar: nu mai iese, dar mesajul spune că a ieșit | 1 |
+| D8 | „Pune 13 mm” face rândul să dispară de pe ecran | 1 |
+| D9 | După ofertă, înapoi la Cerere, descrierea schimbată („material K flex”) șterge diametrul și prețul, și nu se păstrează | 1 |
+| D10 | La ofertă se face singur dosarul beneficiarului (sau se adaugă lucrarea la cel existent) | 4 |
+| D11 | Comutator lei / euro la ofertă, cu cursul BNR al zilei, pe care tehnicul îl poate schimba | 3 |
+| D12 | În fișierul clientului, prețurile în coloanele lui (preț unitar, total), nu în coloane noi | 3 |
+| D13 | Oferta salvată în fișierul lor, plus o foaie de calcul: antetul firmei, subtotalurile foilor, totalul, discountul, tabelele de echivalență | 3 |
+| D14 | Aplicația merge greu, se blochează, nu e la zi când lucrează doi | 2 |
+| D15 | Factura venită fără comandă: atașată, citită, iar comanda se completează din ea | 6 |
+| D16 | La situații, pe fiecare poziție, unde s-a executat (centrală, etajul 1…); situația în PDF și Excel, în formatul din poza 2 | 5 |
+| D17 | La situații, avertisment când materialul nu se potrivește cu executatul (50 m comandați, 40 m executați: ce faci cu 10 m?) | 5 |
+| D18 | Excelul situației fără coloana „Aprobat”, în formatul din poza 2 | 5 |
+| D19 | Citirea pozei pentru situație: „manșetă” și toate piesele din tabelul de echivalență | 5 |
+| D20 | Tot acolo: fără „preț dublu”, cu preț pe rând; situația descărcată fără preț, recepția cu preț | 5 |
+| D21 | Înapoi / anulare unde s-a apăsat greșit („Tot restul” nu se poate întoarce) | 5 și 9 |
+| D22 | La închidere, „furat” devine „nejustificat” | 7 |
+| D23 | Șantierul închis se poate redeschide | 7 |
+| D24 | Prețurile pentru rafinărie | 8 (datele de la firmă) |
+| D25 | Setări › Liste de prețuri: toate listele se modifică de mână | 8 |
+| D26 | Fără clipire la navigare (schelet de încărcare) | 2 |
+| D27 | Datele la zi pe loc: cei doi de la tehnic lucrează pe același cont | 2 |
+
+## Ce trebuie de la firmă
+
+| Ce | Pentru | Blochează |
+|---|---|---|
+| **Poza 2**: situația în formatul lor, ideal și un exemplu completat | D16, D18 (Faza 5, partea cu formatul) | doar formatul Excel / PDF; restul Fazei 5 merge |
+| Poza 1 (rândul de tubulatură rectangulară) | D7 | nu: reproducem din descriere; cu poza, mai sigur |
+| Prețurile rafinăriei (lista sau fișierul) | D24 | doar datele; ecranul de editare vine în Faza 8 |
+| Cardul pe Render, pentru Starter | D14 | prima deschidere din zi rămâne lentă până atunci |
+
+Andrei le cere. Ce nu vine, hotărâm noi (ca în v1) și scriem hotărârea în `.claude/stare.md`.
+
+## Cum lucrăm (pentru fiecare fază)
+
+- Ramura `v2-faza-N-…` din `main`. Gata = verificată, unită fast-forward pe `main`, publicată pe Render, ramura ștearsă.
+- Teste noi pentru fiecare comportament, pe fișiere reale unde se poate; suita întreagă trece pe `izorep_v1`, nimic sărit.
+- Unde se atinge importul sau prețul: A/B pe toate fișierele de client și pe exemple (`scratchpad/ab.mts`, ca pe
+  21 decembrie), ofertele semnate (284, NISAL, Matari) la ban, oracolul 86 / 86. O diferență se explică sau se repară.
+- În browser, pe `build:server`: 390 / 1440 px (și 1920 la tabele), ambele teme, zero erori, zero derulare laterală.
+- Fișierele descărcate se deschid în Excel (e pe laptop) fără „fișierul are probleme”.
+- La sfârșit: `.claude/stare.md` (ce s-a făcut, ce am hotărât noi), intrarea din `.claude/istoric.md`.
+- Migrările, alocate dinainte, ca fazele să poată merge în paralel: **0021** Beneficiari, **0022** situațiile (locul),
+  **0023** redeschiderea șantierului. Listele de prețuri (Faza 8) n-au nevoie de migrare: `lista_preturi` are deja versiuni.
+
+## Faza 0: pregătirea (scurtă)
+
+1. Măsurat pe Render, înainte de orice schimbare (ca să știm ce a ajutat): timpul și mărimea lui `GET /api/date`,
+   timpul de la clic la ecran pe Acasă, Lucrări, o lucrare, Materiale; pornirea la rece; pe import, cât durează
+   redesenarea la o tastă pe un fișier de 400 de rânduri (spitalul, Book15).
+2. Cerute firmei lucrurile din tabelul de mai sus.
+3. Notițele D1–D27 și hotărârile de mai jos trecute în `docs/intrebari-firma-3.md`, la J, unde sunt întrebări pentru ei.
+
+## Faza 1: verificarea fără surprize (D5–D9)
+
+Buguri pe care tehnicul le vede la fiecare cerere. Cauzele sunt găsite pe cod; fiecare primește întâi un test care
+pică, apoi reparația.
+
+**D8, rândul care dispare după „Pune 13 mm”.** `pune-grosime` (`web/ecrane/import.ts`) face rândul al omului
+(`corecteaza`), deci trece de la „Fără preț” la „Gata”, iar filtrul „Fără preț” îl ascunde pe loc. `randInLucru`
+(care ține rândul pe ecran cât scrii) nu se pune la butoane. Reparația: după orice buton de pe un rând (pune grosimea,
+„E bine”, alegerile din „⋯”), rândul rămâne pe ecran sub filtrul curent până schimbi filtrul, cu mesajul „Rândul e
+acum Gata.” și „Anulează”.
+
+**D5, „E bine”, apoi o schimbare.** Azi orice casetă schimbată face rândul `sursa: "om"`, iar pe rândurile omului
+notele „de verificat” ale prețului nu se mai aprind: o schimbare după „E bine” rămâne „Gata”, oricât ar fi de
+îndoielnică. Hotărât de noi: **„E bine” confirmă exact rândul pe care l-ai văzut.** Rândul ține ce s-a confirmat
+(extragerea și prețul); o schimbare care mută prețul sau citirea îl scoate din confirmare, iar rândul e judecat iar
+după reguli: cu un motiv de verificat, înapoi la „De verificat”, cu „Ai schimbat rândul după «E bine»”; fără niciun
+motiv, „Gata”. Schimbările omului rămân ale lui (nu se recitesc din text), dar nu mai sting singure motivele.
+A/B obligatoriu: nicio poziție a fișierelor de client nu se mișcă la import (se schimbă doar după o editare).
+
+**D9, descrierea schimbată pierde diametrul și prețul.** Cauza, în `reevalueaza` (`src/import/nucleu.ts`): o descriere
+schimbată face rândul să se recitească de la zero, doar cu regulile, fără model. Ce citise modelul (sau scrisese omul)
+și regulile nu știu citi dispare: diametrul, materialul, prețul. Pe drum: „K flex” cu spațiu nu e citit ca elastomer
+(„K-Flex” și „Kflex” da). Reparația:
+- recitirea **completează**, nu înlocuiește: un câmp pe care textul nou îl spune altfel se ia din text; unul pe care
+  textul nu-l spune rămâne cum era (al omului sau al modelului), iar rândul trece „De verificat”, cu propoziția
+  „Descrierea s-a schimbat: am păstrat diametrul DN50 de dinainte.”;
+- un rând citit de model se trimite iar la model la ieșirea din casetă (nu la fiecare tastă), dacă regulile nu-l citesc întreg;
+- „K flex”, „K Flex”, „Kaiflex”, „Armaflex” (cu și fără spațiu sau cratimă) sunt elastomer; mărcile, într-o listă cu test;
+- „nu persistă”: de verificat că descrierea scrisă și câmpurile păstrate se salvează și ies la fel după reîncărcare
+  (test pe sesiunea salvată, apoi în browser).
+
+**D7, tubulatura rectangulară.** Probat azi: în m², cu materialul și grosimea, prețul iese (vată 50 + tablă: 79,73).
+În ml, fără A × B, rămâne „Fără preț” („n-are diametru”), iar în verificare **nu are unde să scrii A × B**: coloana
+Diametru știe doar DN / Ø / Di. Reparația:
+- pe un rând de tubulatură rectangulară, coloana Diametru devine „A × B” (două casete), care merg pe
+  `mpPeMlRectangular`, deja dovedită;
+- unitatea se poate schimba în m² (lista UM din C-19, sau din „⋯” când foaia n-are coloană UM): rândul se socotește pe m²;
+- propoziția de sub rând spune ambele drumuri („Scrie dimensiunile A × B sau trece rândul pe m²”).
+
+Bugul de ștergere: de reprodus întâi cu Playwright, exact pe pașii lui Andrei (scos, „Anulează”, scos iar), pe un
+rând pus din „Lăsate afară” și pe unul obișnuit. Bănuiala: „Anulează” pune la loc rezolvarea veche a rândului
+(`sursa: "model"`, motivul `PUS_DE_OM`), iar a doua scoatere ajunge pe o ramură care îl readuce ca rând lăsat afară
+și apoi ca poziție. Testul rămâne în suită.
+
+**D6, rândul cu preț 0.** Azi 0 la prețul pus de mână înseamnă „scoate prețul de mână” (`scriePretul`, editorul).
+Reparația: gol = prețul din listă, **0 = preț 0 voit**. Rândul rămâne în ofertă, cu 0,00 la preț și la valoare,
+„Gata · preț 0”, fără să intre în total; în „Cum a fost calculată oferta”, rândurile cu preț 0 sunt numărate.
+Se poate pune și pe un rând „Fără preț” (din „⋯”: „Lasă-l în ofertă cu preț 0”). Necesarul de material ia straturile
+lui, dacă are (ca la prețul de mână).
+
+Gata când: fiecare din cele cinci are test și e văzut în browser pe pașii din notiță; A/B fără nicio mișcare la import.
+
+## Faza 2: repede și la zi, pentru doi oameni pe același cont (D14, D26, D27)
+
+Cauza clipirii și a așteptării, găsită pe cod: la fiecare navigare `navigheaza` (`web/main.ts`) golește ecranul
+(„Se încarcă…”), aduce **toate datele** (`GET /api/date`) și abia apoi desenează. Ce scrie colegul se vede doar la
+următorul clic. Pe deasupra, serverul gratuit adoarme.
+
+1. **Fără ecran gol.** Ecranul vechi rămâne până vin datele; după 150 ms fără date, un schelet al ecranului nou
+   (forma tabelului sau a cardurilor, fără text). `.schelet` în `style.css`, pe tokenii temei.
+2. **Datele din memorie, apoi la zi.** Pagina ține ultima copie și desenează din ea pe loc; serverul răspunde cu
+   versiunea datelor (`ETag`), iar o copie neschimbată nu se mai trimite (304). Navigarea nu mai așteaptă rețeaua.
+3. **Schimbările vin singure** (D27). `GET /api/evenimente` (server-sent events), cu un mesaj după fiecare scriere
+   reușită, din același loc în care se scrie jurnalul („ce, ce id, de pe ce sesiune”). Pagina:
+   - ignoră mesajele sesiunii ei;
+   - fără nimic în lucru, reîmprospătează datele și redesenează ecranul;
+   - cu ceva în lucru pe același lucru (o cerere, o situație, o comandă), nu redesenează sub cursor: bandă „Colegul a
+     schimbat lucrarea. Vezi schimbarea”. Salvarea peste o versiune mai nouă e deja refuzată (409); mesajul spune ce
+     s-a schimbat, nu doar că s-a schimbat;
+   - un singur server pe Render, deci mesajele trec prin memorie, fără Redis; o legătură ruptă se reface singură,
+     cu un ping la 30 s, ca proxy-ul lui Render s-o țină deschisă.
+4. **Același cont pe două calculatoare.** Sesiunile sunt deja independente (intrarea nu le închide pe celelalte,
+   `src/server/intrare.ts`). Se adaugă în jurnal și în bandă „de pe celălalt calculator”, din sesiune, ca să se vadă
+   cine a schimbat, chiar cu același nume.
+5. **Importul la tastă.** Dacă măsurătoarea din Faza 0 arată peste ~50 ms pe redesenare la 400 de rânduri, se
+   redesenează doar rândul atins (restul tabelului rămâne).
+6. **Starter**, când e cardul: fără el, prima deschidere din zi rămâne de un minut, oricât am lucra aici.
+
+Hotărât de noi: SSE, nu WebSocket (merge prin proxy fără nimic în plus, iar pagina doar ascultă); fără blocarea unei
+lucrări deschise de colegul (ajung banda și 409).
+
+Gata când: două browsere pe același cont, pe Render: o schimbare dintr-unul apare în celălalt sub 2 s fără clic;
+navigarea între ecrane fără „Se încarcă…”; cifrele din Faza 0 măsurate din nou, puse lângă cele vechi în `stare.md`.
+
+## Faza 3: oferta în lei și în fișierul clientului (D11, D12, D13)
+
+1. **Lei sau euro** (D11), în cardul „Prețul”: comutatorul „Euro · Lei”; la lei, „Cursul” cu cursul BNR al zilei
+   (`/api/curs`, deja pe server), pe care tehnicul îl schimbă, și ziua cursului. Hotărât de noi:
+   - prețul unitar în lei = prețul în euro × curs, rotunjit la ban; valoarea = preț unitar × cantitate; totalul,
+     adaosul de foc și discountul se socotesc în lei, ca în Excelul firmei;
+   - oferta salvată ține moneda, cursul și ziua lui; valoarea în euro rămâne în bază (listele, Acasă), iar lucrarea
+     arată valoarea în moneda ofertei;
+   - situațiile și recepția ies în moneda ofertei, la cursul din ofertă (cursul nu se schimbă de la o situație la alta).
+     De întrebat firma: dacă vor alt curs la fiecare situație, e o casetă în plus pe situație.
+2. **Prețurile în coloanele clientului** (D12), în `web/oferta-client.ts`: coloanele de preț unitar și valoare ale
+   foii (din coloanele citite la import, `pret_unitar` / `pret_total`, sau din antet: „Preț unitar”, „P.U.”, „Valoare”,
+   „Total”, „Rate”). „lei” sau „euro” din antet nu contează: moneda e cea aleasă. Coloane noi doar pe o foaie care n-are
+   deloc coloane de preț. O formulă a clientului în coloana de valoare, de forma cantitate × preț pe același rând,
+   rămâne (dă aceeași valoare); orice altă formulă pe rândurile noastre se înlocuiește cu valoarea. Formulele lor de
+   subtotal rămân, iar fișierul se recalculează la deschidere.
+3. **Foaia „Calcul”** (D13), adăugată la fișierul lor, fără rândurile ofertei: antetul firmei (sigla, numele, numărul
+   și data ofertei, beneficiarul, obiectivul), subtotalul fiecărei foi, totalul, adaosul de foc, discountul, totalul
+   general, moneda și cursul; dedesubt, **tabelele de echivalență** ale materialelor din ofertă (benzile de diametru ×
+   ml, manșetă, cot / teu / reducție, robinet / vană / flanșă / contor, pompă / filtru / distribuitor, din
+   `multiplicatori`). Nu mai scriem totaluri în foile lor.
+4. **Ce se descarcă.** Hotărât de noi: la o cerere `.xlsx`, butonul principal e fișierul clientului cu „Calcul”;
+   oferta în formatul nostru rămâne, ca a doua descărcare (și singura la cererile din poze).
+
+Gata când: pe toate cele 13 fișiere de client și pe exemple, celulele lor neatinse ies la fel (ca testul din 26
+noiembrie), prețurile stau în coloanele lor, totalul din „Calcul” = totalul ofertei salvate, în euro și în lei;
+deschise în Excel, cu formulele lor recalculate la aceeași sumă.
+
+## Faza 4: Beneficiari, cu dosare (D1–D4, D10)
+
+**Meniul:** Acasă · Lucrări · **Beneficiari** · Materiale · Setări. Lucrări nu se atinge. Setări › Clienți pleacă
+(lista lui trece aici); adresa veche duce la Beneficiari.
+
+**Ce vede omul:**
+- filele RADOIA · ISORAD (ca la Lucrări), apoi beneficiarii firmei, cu căutare;
+- beneficiarul: câte un dosar pe lucrare (numit după obiectiv), plus dosarele făcute de om;
+- dosarul lucrării: documentele aplicației, pe grupe, și ce a pus omul:
+  - Cererea clientului (fișierul încărcat);
+  - Oferte (fiecare fișier descărcat, pe versiuni);
+  - Comenzi, avize, facturi;
+  - Situații și recepții;
+  - Poze din carnet;
+- „Dosar nou” și „Adaugă fișiere” pe beneficiar și pe dosarul lucrării; dosarele omului se redenumesc și se șterg
+  (cu panoul de ștergere, doar goale); fișierele lui se descarcă și se șterg.
+
+**Singur (D10):** la descărcarea ofertei, beneficiarul se caută după firmă și nume (fără diferențe de litere mari,
+spații, „SRL”); dacă nu e, se face; dosarul lucrării se face sau se găsește, iar fișierul descărcat se pune în
+„Oferte”. Doi beneficiari care sunt același („Nisal” și „NISAL SRL”) se unesc dintr-un buton.
+
+**Datele (migrarea 0021):**
+
+| Tabel | Ce ține |
+|---|---|
+| `beneficiar` | firmă, denumire, cheia normalizată (unică pe firmă) |
+| `dosar` | beneficiar, părinte, lucrarea (cerere sau șantier) dacă e dosarul ei, nume, făcut de om sau de aplicație |
+| `fisier` | dosar, nume, tip, mărime, sha256, conținut (`bytea`), de unde vine (încărcat, ofertă, situație, recepție, comandă) și ce document leagă |
+
+Toate cu RLS și FORCE, ca restul.
+
+Hotărâte de noi:
+- **documentele oficiale se păstrează ca fișiere**, exact cum au plecat: oferta, oferta în fișierul clientului,
+  situația, recepția, comanda în Excel. Azi se refac la fiecare descărcare; pentru evidență trebuie exact fișierul trimis.
+  La aceeași amprentă, nu se dublează;
+- ce e deja în bază nu se copiază, doar se arată: fișierul cererii, avizele și facturile din `document_furnizor`,
+  pozele din `masuratoare`;
+- **fișierele omului**: poze, PDF, Excel, Word, email (`.eml`), cel mult 15 MB fiecare, descărcate ca atașament,
+  niciodată deschise ca pagină (fără HTML și SVG, ca la documentele furnizorilor);
+- „Șterge lucrarea” șterge și dosarul lucrării, cu fișierele aplicației; fișierele puse de om se mută la beneficiar,
+  nu se pierd. `ceSeSterge` le listează în panou;
+- ofertele salvate deja primesc dosarele printr-un script, o dată (pe Render nu e nimic azi; local da);
+- mărimea bazei se vede în Setări. Fișierele stau în Postgres; dacă trec de câteva sute de MB, le mutăm în afara bazei.
+
+Gata când: două lucrări pentru același beneficiar ajung în același dosar, pe firma lor; un beneficiar cu lucrări la
+ambele firme apare la amândouă; fișierul descărcat e cel din dosar, octet cu octet; izolarea între firme-client (RLS)
+are test; pe telefon dosarele se deschid fără derulare laterală.
+
+## Faza 5: situațiile (D16–D21)
+
+1. **Unde s-a executat** (D16), pe fiecare poziție a situației: o casetă text („centrală”, „etajul 1”), cu
+   propuneri din situațiile de dinainte și din zonele cererii. Se ține pe situație (migrarea 0022, o coloană `locuri`),
+   se modifică cât situația nu e aprobată (trigger-ul din 0020 verifică doar santierul, numărul și id-ul, deci o lasă).
+2. **Formatul nou** (D16, D18): Excelul pentru aprobare fără coloana „Aprobat”, în formatul din poza 2, și același
+   conținut în **PDF**. Aprobarea cu cantitățile tăiate rămâne în aplicație („A aprobat-o”), doar nu mai e în fișier.
+   PDF-ul se face în browser, cu o bibliotecă încărcată doar la descărcare (ca ExcelJS) și cu un font cu diacritice.
+   Recepția: Excel și PDF, cu prețuri. **Așteaptă poza 2**; până vine, punctele 1, 3–5.
+3. **Materialul față de executat** (D17), sub caseta cantității, la tastă: din planul pozițiilor și din materialul
+   venit pe șantier (`consumDinSituatie`, `stocSantier`):
+   - executatul cere mai mult material decât a venit: „Pentru 60 m trebuie 60 m de vată ø60; pe șantier au venit 50 m.”;
+   - poziția ajunge la tot ce era în ofertă și pe șantier rămâne material pentru ea: „Rămân 10 m de vată ø60: îi
+     muți în depozit sau pe alt șantier.” (cu legătura la „Mută … în depozit” de pe fila Materiale).
+   Doar spune, nu oprește salvarea.
+4. **Poza pentru situație** (D19, D20):
+   - piesele citite cresc la tot tabelul de echivalență: ml, manșetă, cot, teu, reducție, robinet, vană, flanșă,
+     contor, pompă, filtru, distribuitor (`ELEMENTE` în `src/santier/schema.ts`, promptul, `spre-cerere.ts`,
+     `amprenta`), fiecare cu multiplicatorul lui;
+   - „preț dublu” iese din tabel; în locul lui, „Preț” pe rând, completat din poziția găsită în plan, scris de mână
+     la rândurile fără poziție (care devin „lucrare în plus” cu prețul ăsta);
+   - situația pentru aprobare nu are preț, recepția are. Comparația modelelor pe pozele Ecoterm (`compara-poze`) se
+     rulează iar și nu are voie să scadă.
+5. **„Tot restul” se anulează** (D21): după el, „Anulează” pune la loc ce era scris în casete; la fel la orice
+   completare în masă din formularul situației.
+
+Gata când: o situație cu locuri scrise iese în Excel și PDF ca poza 2 (după ce vine), avertismentele apar pe TRANSAVIA
+la 40 din 50 și la 60 din 50, o pagină de carnet cu manșete și vane ajunge în situație cu prețul pe rând.
+
+## Faza 6: factura fără comandă (D15)
+
+În Comenzi, lângă „Comandă nouă”, **„Am primit o factură”**:
+1. Alegi pentru ce e (un șantier sau depozitul central) și încarci factura (poză sau PDF).
+2. Modelul o citește (`/api/aviz`, deja folosit la recepție): furnizorul, seria și numărul, data, moneda, rândurile
+   cu cantitate, UM și preț. Fiecare rând se potrivește cu un material (necesarul șantierului, apoi lista de articole),
+   „Alege materialul” unde nu se potrivește.
+3. Omul corectează și apasă „Trece factura”. Serverul face într-o singură tranzacție: comanda (trimisă, cu nota „din
+   factura X”), intrarea pe stoc cu prețurile, factura atașată la comandă (și în dosarul lucrării, din Faza 4). Trimisă
+   de două ori, nu se dublează (id-ul vine din browser, ca la recepție). Fără model: rândurile se scriu de mână.
+
+Gata când: factura din `exemple-AI/exemplu-1` trece fără comandă și dă același stoc și aceleași prețuri ca drumul cu
+comandă; testul de server acoperă tranzacția și retrimiterea.
+
+## Faza 7: închiderea (D22, D23)
+
+1. **„Nejustificat”** în loc de „Furat” (D22), la închidere și la motivele inventarului. Cheia din bază rămâne
+   `furat` (mișcările vechi nu se rescriu); se schimbă doar ce vede omul.
+2. **Redeschiderea șantierului** (D23), din „⋯” pe lucrarea închisă: „Redeschide șantierul”, cu întrebarea „Sigur?” și
+   ce se întâmplă (materialul mutat la închidere rămâne unde a plecat; șantierul pornește cu stocul gol și primește
+   material ca la început). Migrarea 0023: trigger-ul `santier_inchis` lasă `inchis_la` să redevină gol doar pe
+   ruta `POST /api/santiere/:id/redeschide` (setare locală tranzacției, ca `app.sterge_lucrare`), cu rând în jurnal.
+   După, lucrarea e iar „În lucru”, „Urmează” cere ce cerea, iar o a doua închidere se face ca prima.
+
+Gata când: un șantier închis, redeschis, cu o situație nouă și închis iar, are aceleași cifre ca unul închis o dată
+cu aceleași mișcări; trigger-ul refuză redeschiderea pe orice altă cale (test pe bază).
+
+## Faza 8: listele de prețuri de mână, și rafinăria (D24, D25)
+
+Azi doar lista Conlit se schimbă din Setări; restul listelor sunt în cod (importate static), iar motorul le citește
+de acolo, deci prețurile nu se pot schimba fără noi.
+
+1. **Motorul ia catalogul activ.** `PE_DESTINATIE` (`src/pricing/lists.ts`) devine catalogul instalat: implicit cel
+   din fișiere (testele, CLI-ul), în pagină cel din bază, adus o dată la pornire (`GET /api/liste`) și reinstalat la o
+   schimbare (mesajul din Faza 2). Echivalența fișiere = bază are deja test (`tests/db.test.ts`) și rămâne gard.
+2. **Setări › Liste de prețuri**: fiecare listă (sistem × segment) ca tabel ø × grosime, cu celulele scrise ca în
+   Excel (`web/celula.ts`), prețul pe m² și tabelul de echivalență; „Salvează” face o versiune nouă (lista activă
+   veche rămâne în bază, ofertele salvate nu se schimbă); „Versiunile” arată cine și când, cu „Pune la loc”.
+   O celulă goală rămâne „nu se ofertează”, nu 0.
+3. **Rafinăria**: când există liste pe rafinărie, la Cerere nouă apare al treilea tip de ofertă. Listele se scriu din
+   fișierul firmei (ETL-ul de azi) sau de mână, în ecranul de la punctul 2.
+
+Gata când: o celulă schimbată în Setări schimbă prețul unei cereri noi (și al uneia redeschise, după „retarifează”),
+nu și oferta salvată; oferta poartă în „Cum a fost calculată” versiunile listelor; suita motorului trece neatinsă pe
+catalogul din fișiere.
+
+## Faza 9: anularea, unde lipsește (D21, restul)
+
+O listă a acțiunilor care azi nu se pot întoarce și, pe fiecare, una din trei: anulare în pagină (ca „Tot restul”),
+operația inversă pe server, sau confirmare înainte. Ce știm deja:
+
+| Acțiunea | Azi | Hotărât de noi |
+|---|---|---|
+| „Anulează” din import | 7 secunde, un nivel | rămâne până la următoarea acțiune; Ctrl+Z / Cmd+Z, mai multe niveluri pe sesiune |
+| „Am trimis-o” (situația) | fără drum înapoi | „Nu am trimis-o încă”, cât nu e aprobată (trigger-ul din 0020 lasă doar înainte: se schimbă) |
+| „A aprobat-o” | fără drum înapoi | „Anulează aprobarea” doar pe ultima situație și fără situație după ea: consumul se stornează în aceeași tranzacție |
+| „A venit marfa” | se anulează doar din Depozit › Mai multe › Istoricul, mișcare cu mișcare | „Anulează recepția” pe comandă: toate mișcările ei, odată (același storno ca în Istoric) |
+| „Închide șantierul” | fără drum înapoi | Faza 7 |
+
+Restul listei se face în prima zi a fazei, prin fiecare ecran, și se scrie aici.
+
+## Faza 10: proba finală și predarea
+
+Ca la v1: suita, A/B, ofertele semnate și oracolul; toate ecranele la 4 lățimi și ambele teme; **două browsere pe
+același cont**, pe Render, pe tot drumul (cerere → ofertă în lei în fișierul clientului → dosarul beneficiarului →
+comandă și factură fără comandă → situație cu locuri, în Excel și PDF → închidere, redeschidere, închidere); fișierele
+deschise în Excel; backup restaurat o dată. `docs/cum-lucrezi.md` / `.pdf` cu ce e nou. Tag `v2.0`.
+
+## Ordinea și ce merge în paralel
+
+```
+Faza 0 ─┬─ Faza 1 (importul) ─────────────┐
+        ├─ Faza 2 (repede, la zi) ─┬─ Faza 4 (Beneficiari) ─┐
+        │  Faza 3 (oferta) ────────┘                        ├─ Faza 9 ─ Faza 10
+        ├─ Faza 5 (situațiile; formatul după poza 2) ───────┤
+        ├─ Faza 6 (factura) ─ Faza 7 (închiderea) ──────────┤
+        └─ Faza 8 (listele de prețuri) ─────────────────────┘
+```
+
+- Fazele 1 și 2 întâi: sunt ce simte tehnicul la fiecare cerere și când lucrează doi.
+- Faza 4 după 2 și 3: dosarele se umplu din oferta în formatul lor (3) și se actualizează prin mesajele din Faza 2.
+- Faza 1 atinge `web/ecrane/import.ts` și nucleul; Faza 2 `web/main.ts`, `web/date.ts`, serverul: pot merge pe agenți
+  diferiți (fiecare cu baza lui, `IZOREP_DB`, și portul lui). La fel 6, 7 și 8 între ele.
+
+| Faza | Mărime | Așteaptă ceva de la firmă |
+|---|---|---|
+| 1 | M | nu |
+| 2 | M (L cu importul la tastă) | cardul, pentru Starter |
+| 3 | M | nu |
+| 4 | L | nu |
+| 5 | L | poza 2, pentru format |
+| 6 | M | nu |
+| 7 | S | nu |
+| 8 | L | prețurile rafinăriei, doar pentru date |
+| 9 | M | nu |
+| 10 | M | proba la firmă, dacă se poate |
+
+S = o zi, M = două-trei zile, L = o săptămână, cu verificarea.
