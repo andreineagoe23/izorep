@@ -33,21 +33,21 @@
     "preturi-furnizori": "tsx scripts/preturi-furnizori.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.1",
-    "drizzle-orm": "^0.45.2",
+    "@hono/node-server": "^2.1.13",
+    "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
-    "hono": "^4.13.8",
-    "jszip": "^3.10.1",
+    "hono": "^4.13.27",
+    "jszip": "^3.10.2",
     "openai": "^4.77.0",
-    "postgres": "^3.4.9",
-    "tsx": "^4.19.2",
+    "postgres": "^3.4.11",
+    "tsx": "^4.23.16",
     "zod": "^3.24.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
     "drizzle-kit": "^0.31.10",
     "typescript": "^5.7.3",
-    "vite": "^6.4.3",
+    "vite": "^6.4.6",
     "vitest": "^2.1.8"
   },
   "engines": {
