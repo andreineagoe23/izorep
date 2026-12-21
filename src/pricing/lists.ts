@@ -11,7 +11,7 @@ import goluri_foc from "../../data/price-lists/goluri_foc.json" with { type: "js
 import tabla_inox from "../../data/price-lists/industrial/tabla_inox.json" with { type: "json" };
 // Celelalte trei liste industriale. `tarifeaza` le aplica atunci cand oferta e
 // industriala — segmentul il alege omul la import — prin `listaDe`. Vezi
-// `PE_DESTINATIE`.
+// `CatalogActiv`.
 import elastomer_industrial from "../../data/price-lists/industrial/elastomer.json" with { type: "json" };
 import vata_minerala_industrial from "../../data/price-lists/industrial/vata_minerala.json" with { type: "json" };
 import tabla_industrial from "../../data/price-lists/industrial/tabla.json" with { type: "json" };
@@ -41,13 +41,6 @@ export interface ListaPreturi {
 }
 
 /**
- * Listele sunt importate static, nu citite de pe disc: modulul de tarifare
- * trebuie sa ruleze identic in Node si in browser. Demo-ul de pe GitHub Pages
- * ruleaza exact acest cod, fara backend.
- */
-const LISTE = { elastomer, vata_minerala, tabla, pvc, tabla_inox } as unknown as Record<SistemMatrice, ListaPreturi>;
-
-/**
  * Lista unui sistem tarifat din matrice ø × grosime.
  *
  * `goluri_foc` NU e printre ele si nici nu poate fi cerut aici: lista lui are
@@ -60,9 +53,7 @@ const LISTE = { elastomer, vata_minerala, tabla, pvc, tabla_inox } as unknown as
  * cand a cazut pe alta lista decat cea ceruta.
  */
 export function lista(sistem: SistemMatrice): ListaPreturi {
-  const l = LISTE[sistem];
-  if (!l) throw new Error(`lista de preturi lipseste: ${sistem}`);
-  return l;
+  return listaDe(sistem, "rezidential").lista;
 }
 
 export interface PragGol {
@@ -99,7 +90,7 @@ export interface ListaGoluriFoc {
 }
 
 /** Lista de inchideri goluri la foc. Alta structura, deci alt accesor. */
-export const listaGoluriFoc = (): ListaGoluriFoc => goluri_foc as unknown as ListaGoluriFoc;
+export const listaGoluriFoc = (): ListaGoluriFoc => activ.goluriFoc;
 
 export type Destinatie = "rezidential" | "industrial" | "rafinarie";
 
@@ -116,7 +107,9 @@ export type Destinatie = "rezidential" | "industrial" | "rafinarie";
  * Rafinaria e listata anume, goala: absenta ei e o informatie — s-a cerut si
  * nu a venit — nu un rand care lipseste din tabel.
  */
-const PE_DESTINATIE = {
+export type ListePeDestinatie = Record<Destinatie, Partial<Record<SistemMatrice, ListaPreturi>>>;
+
+const DIN_FISIERE = {
   rezidential: { elastomer, vata_minerala, tabla, pvc },
   industrial: {
     elastomer: elastomer_industrial,
@@ -125,7 +118,51 @@ const PE_DESTINATIE = {
     tabla_inox,
   },
   rafinarie: {},
-} as unknown as Record<Destinatie, Partial<Record<SistemMatrice, ListaPreturi>>>;
+} as unknown as ListePeDestinatie;
+
+/** Ce versiune e o lista din catalog; `cand` null = lista de pornire, din fisiere. */
+export interface VersiuneLista {
+  sistem: Sistem;
+  destinatie: Destinatie;
+  /** `lista_preturi.id`; null cat lista nu e in baza. */
+  versiune: string | null;
+  /** Cand a scris-o omul (ISO) si cine. */
+  cand: string | null;
+  cine: string | null;
+}
+
+/**
+ * Catalogul activ (plan v2, Faza 8): listele dupa care tarifeaza motorul ACUM.
+ *
+ * Implicit sunt cele din fisiere — testele, CLI-ul, linkul demo — importate
+ * static, ca modulul sa ruleze identic in Node si in browser. Pagina instaleaza
+ * peste ele listele firmei, din baza (`web/date.ts`), la pornire si dupa fiecare
+ * schimbare; de aceea nimeni nu tine o lista in afara unei functii, altfel ar
+ * ramane pe cea veche.
+ *
+ * E o stare a MODULULUI, deci buna doar unde ruleaza o singura firma: in pagina.
+ * Serverul nu instaleaza niciodata nimic (`tests/catalog-activ.test.ts`): ar
+ * amesteca firmele intre ele.
+ */
+export interface CatalogActiv {
+  peDestinatie: ListePeDestinatie;
+  goluriFoc: ListaGoluriFoc;
+  /** Versiunile listelor; o lista care nu e aici e cea de pornire. */
+  versiuni: readonly VersiuneLista[];
+}
+
+const CATALOG_FISIERE: CatalogActiv = {
+  peDestinatie: DIN_FISIERE, goluriFoc: goluri_foc as unknown as ListaGoluriFoc, versiuni: [],
+};
+let activ: CatalogActiv = CATALOG_FISIERE;
+
+export const catalogActiv = (): CatalogActiv => activ;
+/** Inlocuieste catalogul intreg; cel vechi ramane neatins, pentru cine il mai tine. */
+export const instaleazaCatalog = (c: CatalogActiv): void => { activ = c; };
+/** Inapoi la listele din fisiere. */
+export const scoateCatalogul = (): void => { activ = CATALOG_FISIERE; };
+/** Listele din fisiere, oricare ar fi catalogul activ: punctul de pornire al firmei. */
+export const catalogDePornire = (): CatalogActiv => CATALOG_FISIERE;
 
 export const DESTINATII: readonly Destinatie[] = ["rezidential", "industrial", "rafinarie"];
 
@@ -142,13 +179,13 @@ export const LISTA_UNICA: ReadonlySet<SistemMatrice> = new Set<SistemMatrice>(["
 
 /** Sistemele care au lista pe destinatia data, in ordinea din inventar. */
 export const sistemePe = (d: Destinatie): SistemMatrice[] =>
-  Object.keys(PE_DESTINATIE[d]) as SistemMatrice[];
+  Object.keys(activ.peDestinatie[d]) as SistemMatrice[];
 
 /**
  * Inventarul complet al unei destinatii, inclusiv ce nu e matrice ø × grosime.
  *
  * Inchiderile goluri la foc au pret aditiv si accesor propriu
- * (`listaGoluriFoc`), deci nu incap in `PE_DESTINATIE`, care tine liste de
+ * (`listaGoluriFoc`), deci nu incap in `peDestinatie`, care tine liste de
  * matrice. Dar pentru cine intreaba „ce liste am pe rezidential?" sunt o lista
  * ca oricare alta — si lipsa lor din raspuns ar fi un fals.
  */
@@ -157,7 +194,7 @@ export const inventarPe = (d: Destinatie): Sistem[] =>
 
 /** Lista unui sistem pe o destinatie anume, sau `undefined` daca nu exista. */
 export const listaPe = (sistem: SistemMatrice, d: Destinatie): ListaPreturi | undefined =>
-  PE_DESTINATIE[d][sistem];
+  activ.peDestinatie[d][sistem];
 
 /**
  * Lista pe care se TARIFEAZA un strat, pe segmentul cerut.
@@ -173,14 +210,18 @@ export function listaDe(
   sistem: SistemMatrice,
   dest: Destinatie,
 ): { lista: ListaPreturi; folosita: Destinatie } {
-  const ceruta = PE_DESTINATIE[dest][sistem];
+  const ceruta = activ.peDestinatie[dest][sistem];
   if (ceruta) return { lista: ceruta, folosita: dest };
   for (const d of DESTINATII) {
-    const alta = PE_DESTINATIE[d][sistem];
+    const alta = activ.peDestinatie[d][sistem];
     if (alta) return { lista: alta, folosita: d };
   }
   throw new Error(`lista de preturi lipseste: ${sistem}`);
 }
+
+/** Grosimile in care se oferteaza un material, pe oricare dintre listele active, crescator. */
+export const grosimiOferite = (sistem: SistemMatrice): number[] =>
+  [...new Set(DESTINATII.flatMap((d) => listaPe(sistem, d)?.grosimi_mm ?? []))].sort((a, b) => a - b);
 
 /** Grosimile ofertate la un diametru dat, intr-o lista deja aleasa. */
 export function grosimiLaDin(l: ListaPreturi, diametru: number): number[] {

@@ -1510,6 +1510,21 @@ h2.mat-grup { margin: 8px 0 0; font-size: 17px; }
   .matrice table.stiva tr { padding: 10px 0; gap: 4px 12px; }
 }
 
+/* Setări › Liste de prețuri (plan v2, Faza 8): prețurile scrise în tabel. Pe telefon
+   căsuțele stau câte trei pe rând, ca matricea de citit. */
+.liste-pagina { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.liste-pagina .filtre { margin: 12px 0 0; }
+.lista-preturi h3 { margin: 24px 0 8px; }
+.lista-scrisa input.cel-ed { min-width: 8ch; }
+.lista-adaugari { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.lista-adauga { display: flex; align-items: end; gap: 8px; margin: 12px 0 0; }
+.lista-adauga input { width: 12ch; }
+.lista-jos { margin-top: 24px; padding: 12px 0; background: var(--panou); }
+.lista-jos .imp-formular-butoane { margin-top: 8px; }
+/* Un tabel lung are „Salvează” mereu la vedere; pe telefon ar acoperi prea mult din tabel. */
+@container imp (min-width: 620px) { .lista-nesalvata { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid var(--linie); } }
+@container (max-width: 560px) { .lista-scrisa input.cel-ed { min-width: 0; padding: 8px 6px; } }
+
 /* Măsurători: de ce nu se citesc pozele, cand nu se citesc. */
 .sant-model {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: var(--imp-gap);

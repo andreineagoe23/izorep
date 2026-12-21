@@ -27,6 +27,7 @@ import * as repo from "./repo.js";
 import { Refuz } from "./repo.js";
 import { inchideSantier } from "./inchidere.js";
 import { ruteImportFirma } from "./import-firma.js";
+import { ruteListe, semnulListelor } from "./liste.js";
 import { DURATA_SESIUNE_MS, iesi, intra, omDinCookie, schimbaParola, type Om } from "./intrare.js";
 import { actiuneDin, citesteJurnal, scrieInJurnal } from "./jurnal.js";
 import { canalNou, PING_MS, semnSesiune, type Eveniment } from "./evenimente.js";
@@ -312,7 +313,10 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
   // `If-None-Match`; neschimbată, răspunsul e 304, fără corp. Amprenta e a
   // conținutului, deci e corectă și după o scriere făcută pe altă cale (psql, migrare).
   app.get("/api/date", async (c) => {
-    const corp = JSON.stringify(await inTenant(c, (tx) => repo.dateComune(tx)));
+    const corp = JSON.stringify(await inTenant(c, async (tx) => ({
+      // Semnul listelor (plan v2, Faza 8): schimbat, pagina își ia din nou prețurile.
+      ...await repo.dateComune(tx), liste: await semnulListelor(tx),
+    })));
     const etag = `"${createHash("sha1").update(corp).digest("base64url")}"`;
     c.header("ETag", etag);
     if (c.req.header("if-none-match") === etag) return c.body(null, 304);
@@ -405,6 +409,8 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
     const corp = await c.req.json();
     return c.json(await inTenant(c, (tx, ctx) => repo.schimbaConlit(tx, ctx, corp)));
   });
+  // Restul listelor, scrise de mână (plan v2, Faza 8).
+  app.route("/api", ruteListe(inTenant));
   // O lucrare in plus fata de oferta (N11): la sfarsitul planului, chiar dupa prima situatie.
   app.post("/api/santiere/:id/pozitii", async (c) => {
     const x = PozitieNouaZ.parse(await c.req.json());

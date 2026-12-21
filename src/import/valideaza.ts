@@ -1,5 +1,5 @@
 import { DN_TO_OD, DN_TO_OD_DIN, TOLI_DN, esteConversiaDN } from "../pricing/dn-table.js";
-import { lista } from "../pricing/lists.js";
+import { grosimiOferite } from "../pricing/lists.js";
 import type { SistemMatrice } from "../pricing/types.js";
 import { areIntervalDeGrosime, diametreNotate, diametreScrise, formaExplicitaDinText, sistemScris, type DiametreNotate } from "./extract-regex.js";
 import type { LinieExtrasa } from "./schema.js";
@@ -187,7 +187,7 @@ export function valideazaExtragere(
   ];
   for (const s of straturi) {
     if (s.sistem === null || !MATRICE.has(s.sistem) || s.grosime_mm === null) continue;
-    const disponibile = lista(s.sistem as SistemMatrice).grosimi_mm;
+    const disponibile = grosimiOferite(s.sistem as SistemMatrice);
     if (disponibile.length > 0 && !disponibile.includes(s.grosime_mm)) {
       av.push({
         cod: "grosime_in_afara_listei",

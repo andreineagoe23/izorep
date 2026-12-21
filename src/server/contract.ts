@@ -41,6 +41,8 @@ export interface DateComune {
   depozit: StareDepozit;
   /** Ultima versiune salvata a ofertei, pe id-ul cererii. */
   oferte: Record<string, OfertaEmisa>;
+  /** Versiunile active ale listelor de prețuri (`semnulListelor`): alt semn = pagina le ia din nou. */
+  liste?: string;
 }
 
 /** Cererea (importul) ca pe fir: fisierul in base64, doar la prima salvare. */

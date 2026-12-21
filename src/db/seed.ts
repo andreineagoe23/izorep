@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { and, eq, ilike, ne, sql } from "drizzle-orm";
+import { and, eq, ilike } from "drizzle-orm";
 import { caTenant, conecteaza, URL_PROPRIETAR, type Baza } from "./client.js";
 import {
   client, depozit, firma, furnizor, listaPreturi, sectiuneRectangulara, serieDiametre, tenant,
@@ -19,7 +19,7 @@ const FIRME = [
 /** Furnizorii spusi de firma la intalnirea din 5 octombrie 2026 (S25). */
 
 import { catalogDinFisiere } from "../pricing/lists.js";
-import { SISTEM_CONLIT } from "../pricing/conlit.js";
+import { SURSA_FISIERE, pereche, refacuteDeSeed } from "./surse-liste.js";
 import { FURNIZORI } from "../stoc/furnizori.js";
 import type { Sistem } from "../pricing/types.js";
 
@@ -137,17 +137,21 @@ async function main(): Promise<void> {
 
       // Listele se refac. Cele active nu se sterg (trigger): trec intai in draft,
       // explicit, ca ocolirea sa se vada in cod.
-      // Lista Conlit nu: o scrie firma din aplicație (Setări › Liste de prețuri), nu vine din fișiere.
-      await tx.update(listaPreturi).set({ status: "draft" }).where(ne(listaPreturi.sistem, SISTEM_CONLIT));
-      await tx.delete(listaPreturi).where(ne(listaPreturi.sistem, SISTEM_CONLIT));
+      // Doar cele la care n-a scris nimeni (Setări › Liste de prețuri, plan v2, Faza 8): o listă
+      // schimbată de firmă rămâne, cu versiunile ei. Lista Conlit e mereu a firmei.
+      const aleSeedului = and(eq(listaPreturi.tenantId, tenantId), refacuteDeSeed());
+      await tx.update(listaPreturi).set({ status: "draft" }).where(aleSeedului);
+      await tx.delete(listaPreturi).where(aleSeedului);
+      const aleFirmei = new Set((await tx.select({ s: listaPreturi.sistem, d: listaPreturi.destinatie }).from(listaPreturi)
+        .where(eq(listaPreturi.tenantId, tenantId))).map((r) => pereche(r.s, r.d)));
 
       const catalog = catalogDinFisiere();
       const liste = [
         ...Object.values(catalog.matrice).map((l) => [l.sistem as Sistem, l] as const),
         ["goluri_foc" as Sistem, catalog.goluriFoc] as const,
-      ];
+      ].filter(([sistem]) => !aleFirmei.has(pereche(sistem, "rezidential")));
 
-      await tx.insert(listaPreturi).values(liste.map(([sistem, l]) => ({
+      if (liste.length > 0) await tx.insert(listaPreturi).values(liste.map(([sistem, l]) => ({
         tenantId,
         sistem,
         destinatie: "rezidential",
@@ -156,12 +160,12 @@ async function main(): Promise<void> {
         moneda: l.moneda,
         valabilDeLa: VALABIL_DE_LA,
         status: "activa",
-        sursa: "data/price-lists/",
+        sursa: SURSA_FISIERE,
         continut: l,
       })));
 
-      const ind = listeIndustriale();
-      await tx.insert(listaPreturi).values(ind.map(({ sistem, lista }) => ({
+      const ind = listeIndustriale().filter(({ sistem }) => !aleFirmei.has(pereche(sistem, "industrial")));
+      if (ind.length > 0) await tx.insert(listaPreturi).values(ind.map(({ sistem, lista }) => ({
         tenantId,
         sistem,
         destinatie: "industrial",
@@ -170,7 +174,7 @@ async function main(): Promise<void> {
         moneda: lista["moneda"] as string,
         valabilDeLa: VALABIL_INDUSTRIAL,
         status: "activa",
-        sursa: "data/price-lists/industrial/",
+        sursa: `${SURSA_FISIERE}industrial/`,
         continut: lista,
       })));
       nrListe = liste.length + ind.length;
@@ -179,7 +183,7 @@ async function main(): Promise<void> {
     const ref = await seedReferinte(db);
     console.log(
       `Tenant ${NUME_TENANT} (${tenantId}): 2 firme, depozitul central, ${FURNIZORI.length} furnizori, ` +
-      `${nrListe} liste de preturi (5 rezidentiale + 4 industriale).`,
+      `${nrListe} liste de preturi din fisiere (cele schimbate de firma raman ale ei).`,
     );
     console.log(
       `Referinte globale: ${ref.serii} randuri de serie de diametre, ` +

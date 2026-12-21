@@ -3,6 +3,7 @@ import type { LinieProcesata } from "../src/import/nucleu.js";
 import { ADAOS_FOC_INDUSTRIAL } from "../src/pricing/goluri-foc.js";
 import { documentOferta, type DocumentOferta, type PozitieOferta, type TabelSpeciale } from "./document-oferta.js";
 import { cuAjustare, imparte, inLei, numeMoneda, simbolMoneda, type CerereOferta, procentRand } from "./oferta.js";
+import { numeListaFolosita } from "./preturi-oferta.js";
 import { ETICHETE_BLOCAJ, intrebareaPentru } from "./validare.js";
 
 /**
@@ -219,6 +220,7 @@ function foaiaPentruNoi(ws: Worksheet, c: CerereOferta, d: DocumentOferta): void
   const detalii: [string, string][] = [
     ["Generată la", c.provenienta.generatLa],
     ["Listele de prețuri", `destinația ${c.provenienta.destinatie}`],
+    ...(c.provenienta.liste?.length ? [["Versiunile listelor", c.provenienta.liste.map(numeListaFolosita).join("; ")] as [string, string]] : []),
     ["Model de extragere", c.provenienta.model ?? "niciunul (doar stratul determinist)"],
     ["Fișier sursă", c.provenienta.fisierSursa],
     ["Sesiune de import", c.provenienta.sesiune],
