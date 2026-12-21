@@ -61,6 +61,8 @@ export interface Situatie {
   data: string;
   /** Cantitatea executata IN PERIOADA, pe numarul pozitiei. Lipsa = 0. */
   cantitati: Record<number, number>;
+  /** Unde s-a executat, pe numarul pozitiei (D16, `locuri.ts`). Lipsa = nescris. */
+  locuri?: Record<number, string>;
   nota?: string;
   /** Lipsa = aprobata: situatiile de dinainte de 30 noiembrie 2026 erau deja facturabile. */
   stare?: StareSituatie;
@@ -253,7 +255,13 @@ export function progresPlan(plan: PlanSantier): number {
 }
 
 /** Ce scrie omul pentru o lucrare care nu e în ofertă. */
-export interface PozitieNoua { denumire: string; um: string; pretUnitar: number }
+export interface PozitieNoua {
+  denumire: string;
+  um: string;
+  pretUnitar: number;
+  /** Din poze: ce lucrare e, ca pozele de luna viitoare sa cada pe aceeasi pozitie, cu pretul ei. */
+  amprenta?: string;
+}
 
 /**
  * Planul cu o lucrare în plus la sfârșit (N11): numărul următor, ofertat 0,
@@ -270,7 +278,10 @@ export function cuPozitiePeste(plan: PlanSantier, x: PozitieNoua): PlanSantier |
   const nr = Math.max(0, ...plan.pozitii.map((p) => p.nr)) + 1;
   return {
     ...plan,
-    pozitii: [...plan.pozitii, { nr, denumire, um, cantitate: 0, pretUnitar: bani(x.pretUnitar), foc: false, peste: true }],
+    pozitii: [...plan.pozitii, {
+      nr, denumire, um, cantitate: 0, pretUnitar: bani(x.pretUnitar), foc: false, peste: true,
+      ...(x.amprenta ? { amprenta: x.amprenta } : {}),
+    }],
   };
 }
 

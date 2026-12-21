@@ -7,13 +7,15 @@
  *
  * - **pentru aprobare**: fără bani. Pleacă la șeful de lucrări al clientului:
  *   poziția cu descrierea întreagă din ofertă, UM, ofertat, executat înainte,
- *   acum și cumulat, plus o coloană goală „Aprobat” unde taie, și semnăturile.
+ *   acum și cumulat, plus unde s-a executat (D16) și semnăturile. Fără coloana
+ *   „Aprobat” (D18): ce taie clientul se scrie în aplicație, la „A aprobat-o”.
  * - **recepția**: după aprobare, aceleași rânduri cu prețul unitar din ofertă și
- *   valorile, totalurile ca oferta (adaosul de foc, discountul) și foaia
+ *   valorile, locul, totalurile ca oferta (adaosul de foc, discountul) și foaia
  *   „Consum”, materialul pus în situație.
  *
  * Formatul exact al firmei nu l-am primit; e al nostru, după ce au spus la demo.
- * Când vine al lor, se schimbă doar aici.
+ * Când vine al lor (poza 2, cerută), se schimbă doar aici. Locul e ultima
+ * coloană la amândouă, ca restul coloanelor și totalurile să nu se mute.
  */
 import { inMonedaPlanului, randuriSituatie, simbolPlan, totalSituatie, type PlanSantier, type Situatie, type Totaluri } from "../src/lucrari/situatii.js";
 import type { PusInSituatie } from "../src/stoc/consum.js";
@@ -44,6 +46,7 @@ function antet(ws: Foaie, plan: PlanSantier, s: Situatie, titlu: string, coloane
   return 9;
 }
 
+const UNDE = "Unde s-a executat";
 const latimiText = { wrapText: true, vertical: "top" as const };
 
 /** Lucrarea adăugată pe șantier (N11) se vede ca atare și la client. */
@@ -64,14 +67,14 @@ export async function registruSituatie(
 
   if (fel === "aprobare") {
     const ws = wb.addWorksheet(`Situatia ${s.nr}`);
-    ws.columns = [{ width: 6 }, { width: 70 }, { width: 7 }, { width: 12 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 13 }];
+    ws.columns = [{ width: 6 }, { width: 70 }, { width: 7 }, { width: 12 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 28 }];
     let r = antet(ws, plan, s, `SITUATIE DE LUCRARI NR. ${s.nr} / ${data} - SPRE APROBARE`, 8);
-    ws.getRow(r).values = ["Nr.", "Denumire", "UM", "Cant. ofertă", "Cant. anterioară", "Cant. în perioadă", "Cant. cumulată", "Aprobat"];
+    ws.getRow(r).values = ["Nr.", "Denumire", "UM", "Cant. ofertă", "Cant. anterioară", "Cant. în perioadă", "Cant. cumulată", UNDE];
     ws.getRow(r).font = { bold: true };
     r++;
     for (const x of randuri.filter((y) => y.curent > 0)) {
-      ws.getRow(r).values = [x.poz.nr, denumire(x.poz), x.poz.um, x.poz.cantitate, x.anterior, x.curent, x.cumulat, null];
-      ws.getCell(`B${r}`).alignment = latimiText;
+      ws.getRow(r).values = [x.poz.nr, denumire(x.poz), x.poz.um, x.poz.cantitate, x.anterior, x.curent, x.cumulat, s.locuri?.[x.poz.nr] ?? null];
+      for (const c of ["B", "H"]) ws.getCell(`${c}${r}`).alignment = latimiText;
       r++;
     }
     r += 2;
@@ -86,13 +89,13 @@ export async function registruSituatie(
   const ws = wb.addWorksheet(`Receptia ${s.nr}`);
   ws.columns = [
     { width: 6 }, { width: 60 }, { width: 7 }, { width: 12 }, { width: 12 },
-    { width: 13 }, { width: 13 }, { width: 13 }, { width: 16 }, { width: 16 },
+    { width: 13 }, { width: 13 }, { width: 13 }, { width: 16 }, { width: 16 }, { width: 28 },
   ];
-  let r = antet(ws, plan, s, `SITUATIE DE LUCRARI NR. ${s.nr} / ${data} - RECEPTIE`, 10);
+  let r = antet(ws, plan, s, `SITUATIE DE LUCRARI NR. ${s.nr} / ${data} - RECEPTIE`, 11);
   if (s.aprobata) ws.getCell("A8").value = `Aprobată de beneficiar pe ${ziRo(s.aprobata)}`;
   ws.getRow(r).values = [
     "Nr.", "Denumire", "UM", "Cant. ofertă", `Preț unitar ${m}`,
-    "Cant. anterioară", "Cant. în perioadă", "Cant. cumulată", `Valoare perioadă ${m}`, `Valoare cumulată ${m}`,
+    "Cant. anterioară", "Cant. în perioadă", "Cant. cumulată", `Valoare perioadă ${m}`, `Valoare cumulată ${m}`, UNDE,
   ];
   ws.getRow(r).font = { bold: true };
   r++;
@@ -101,9 +104,9 @@ export async function registruSituatie(
       x.poz.nr, denumire(x.poz), x.poz.um, x.poz.cantitate, x.poz.pretUnitar,
       x.anterior, x.curent, x.cumulat,
       Math.round(x.poz.pretUnitar * x.curent * 10000) / 10000,
-      Math.round(x.poz.pretUnitar * x.cumulat * 10000) / 10000,
+      Math.round(x.poz.pretUnitar * x.cumulat * 10000) / 10000, s.locuri?.[x.poz.nr] ?? null,
     ];
-    ws.getCell(`B${r}`).alignment = latimiText;
+    for (const c of ["B", "K"]) ws.getCell(`${c}${r}`).alignment = latimiText;
     for (const c of ["E", "I", "J"]) ws.getCell(`${c}${r}`).numFmt = "#,##0.00";
     r++;
   }

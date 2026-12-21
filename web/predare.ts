@@ -34,6 +34,8 @@ export const preia = (): Predare | null => {
 export interface PredareSituatie {
   plan: string;
   potrivire: Potrivire;
+  /** Zonele din carnet, ca loc al executiei pe fiecare pozitie (D16). */
+  locuri?: Record<number, string>;
   /** Cate pagini din carnet, pentru nota situatiei. */
   pagini: number;
 }

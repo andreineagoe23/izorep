@@ -21,11 +21,13 @@ import { parseFoiBuffer } from "../import/parse-workbook.js";
 import { proceseazaRegistru } from "../import/nucleu.js";
 import { stocInMemorie } from "../import/memorie.js";
 import type { Destinatie } from "../pricing/lists.js";
-import type { RandSantier } from "../santier/agrega.js";
+import { FARA_ZONA, type RandSantier } from "../santier/agrega.js";
+import { bani } from "../pricing/engine.js";
 import { spreCerere } from "../santier/spre-cerere.js";
 import { registruCerere } from "../santier/registru.js";
-import type { PlanSantier } from "./situatii.js";
-import { amprenta } from "./amprenta.js";
+import type { PlanSantier, PozitieNoua } from "./situatii.js";
+import { aceeasiLucrare, amprenta } from "./amprenta.js";
+import { adaugaLoc } from "./locuri.js";
 
 export { amprenta };
 
@@ -34,8 +36,11 @@ export interface RandExecutat {
   /** Textul randului, cum il vede omul („Izolatie conducta ø60 cu vata …”). */
   text: string;
   zona: string;
+  um: "ml" | "buc";
   cantitate: number;
   amprenta: string | null;
+  /** Pretul scris de om (euro) la un rand care nu e in oferta: devine „lucrare in plus” (D20). */
+  pret?: number;
 }
 
 /**
@@ -45,6 +50,8 @@ export interface RandExecutat {
  */
 export async function executatDinMasuratori(randuri: readonly RandSantier[], destinatie: Destinatie): Promise<RandExecutat[]> {
   const linii = spreCerere(randuri);
+  // Aceleasi randuri, in aceeasi ordine: `spreCerere` le lasa afara pe cele fara cantitate.
+  const surse = randuri.filter((r) => r.cantitate > 0);
   if (linii.length === 0) return [];
   const foi = await parseFoiBuffer(await registruCerere(linii, "Masuratori din timpul lucrarii"));
   const rez = await proceseazaRegistru(foi, { stoc: stocInMemorie(), destinatie });
@@ -52,8 +59,11 @@ export async function executatDinMasuratori(randuri: readonly RandSantier[], des
   // `spreCerere` scrie cate un rand de registru pe linie, in ordine, si fiecare
   // e citit determinist (`tests/santier.test.ts`): a i-a pozitie e a i-a linie.
   return linii.map((c, i) => ({
-    text: c.text, zona: c.zona, cantitate: c.cantitate,
-    amprenta: izolatie[i] && izolatie[i]!.bruta.cantitate === c.cantitate ? amprenta(izolatie[i]!) : null,
+    text: c.text, zona: c.zona, um: c.um, cantitate: c.cantitate,
+    ...(surse[i]?.pret !== undefined ? { pret: surse[i]!.pret } : {}),
+    // „Altceva” (o piesa nenumita) n-are forma, iar fara forma amprenta e a
+    // metrului: trei piese ar fi intrat ca trei metri de teava.
+    amprenta: surse[i]?.element !== "alt" && izolatie[i] && izolatie[i]!.bruta.cantitate === c.cantitate ? amprenta(izolatie[i]!) : null,
   }));
 }
 
@@ -70,22 +80,105 @@ export interface Potrivire {
   planVechi: boolean;
 }
 
+/**
+ * Pozitiile din plan pe care poate sta randul: niciuna (nu e in oferta), una,
+ * sau mai multe cand acelasi material e in mai multe locuri si zona nu decide.
+ */
+export function pozitiiPentru(plan: PlanSantier, rand: Pick<RandExecutat, "amprenta" | "zona">): number[] {
+  const candidati = plan.pozitii.filter((x) => aceeasiLucrare(x.amprenta, rand.amprenta));
+  const inZona = candidati.length > 1 ? candidati.filter((x) => x.zona && normal(x.zona) === normal(rand.zona)) : candidati;
+  return (inZona.length > 0 ? inZona : candidati).map((x) => x.nr);
+}
+
+/** Planul de dinainte de amprente: nimic nu se poate potrivi, deci nici nu se poate spune ca ceva lipseste din el. */
+export const ePlanVechi = (plan: PlanSantier): boolean => {
+  const aleOfertei = plan.pozitii.filter((x) => !x.peste);
+  return aleOfertei.length > 0 && aleOfertei.every((x) => x.amprenta === undefined);
+};
+
 const normal = (s: string): string => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 export function potriveste(plan: PlanSantier, executat: readonly RandExecutat[]): Potrivire {
   const p: Potrivire = { cantitati: {}, puse: [], deAles: [], nepotrivite: [], planVechi: false };
-  if (plan.pozitii.length > 0 && plan.pozitii.every((x) => x.amprenta === undefined)) {
+  if (ePlanVechi(plan)) {
     return { ...p, nepotrivite: [...executat], planVechi: true };
   }
   for (const rand of executat) {
-    const candidati = rand.amprenta === null ? [] : plan.pozitii.filter((x) => x.amprenta === rand.amprenta);
-    const inZona = candidati.length > 1 ? candidati.filter((x) => x.zona && normal(x.zona) === normal(rand.zona)) : candidati;
-    if (candidati.length === 0) p.nepotrivite.push(rand);
-    else if (inZona.length === 1) {
-      const nr = inZona[0]!.nr;
-      p.cantitati[nr] = Math.round(((p.cantitati[nr] ?? 0) + rand.cantitate) * 1000) / 1000;
-      p.puse.push({ rand, pozitie: nr });
-    } else p.deAles.push({ rand, pozitii: (inZona.length > 1 ? inZona : candidati).map((x) => x.nr) });
+    const pozitii = pozitiiPentru(plan, rand);
+    if (pozitii.length === 0) p.nepotrivite.push(rand);
+    else if (pozitii.length === 1) pune(p, rand, pozitii[0]!);
+    else p.deAles.push({ rand, pozitii });
   }
   return p;
+}
+
+function pune(p: Potrivire, rand: RandExecutat, nr: number): void {
+  p.cantitati[nr] = Math.round(((p.cantitati[nr] ?? 0) + rand.cantitate) * 1000) / 1000;
+  p.puse.push({ rand, pozitie: nr });
+}
+
+/**
+ * Randurile fara pozitie, cu pretul scris de om, puse ca „lucrare in plus” la
+ * pretul asta (D20). `adauga` face pozitia (o operatie, ca „Adauga o lucrare
+ * care nu e in oferta”) si intoarce numarul ei, sau de ce nu s-a putut. Aceeasi
+ * lucrare, la acelasi pret, e o singura pozitie, chiar pe doua zone, si o
+ * regaseste pe cea adaugata deja: trimise de doua ori, pozele nu o dubleaza.
+ * Fara pret, sau pe un plan vechi, randul ramane omului (`nepotrivite`).
+ */
+export function cuLucrariInPlus(plan: PlanSantier, p: Potrivire, adauga: (x: PozitieNoua) => number | string): { potrivire: Potrivire; erori: string[] } {
+  if (p.planVechi) return { potrivire: p, erori: [] };
+  const out: Potrivire = { ...p, cantitati: { ...p.cantitati }, puse: [...p.puse], nepotrivite: [] };
+  const erori: string[] = [];
+  const cheie = (x: { denumire: string; um: string; pretUnitar: number }): string => `${x.denumire}|${x.um}|${bani(x.pretUnitar)}`;
+  const facute = new Map(plan.pozitii.filter((x) => x.peste).map((x) => [cheie(x), x.nr]));
+  for (const rand of p.nepotrivite) {
+    if (rand.pret === undefined) { out.nepotrivite.push(rand); continue; }
+    const x: PozitieNoua = { denumire: rand.text, um: rand.um, pretUnitar: rand.pret, ...(rand.amprenta ? { amprenta: rand.amprenta } : {}) };
+    const nr = facute.get(cheie(x)) ?? adauga(x);
+    if (typeof nr === "string") { erori.push(nr); out.nepotrivite.push(rand); continue; }
+    facute.set(cheie(x), nr);
+    pune(out, rand, nr);
+  }
+  return { potrivire: out, erori: [...new Set(erori)] };
+}
+
+/** Zona scrisa in carnet e locul unde s-a executat (D16): pe fiecare pozitie, zonele randurilor ei. */
+export function locuriDinPoze(p: Pick<Potrivire, "puse">): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (const { rand, pozitie } of p.puse) {
+    if (rand.zona === FARA_ZONA) continue;
+    const loc = adaugaLoc(out[pozitie], rand.zona);
+    if (loc) out[pozitie] = loc;
+  }
+  return out;
+}
+
+/** Ce scrie in coloana „Pret” a unui rand din carnet, pentru situatie. */
+export type PretRand =
+  /** Randul e o pozitie din plan: pretul ei, in euro, nu se scrie aici. */
+  | { fel: "din_plan"; pozitie: number; pret: number; peste: boolean }
+  /** Mai multe pozitii posibile: pretul vine dupa ce alege omul, in situatie. */
+  | { fel: "de_ales"; pozitii: number[] }
+  /** Nu e in plan: pretul il scrie omul, iar randul devine lucrare in plus. */
+  | { fel: "in_plus" }
+  /** Planul nu tine ce lucrare e fiecare pozitie: nu se poate spune nimic. */
+  | { fel: "plan_vechi" };
+
+/**
+ * Pretul fiecarui rand complet, pe id-ul lui, prin aceeasi potrivire care pune
+ * apoi randurile in situatie, deci ce se vede in tabel e ce se intampla.
+ */
+export async function preturiPeRanduri(plan: PlanSantier, randuri: readonly RandSantier[]): Promise<Map<string, PretRand>> {
+  // Un rand fara diametru sau fara niciun strat nu e inca o lucrare: pretul apare cand e complet.
+  const complete = randuri.filter((r) => r.cantitate > 0 && r.diametru_valoare !== null && (r.izolatie || r.jacheta));
+  const vechi = ePlanVechi(plan);
+  const executat = vechi ? [] : await executatDinMasuratori(complete, plan.destinatie as Destinatie);
+  return new Map(complete.map((r, i): [string, PretRand] => {
+    if (vechi) return [r.id, { fel: "plan_vechi" }];
+    const pozitii = pozitiiPentru(plan, executat[i]!);
+    if (pozitii.length === 0) return [r.id, { fel: "in_plus" }];
+    if (pozitii.length > 1) return [r.id, { fel: "de_ales", pozitii }];
+    const poz = plan.pozitii.find((x) => x.nr === pozitii[0])!;
+    return [r.id, { fel: "din_plan", pozitie: poz.nr, pret: poz.pretUnitar, peste: !!poz.peste }];
+  }));
 }

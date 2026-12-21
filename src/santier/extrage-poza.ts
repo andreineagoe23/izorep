@@ -17,7 +17,7 @@ NOTATIA DE PE FOAIE:
 - In paranteza, straturile: "v.50" sau "v 50" = vata minerala 50 mm; "Al" = jacheta din tabla de aluminiu; "inox" = tabla inox; "elastomer 19" = elastomer 19 mm.
 - "(doar Al)" = numai tabla de aluminiu, FARA vata: izolatie null, grosime null. Daca "(doar Al)" e in antetul zonei, se aplica tuturor liniilor din zona.
 - Dupa "=" urmeaza cantitatile, legate cu "+", care pot continua pe randurile de dedesubt. Toate apartin diametrului liniei pana cand incepe o linie noua cu alt "ø" sau "DN".
-- Unitati: "ml" = metri liniari (element "ml"); "CT" = coturi (element "cot"); "Teu", "Teuri" = "teu"; "ROB" = robinet (element "robinet"), inclusiv "carcasa ROB" si "vana (ROB)"; "flansa" = "flansa"; "reductor" sau "reductie" = "reductie", cu diametrul MARE ("reductor 320 -> 250" are diametrul 320). Orice alta piesa = "alt".
+- Unitati: "ml" = metri liniari (element "ml"); "CT" = coturi (element "cot"); "Teu", "Teuri" = "teu"; "ROB" = robinet (element "robinet"), inclusiv "carcasa ROB" si "vana (ROB)"; "flansa" = "flansa"; "reductor" sau "reductie" = "reductie", cu diametrul MARE ("reductor 320 -> 250" are diametrul 320); "mansete", "mans." = "manseta"; "vana", "vane" fara "ROB" langa ele = "vana"; "contor", "apometru" = "contor"; "pompa" = "pompa"; "filtru", "filtru Y" = "filtru"; "distribuitor", "colector" = "distribuitor". Orice alta piesa = "alt".
 - Un grup de linii incadrat de o acolada sau paranteza cu "x 2" (sau "× 2", "x 2 buc") alaturi: multiplicator 2 pentru FIECARE termen din grup. Altfel multiplicator 1.
 - "(pret dublu)" langa un termen: pret_dublu true pentru acel termen.
 

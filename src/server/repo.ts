@@ -19,6 +19,7 @@ import { CONLIT_IMPLICIT, SISTEM_CONLIT, valideazaConlit, type ListaConlit } fro
 import { aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PozitieNoua, type Situatie, type PlanSantier, type StareSituatie } from "../lucrari/situatii.js";
 import { valideazaMiscare, type Ambalaj, type Miscare } from "../stoc/registru.js";
 import type { Categorie } from "../stoc/necesar.js";
+import { locuriCurate } from "../lucrari/locuri.js";
 import { anuleazaConsumSituatie, consumDinSituatie } from "../stoc/consum.js";
 import {
   LOCURI_PORNIRE, ajustariInventar, estePornire, intrareDePornire, valideazaInventar, valideazaPornire,
@@ -61,6 +62,7 @@ async function planuri(tx: Baza): Promise<PlanSantier[]> {
     ...(s.inchisLa ? { inchis: iso(s.inchisLa) } : {}),
     situatii: sit.filter((x) => x.santierId === s.id).map((x): Situatie => ({
       id: x.id, nr: x.nr, data: iso(x.data), cantitati: x.cantitati as Record<number, number>,
+      ...(Object.keys(x.locuri).length ? { locuri: x.locuri } : {}),
       ...(x.nota ? { nota: x.nota } : {}),
       stare: x.stare as StareSituatie,
       ...(x.trimisaLa ? { trimisa: iso(x.trimisaLa) } : {}),
@@ -435,16 +437,17 @@ export async function adaugaSituatie(
   const stare = s.stare ?? "aprobata";
   await tx.insert(situatie).values({
     tenantId: ctx.tenantId, santierId, nr: s.nr, id: s.id, data: new Date(s.data), cantitati: s.cantitati,
+    locuri: locuriCurate(s.locuri, s.cantitati),
     nota: s.nota ?? null, creatDe: ctx.utilizatorId, stare,
     trimisaLa: s.trimisa ? new Date(s.trimisa) : null, aprobataLa: s.aprobata ? new Date(s.aprobata) : null,
   });
   return o.consum && stare === "aprobata" ? scrieConsum(tx, ctx, santierId, { ...s, stare }) : 0;
 }
 
-/** Cantitățile sunt pe pozițiile planului: o poziție inventată ar intra în situație și în consum. */
-function pozitiiDinPlan(plan: PlanSantier, s: Pick<Situatie, "cantitati">): void {
+/** Cantitățile și locurile sunt pe pozițiile planului: o poziție inventată ar intra în situație și în consum. */
+function pozitiiDinPlan(plan: PlanSantier, s: Pick<Situatie, "cantitati" | "locuri">): void {
   const pozitii = new Set(plan.pozitii.map((p) => String(p.nr)));
-  const straina = Object.keys(s.cantitati).find((k) => !pozitii.has(k));
+  const straina = [...Object.keys(s.cantitati), ...Object.keys(s.locuri ?? {})].find((k) => !pozitii.has(k));
   if (straina) throw new Refuz(400, `Poziția ${straina} nu e în planul șantierului.`);
 }
 
@@ -474,15 +477,20 @@ export async function adaugaPozitiePeste(tx: Baza, santierId: string, x: Pozitie
   return nou.pozitii.at(-1)!.nr;
 }
 
-/** Cantitățile, nota și data unei situații încă neaprobate. */
+/**
+ * Cantitățile, locurile, nota și data unei situații încă neaprobate. Fără
+ * `locuri` în cerere (o pagină deschisă dinainte de 0022), cele scrise rămân.
+ */
 export async function schimbaSituatie(
-  tx: Baza, santierId: string, nr: number, id: string, x: Pick<Situatie, "cantitati" | "data" | "nota">,
+  tx: Baza, santierId: string, nr: number, id: string, x: Pick<Situatie, "cantitati" | "data" | "nota" | "locuri">,
 ): Promise<void> {
   const { plan, s } = await inAsteptare(tx, santierId, nr, id);
   pozitiiDinPlan(plan, x);
   const problema = valideazaSituatie(plan, { ...s, ...x });
   if (problema) throw new Refuz(400, problema);
-  await tx.update(situatie).set({ cantitati: x.cantitati, data: new Date(x.data), nota: x.nota ?? null })
+  await tx.update(situatie).set({
+    cantitati: x.cantitati, data: new Date(x.data), nota: x.nota ?? null, locuri: locuriCurate(x.locuri ?? s.locuri, x.cantitati),
+  })
     .where(and(eq(situatie.santierId, santierId), eq(situatie.nr, nr)));
 }
 

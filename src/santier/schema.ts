@@ -14,7 +14,15 @@ import { z } from "zod";
 
 export const IZOLATII = ["vata_minerala", "elastomer"] as const;
 export const JACHETE = ["aluminiu", "inox", "pvc"] as const;
-export const ELEMENTE = ["ml", "cot", "teu", "robinet", "flansa", "reductie", "alt"] as const;
+/**
+ * Piesele din tabelul de echivalenta al listelor (D19, plan v2, Faza 5), nu doar
+ * cele din carnetul Ecoterm: fiecare primeste multiplicatorul ei din motor
+ * (`CAMP_MULTIPLICATOR` in `src/pricing/engine.ts`), prin textul din `spre-cerere.ts`.
+ */
+export const ELEMENTE = [
+  "ml", "manseta", "cot", "teu", "reductie", "robinet", "vana", "flansa",
+  "contor", "pompa", "filtru", "distribuitor", "alt",
+] as const;
 
 export type Izolatie = (typeof IZOLATII)[number];
 export type Jacheta = (typeof JACHETE)[number];
@@ -35,7 +43,11 @@ export const TermenPoza = z.object({
   cantitate: z.number(),
   /** `× 2` scris langa un grup incadrat; altfel 1. */
   multiplicator: z.number(),
-  /** „(pret dublu)" scris langa termen. */
+  /**
+   * „(pret dublu)" scris langa termen. Nu mai e coloana in tabel (D20), dar se
+   * citeste in continuare: pe foaia clientului schimba pretul ofertei, iar o
+   * citire care nu-l mai vede ar injumatati pretul pe tacute.
+   */
   pret_dublu: z.boolean(),
   /** Exact ce scrie pe foaie pentru termenul asta: „6 CT", „1 ROB (pret dublu)". */
   text: z.string(),

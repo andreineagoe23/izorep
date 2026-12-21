@@ -86,11 +86,11 @@ describe("situația și consumul ei, în web/date.ts", () => {
     scrieDepozit(stare().depozit);
     expect(d.salveazaSituatie("S-1", toata)).toEqual({ consum: 0 });
     // Cât nu e aprobată, cantitățile se schimbă; aprobarea (tăiată de client) scrie consumul.
-    expect(d.schimbaSituatia("S-1", { ...toata, cantitati: { 1: 30 }, nota: "etaj 1" })).toBeNull();
-    expect(d.citestePlanuri()[0]!.situatii[0]).toMatchObject({ cantitati: { 1: 30 }, nota: "etaj 1", stare: "de_trimis" });
+    expect(d.schimbaSituatia("S-1", { ...toata, cantitati: { 1: 30 }, nota: "etaj 1", locuri: { 1: " centrală " } })).toBeNull();
+    expect(d.citestePlanuri()[0]!.situatii[0]).toMatchObject({ cantitati: { 1: 30 }, locuri: { 1: "centrală" }, nota: "etaj 1", stare: "de_trimis" });
     expect(solduri(d.citesteDepozit().miscari).map((s) => s.cantitate)).toEqual([42]);
     expect(d.aprobaSituatiaPe("S-1", "s1", toata.cantitati)).toEqual({ consum: 1 });
-    expect(d.citestePlanuri()[0]!.situatii[0]).toMatchObject({ stare: "aprobata", cantitati: toata.cantitati });
+    expect(d.citestePlanuri()[0]!.situatii[0]).toMatchObject({ stare: "aprobata", cantitati: toata.cantitati, locuri: { 1: "centrală" } });
     expect(solduri(d.citesteDepozit().miscari).map((s) => s.cantitate)).toEqual([2]);
     expect(d.citestePlanuri()[0]!.situatii).toHaveLength(1);
     expect(d.stergeUltimaSituatie("S-1")).toBeNull();

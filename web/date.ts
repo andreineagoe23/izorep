@@ -34,6 +34,7 @@ import {
   inlocuiesteCuFactura, intrariDinReceptie, returLaFurnizor, valideazaReceptie, valideazaRetur,
   type Comanda, type DocumentAtasat, type Factura, type Receptie, type Retur,
 } from "../src/stoc/comenzi.js";
+import { cuLocuriCurate } from "../src/lucrari/locuri.js";
 import { anuleazaConsumSituatie, consumDinSituatie } from "../src/stoc/consum.js";
 import {
   ajustariInventar, intrareDePornire, valideazaInventar, type Inventar, type Pornire,
@@ -305,7 +306,7 @@ export function salveazaSituatie(planId: string, s: Situatie): { consum: number 
   if (!p) return { eroare: "Șantierul nu mai există." };
   const opreste = opresteSituatiaNoua(p);
   if (opreste) return { eroare: opreste };
-  const noua: Situatie = { ...s, stare: "de_trimis" };
+  const noua: Situatie = { ...cuLocuriCurate(s), stare: "de_trimis" };
   const toate = planuri.map((x) => (x.id === planId ? { ...p, situatii: [...p.situatii, noua] } : x));
   if (mod === "server") {
     copie = { ...copie, planuri: clona(toate) };
@@ -370,16 +371,17 @@ export function adaugaPozitiePeste(planId: string, x: PozitieNoua): number | str
   return luc.scriePlanuri(toate) ? nr : "Browserul nu permite salvarea: poziția se pierde la reîncărcare.";
 }
 
-/** Cantitățile, data și nota unei situații neaprobate. */
+/** Cantitățile, locurile, data și nota unei situații neaprobate. */
 export function schimbaSituatia(planId: string, x: Situatie): string | null {
   if (mod === "server" && refuzaInvechit()) return null;
   const g = situatiaDin(planId, x.id);
   if (typeof g === "string") return g;
-  const s: Situatie = { ...g.s, cantitati: x.cantitati, data: x.data };
+  const { locuri: _vechi, ...faraLocuri } = g.s;
+  const s: Situatie = cuLocuriCurate({ ...faraLocuri, cantitati: x.cantitati, data: x.data, ...(x.locuri ? { locuri: x.locuri } : {}) });
   if (x.nota) s.nota = x.nota; else delete s.nota;
   const problema = valideazaSituatie(g.p, s);
   if (problema) return problema;
-  const corp = { id: s.id, data: s.data, cantitati: s.cantitati, ...(s.nota ? { nota: s.nota } : {}) };
+  const corp = { id: s.id, data: s.data, cantitati: s.cantitati, locuri: s.locuri ?? {}, ...(s.nota ? { nota: s.nota } : {}) };
   return inlocuiesteSituatia(planId, s, () => api(`/api/santiere/${enc(planId)}/situatii/${s.nr}`, "PUT", corp));
 }
 

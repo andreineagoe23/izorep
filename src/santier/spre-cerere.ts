@@ -43,6 +43,25 @@ function diametru(r: CampuriRand): string {
 }
 
 /**
+ * Capul randului, pe piesa. Fiecare piesa e scrisa cu cuvantul pe care importul
+ * il citeste ca forma ei, deci primeste multiplicatorul ei din tabelul de
+ * echivalenta. „Vana” se citeste „robinet”: aceeasi coloana, acelasi pret.
+ */
+const CASETA: Partial<Record<CampuriRand["element"], string>> = {
+  robinet: "Caseta izolatie robinet",
+  vana: "Caseta izolatie vana",
+  flansa: "Caseta izolatie flansa",
+  contor: "Caseta izolatie contor",
+  pompa: "Caseta izolatie pompa",
+  filtru: "Caseta izolatie filtru",
+  reductie: "Reductie",
+  alt: "Element",
+};
+const COADA: Partial<Record<CampuriRand["element"], string>> = {
+  cot: " - COT", teu: " - TEU", manseta: " - MANSETA", distribuitor: " - DISTRIBUITOR",
+};
+
+/**
  * Coturile si teurile se scriu ca in Oferta 284, „… - COT": forma dupa liniuta
  * e cea pe care importul o ia inaintea UM-ului (`formaExplicitaDinText`).
  */
@@ -50,17 +69,7 @@ export function textRand(r: CampuriRand): string {
   const d = diametru(r);
   const s = straturi(r);
   const conducta = r.izolatie ? "Izolatie conducta" : "Protectie conducta";
-  const cap = {
-    ml: conducta,
-    cot: conducta,
-    teu: conducta,
-    robinet: "Caseta izolatie robinet",
-    flansa: "Caseta izolatie flansa",
-    reductie: "Reductie",
-    alt: "Element",
-  }[r.element];
-  const coada = r.element === "cot" ? " - COT" : r.element === "teu" ? " - TEU" : "";
-  const text = [cap, d, s].filter(Boolean).join(" ") + coada;
+  const text = [CASETA[r.element] ?? conducta, d, s].filter(Boolean).join(" ") + (COADA[r.element] ?? "");
   return r.pret_dublu ? `${text} ${MARCA_PRET_DUBLU}` : text;
 }
 

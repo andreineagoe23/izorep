@@ -106,5 +106,7 @@ export function refaPePlan(x: SituatieInceputa, p: PlanSantier | undefined): Sit
   const nr = new Set(p.pozitii.map((z) => z.nr));
   const cantitati: Record<number, number> = {};
   for (const [k, v] of Object.entries(x.situatie.cantitati)) if (nr.has(Number(k))) cantitati[Number(k)] = v;
-  return { ...x, situatie: { ...x.situatie, nr: p.situatii.length + 1, cantitati } };
+  const { locuri: scrise, ...situatie } = x.situatie;
+  const locuri = Object.fromEntries(Object.entries(scrise ?? {}).filter(([k]) => nr.has(Number(k))));
+  return { ...x, situatie: { ...situatie, nr: p.situatii.length + 1, cantitati, ...(Object.keys(locuri).length ? { locuri } : {}) } };
 }

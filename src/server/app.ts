@@ -28,6 +28,8 @@ import { Refuz } from "./repo.js";
 import { inchideSantier } from "./inchidere.js";
 import { ruteImportFirma } from "./import-firma.js";
 import { ruteDosare } from "./dosare.js";
+import { LUNGIME_LOC } from "../lucrari/locuri.js";
+import type { PozitieNoua } from "../lucrari/situatii.js";
 import { DURATA_SESIUNE_MS, iesi, intra, omDinCookie, schimbaParola, type Om } from "./intrare.js";
 import { actiuneDin, citesteJurnal, scrieInJurnal } from "./jurnal.js";
 import { canalNou, PING_MS, semnSesiune, type Eveniment } from "./evenimente.js";
@@ -92,14 +94,16 @@ const Plan = z.object({
 const DataZ = z.string().max(40).refine((d) => !Number.isNaN(new Date(d).getTime()), "Data nu e o dată.");
 /** O cantitate reală: finită, nu negativă, nu absurdă. */
 const CantitateZ = z.number().finite().nonnegative().max(1e9);
+// Locurile situației (0022): text scurt pe numărul poziției; `repo.ts` verifică pozițiile.
+const LocuriZ = z.record(z.string().regex(/^\d+$/), z.string().max(LUNGIME_LOC));
 // Situația: cantități pe numărul poziției din plan (`adaugaSituatie` verifică pozițiile).
 const SituatieZ = z.object({
   id: Id, nr: z.number().int().positive(), data: DataZ, cantitati: z.record(z.string().regex(/^\d+$/), CantitateZ),
-  nota: z.string().max(500).optional(),
+  nota: z.string().max(500).optional(), locuri: LocuriZ.optional(),
 }).passthrough();
 const Cantitati = z.record(z.string().regex(/^\d+$/), CantitateZ);
-const SchimbareSituatieZ = z.object({ id: Id, data: DataZ, cantitati: Cantitati, nota: z.string().max(500).optional() });
-const PozitieNouaZ = z.object({ denumire: z.string().max(500), um: z.string().max(12), pretUnitar: z.number().finite().nonnegative().max(1e6) });
+const SchimbareSituatieZ = z.object({ id: Id, data: DataZ, cantitati: Cantitati, nota: z.string().max(500).optional(), locuri: LocuriZ.optional() });
+const PozitieNouaZ = z.object({ denumire: z.string().max(500), um: z.string().max(12), pretUnitar: z.number().finite().nonnegative().max(1e6), amprenta: z.string().max(500).optional() });
 const PasSituatieZ = z.object({ id: Id, cand: DataZ });
 const AprobareSituatieZ = z.object({ id: Id, cand: DataZ, cantitati: Cantitati });
 const MiscareZ = z.object({
@@ -414,7 +418,7 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
   // O lucrare in plus fata de oferta (N11): la sfarsitul planului, chiar dupa prima situatie.
   app.post("/api/santiere/:id/pozitii", async (c) => {
     const x = PozitieNouaZ.parse(await c.req.json());
-    const nr = await inTenant(c, (tx) => repo.adaugaPozitiePeste(tx, c.req.param("id"), x));
+    const nr = await inTenant(c, (tx) => repo.adaugaPozitiePeste(tx, c.req.param("id"), x as PozitieNoua));
     return c.json({ ok: true, nr });
   });
   // Cat nu e aprobata: cantitatile, data si nota. Id-ul spune ca e aceeasi situatie pe care a vazut-o omul.

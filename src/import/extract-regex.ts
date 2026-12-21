@@ -478,6 +478,9 @@ export function formaElementDinText(text: string): LinieExtrasa["forma"] {
 const FORMA_EXPLICITA: [LinieExtrasa["forma"], RegExp][] = [
   ["cot", /\s[-–]\s*cot\b/i], ["teu", /\s[-–]\s*teu\b/i], ["reductie", /\s[-–]\s*reductie\b/i],
   ["manseta", /\s[-–]\s*manseta\b/i], ["flansa", /\s[-–]\s*flansa\b/i],
+  // Doar ca eticheta, la capatul randului: asa il scriu masuratorile din carnet
+  // (`spre-cerere.ts`). „Distribuitor” in text ramane ca inainte (echipament, camera).
+  ["distribuitor", /\s[-–]\s*distribuitor(?:\s*\(pret dublu\))?\s*$/i],
 ];
 
 export function formaExplicitaDinText(text: string): LinieExtrasa["forma"] {

@@ -5,6 +5,8 @@ import { esc, nr, stare, tabel } from "./ecrane/tip.js";
 import { celulaNumar, celulaText } from "./celula.js";
 import type { Comparatie, StareComparatie } from "../src/lucrari/comparatie.js";
 import type { StareModel } from "./imagine.js";
+import type { PretRand } from "../src/lucrari/potrivire.js";
+import { celulaPret, type PretAratat } from "./pret-rand-vizual.js";
 
 /**
  * Marcajul ecranului „Măsurători". Pur, fara DOM, ca la import; regulile care
@@ -31,11 +33,17 @@ export interface PaginaSantier {
 
 export const ELEMENT: Record<Element, { nume: string; um: string }> = {
   ml: { nume: "Metri liniari", um: "ml" },
+  manseta: { nume: "Manșete", um: "buc" },
   cot: { nume: "Coturi", um: "buc" },
   teu: { nume: "Teuri", um: "buc" },
-  robinet: { nume: "Robineți", um: "buc" },
-  flansa: { nume: "Flanșe", um: "buc" },
   reductie: { nume: "Reducții", um: "buc" },
+  robinet: { nume: "Robineți", um: "buc" },
+  vana: { nume: "Vane", um: "buc" },
+  flansa: { nume: "Flanșe", um: "buc" },
+  contor: { nume: "Contoare", um: "buc" },
+  pompa: { nume: "Pompe", um: "buc" },
+  filtru: { nume: "Filtre", um: "buc" },
+  distribuitor: { nume: "Distribuitoare", um: "buc" },
   alt: { nume: "Altceva", um: "buc" },
 };
 
@@ -79,8 +87,21 @@ const IZOLATII: [Izolatie | "", string][] = [["vata_minerala", "Vată minerală"
 const PROTECTII: [Jacheta | "", string][] = [["aluminiu", "Tablă aluminiu"], ["inox", "Tablă inox"], ["pvc", "PVC"], ["", "Fără"]];
 const PIESE = (Object.keys(ELEMENT) as Element[]).map((e): [Element, string] => [e, ELEMENT[e].nume]);
 
+/**
+ * Prețul rândurilor, doar la pozele pentru situație: fără el coloana lipsește.
+ * La ofertă și la comandă prețul iese după, din liste.
+ */
+export type PreturiPagina = ReadonlyMap<string, PretRand>;
+
+/** Ce scrie în coloana „Preț” pentru un rând: necompletat, se caută, sau răspunsul. */
+export const pretAratat = (r: RandSantier, preturi: PreturiPagina): PretAratat =>
+  preturi.get(r.id) ?? (lipsa(r) ? undefined : "se_cauta");
+
+export const cineRand = (r: RandSantier): string => `${diametru(r)} · ${ELEMENT[r.element].nume}`;
+
 /** Capul tabelului; pe ecran îngust, același text e eticheta din card (`data-eticheta`). */
-const CAPETE = ["Diametru", "Piesă", "Izolație", "Grosime (mm)", "Protecție", "Cantitate", "UM", "Preț dublu", "Stare"];
+const CAPETE = ["Diametru", "Piesă", "Izolație", "Grosime (mm)", "Protecție", "Cantitate", "UM", "Stare"];
+const CAP_PRET = "Preț (€)";
 
 /**
  * Un rând citit din poză, ca la „Verificare” din import (Andrei, 21 octombrie
@@ -90,10 +111,10 @@ const CAPETE = ["Diametru", "Piesă", "Izolație", "Grosime (mm)", "Protecție",
  * + 2”) nu se mai arată: citirea scrisului de mână greșea des (Andrei, 21
  * octombrie 2026), iar coloana doar încurca.
  */
-function randEditabil(p: PaginaSantier, r: RandSantier): string {
+function randEditabil(p: PaginaSantier, r: RandSantier, preturi?: PreturiPagina): string {
   const date = { pag: p.id, rand: r.id };
   const atr = `data-pag="${esc(p.id)}" data-rand="${esc(r.id)}"`;
-  const cine = `${diametru(r)} · ${ELEMENT[r.element].nume}`;
+  const cine = cineRand(r);
   const sel = (camp: string, eticheta: string, html: string): string =>
     `<select data-sc="${camp}" ${atr} aria-label="${esc(`${eticheta}, ${cine}`)}">${html}</select>`;
   const td = (eticheta: string, continut: string, clasa = ""): string =>
@@ -118,22 +139,24 @@ function randEditabil(p: PaginaSantier, r: RandSantier): string {
     ${td("Cantitate", celulaNumar({ ed: "cant", valoare: r.cantitate, eticheta: `Cantitatea, ${cine}`, gol: "—", date,
       schimbat: schimbata, ...(schimbata ? { inainte: `Citit din poză: ${cifra(dePeFoaie!)}` } : {}) }), "n")}
     ${td("UM", esc(ELEMENT[r.element].um), "ver-text-cel")}
-    ${td("Preț dublu", `<label class="sant-dublu"><input type="checkbox" data-sc="pret_dublu" ${atr}${r.pret_dublu ? " checked" : ""}
-      aria-label="${esc(`Preț dublu, ${cine}`)}" /></label>`)}
+    ${preturi ? `<td data-eticheta="${CAP_PRET}" data-pret-rand="${esc(r.id)}">${celulaPret(r, pretAratat(r, preturi), cine, date)}</td>` : ""}
     <td class="ver-stare"><div class="ver-actiuni">${actiune}
       <button type="button" class="cel-scoate" data-act="scoate-rand" ${atr} aria-label="${esc(`Scoate rândul ${cine}`)}" title="Scoate rândul">✕</button></div>
-      ${motiv ? `<p class="ver-motiv">${esc(motiv)}</p>` : ""}</td>
+      ${motiv ? `<p class="ver-motiv">${esc(motiv)}</p>` : ""}
+      ${r.pret_dublu ? `<p class="ver-motiv sant-dublu">Pe foaie scrie „preț dublu”.
+        <button type="button" class="legatura" data-act="fara-dublu" ${atr} aria-label="${esc(`Fără preț dublu, ${cine}`)}">Nu e dublu</button></p>` : ""}</td>
   </tr>`;
 }
 
 /** O zonă de pe foaie: numele ei se scrie pe loc și mută toate rândurile ei. */
-function tabelZona(p: PaginaSantier, zona: string, randuri: RandSantier[]): string {
+function tabelZona(p: PaginaSantier, zona: string, randuri: RandSantier[], preturi?: PreturiPagina): string {
+  const capete = preturi ? [...CAPETE.slice(0, -1), CAP_PRET, "Stare"] : CAPETE;
   return `<section class="sant-zona">
     ${celulaText({ ed: "zona", text: zona, eticheta: `Numele zonei ${zona}`, clasa: "sant-zona-nume", date: { pag: p.id, zona } })}
     <table class="ver-tabel sant-tabel">
-      <colgroup>${["diam", "piesa", "material", "gros", "prot", "n", "um", "dublu", "stare"].map((k) => `<col class="sant-col-${k}">`).join("")}</colgroup>
-      <thead><tr>${CAPETE.map((t, k) => `<th scope="col"${k === 5 ? ' class="n"' : ""}>${t}</th>`).join("")}</tr></thead>
-      <tbody>${randuri.map((r) => randEditabil(p, r)).join("")}</tbody>
+      <colgroup>${["diam", "piesa", "material", "gros", "prot", "n", "um", ...(preturi ? ["pret"] : []), "stare"].map((k) => `<col class="sant-col-${k}">`).join("")}</colgroup>
+      <thead><tr>${capete.map((t, k) => `<th scope="col"${k === 5 ? ' class="n"' : ""}>${t}</th>`).join("")}</tr></thead>
+      <tbody>${randuri.map((r) => randEditabil(p, r, preturi)).join("")}</tbody>
     </table>
   </section>`;
 }
@@ -144,7 +167,7 @@ function tabelZona(p: PaginaSantier, zona: string, randuri: RandSantier[]): stri
  * întreabă întâi („Sigur scoți pagina?”, `deScos`): pleacă și poza, și ce s-a
  * verificat, fără drum înapoi.
  */
-export function cardPagina(p: PaginaSantier, nr: number, o: { destinatie: Destinatie; cuModel?: boolean; deScos?: boolean }): string {
+export function cardPagina(p: PaginaSantier, nr: number, o: { destinatie: Destinatie; cuModel?: boolean; deScos?: boolean; preturi?: PreturiPagina }): string {
   const zone = [...new Set(p.randuri.map((r) => r.zona))];
   const nv = deVerificat(p);
   const titlu = `Pagina ${nr}`;
@@ -175,7 +198,7 @@ export function cardPagina(p: PaginaSantier, nr: number, o: { destinatie: Destin
                 <button type="button" class="primar" data-act="reciteste" data-pag="${esc(p.id)}">Citește poza acum</button></div>`
             : `<p class="hint">Scrie rândurile de mână, cu poza alături: „Adaugă rând”, jos.</p>`
           : ""}
-        ${zone.map((z) => tabelZona(p, z, p.randuri.filter((r) => r.zona === z))).join("")}
+        ${zone.map((z) => tabelZona(p, z, p.randuri.filter((r) => r.zona === z), o.preturi)).join("")}
         ${note}`;
 
   const verificare = p.stare !== "gata" ? "" : p.verificata
@@ -275,6 +298,8 @@ export interface ListaClient { id: string; nume: string }
 export function cardTrimite(o: {
   pagini: PaginaSantier[]; titlu: string; scop?: Scop; santier?: SantierAles | null; lucreaza?: boolean;
   liste?: ListaClient[]; comparaCu?: string; mesaj?: string;
+  /** La situație: rânduri care nu sunt în ofertă și n-au preț scris. */
+  faraPret?: number;
 }): string {
   if (o.pagini.length === 0) return "";
   const neverificate = o.pagini.filter((p) => !p.verificata).length;
@@ -308,8 +333,10 @@ export function cardTrimite(o: {
     <p class="hint">${dinPagini}. ${o.santier
       ? `Fiecare rând se pune pe poziția din oferta șantierului „${esc(o.santier.denumire)}” care e aceeași lucrare
         (material, grosime, diametru, formă). Se deschide o situație nouă, completată; o verifici și o salvezi pe pagina lucrării.
-        Ce nu se potrivește sigur rămâne de ales de tine.`
+        Ce nu se potrivește sigur rămâne de ales de tine, iar ce nu e în ofertă și are preț scris intră ca lucrare în plus.`
       : "Șantierul nu mai e deschis."}</p>
+    ${o.faraPret ? `<p class="hint" data-fara-pret>${o.faraPret === 1 ? "Un rând nu e în ofertă și n-are preț"
+      : `${o.faraPret} rânduri nu sunt în ofertă și n-au preț`}: scrie-l în coloana „Preț”, altfel nu intră în situație.</p>` : ""}
     ${lipsa}
     <div class="imp-formular-butoane">
       <button type="submit" class="primar"${oprit ? " disabled" : ""}>${o.lucreaza ? "Se potrivesc rândurile…" : "Pune în situație"}</button>
