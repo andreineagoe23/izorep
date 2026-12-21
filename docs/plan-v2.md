@@ -164,6 +164,14 @@ lucrări deschise de colegul (ajung banda și 409).
 Gata când: două browsere pe același cont, pe Render: o schimbare dintr-unul apare în celălalt sub 2 s fără clic;
 navigarea între ecrane fără „Se încarcă…”; cifrele din Faza 0 măsurate din nou, puse lângă cele vechi în `stare.md`.
 
+**Făcut (21 decembrie 2026, `v2-faza-2-la-zi`), local:** punctele 1–5 (6 așteaptă cardul). Două browsere pe același
+cont, pe `izorep_v1`: schimbarea apare în celălalt în ~0,4 s, fără clic; navigarea fără „Se încarcă…”; tasta pe spital
+de la ~37 la ~20 ms (cu procesorul de 4 ori mai încet, de la ~150 la ~80 ms). Cifrele în `stare.md`.
+**Rămâne:** proba pe Render (după publicare) și cifrele din Faza 0 măsurate acolo, înainte și după.
+Hotărâte de noi: „de pe celălalt calculator” apare în bandă, nu și în jurnal (jurnalul ar cere o coloană și o
+migrare; cu câte un cont pe om, cum se poate face din `npm run om`, întrebarea dispare); pe pagina unei lucrări
+schimbarea colegului vine mereu ca bandă, nu ca redesenare (pagina ține importul, cu „Anulează”).
+
 ## Faza 3: oferta în lei și în fișierul clientului (D11, D12, D13)
 
 1. **Lei sau euro** (D11), în cardul „Prețul”: comutatorul „Euro · Lei”; la lei, „Cursul” cu cursul BNR al zilei

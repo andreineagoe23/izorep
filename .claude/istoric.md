@@ -35,6 +35,41 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 21 decembrie 2026 (noaptea) · Andrei (neagoeandrei23) · `v2-faza-1-verificare`, `v2-faza-2-la-zi`
+
+Calculatorul: Docker (`izorep_v1`), fișierele clienților, cheia de model nefolosită (serverul pornit fără ea).
+Cerut: „începe cu faza 1 și faza 2 în paralel”, totul în sesiunea asta. Faza 2 pornește din Faza 1 (un singur șir).
+
+### Făcut
+
+| Commit | Ce |
+|---|---|
+| `41a6856` | Faza 1 (D5–D9): „E bine” și schimbarea de după, descrierea schimbată care păstrează ce nu spune textul, A × B pe rectangular și „scos, Anulează, scos iar”, prețul 0 voit, rândul care nu mai dispare după „Pune 13 mm”; `tests/plan-v2-faza1.test.ts` |
+| (acesta) | Faza 2 (D14, D26, D27): navigarea fără ecran gol, schelet, `ETag` pe `/api/date`, `/api/evenimente` cu banda colegului, redesenarea doar a ce s-a schimbat la tastă; `tests/evenimente.test.ts` |
+
+### Verificat
+
+- Typecheck, **901 de teste**, nimic sărit (`izorep_v1`), `build:server`.
+- Faza 1: A/B (doar regulile, ambele tipuri, 4.082 de rânduri) față de `main`: zero diferențe. În browser, la 1440 și
+  390 px, fiecare notiță pe pașii ei (detaliile în `stare.md`), și din nou după redesenarea parțială din Faza 2.
+- Faza 2: două browsere pe același cont (`build:server`, 1440 px deschis și 390 px închis): schimbarea apare în
+  celălalt în ~0,4 s; propria scriere nu redesenează; pe o lucrare apare banda, „Vezi schimbarea” o închide;
+  scheletul doar cu lista întârziată; zero erori, zero derulare laterală. Cursorul rămâne la tastă (descriere, grosime).
+
+### Neverificat
+
+- Nimic pe Render: nepublicat. Proba din plan (două calculatoare pe Render, sub 2 s) și cifrele de acolo, după push.
+- Retrimiterea la model la ieșirea din descriere (D9): doar test cu model fals, fără cheie locală.
+
+### Pentru cine urmează
+
+1. Andrei: unirea pe `main` și push (cere acordul lui), apoi proba pe Render cu două calculatoare și cifrele din Faza 0.
+2. `docs/plan-v2.md`: Faza 3 (oferta în lei și în fișierul clientului), apoi Faza 4 (Beneficiari, migrarea 0021).
+
+### De hotărât de oameni
+
+- „E bine” trece la rândul următor (planul spunea să rămână); „de pe celălalt calculator” doar în bandă, nu în jurnal.
+
 ## 21 decembrie 2026 (seara) · Andrei (neagoeandrei23) · `main`
 
 Calculatorul: ca în intrarea de dedesubt, plus contul firmei pe Render (`.env`). Cerut: „șterge Campus Ailinei de pe

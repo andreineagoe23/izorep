@@ -15,6 +15,8 @@
  */
 import { Hono, type Context as HonoCtx } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { streamSSE } from "hono/streaming";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { caTenant, type Baza } from "../db/client.js";
@@ -27,6 +29,7 @@ import { inchideSantier } from "./inchidere.js";
 import { ruteImportFirma } from "./import-firma.js";
 import { DURATA_SESIUNE_MS, iesi, intra, omDinCookie, schimbaParola, type Om } from "./intrare.js";
 import { actiuneDin, citesteJurnal, scrieInJurnal } from "./jurnal.js";
+import { canalNou, PING_MS, semnSesiune, type Eveniment } from "./evenimente.js";
 import { adresa, antete, blocariIntrare, cookieDin, cookieSesiune, limitaIncercari } from "./securitate.js";
 import type { Context, Stare } from "./contract.js";
 
@@ -45,6 +48,8 @@ export interface OptiuniServer {
   scripturi?: string[];
   /** Cursul BNR din antet (`curs.ts`). Lipsa = de la BNR. */
   curs?: OptiuniCurs;
+  /** Cât ține pingul de pe `/api/evenimente` (testele îl scurtează). */
+  pingMs?: number;
 }
 
 type Env = { Variables: { om: Om; cookie: string } };
@@ -182,6 +187,8 @@ const MutareZ = z.object({
 
 export function creeazaServer(o: OptiuniServer): Hono<Env> {
   const app = new Hono<Env>();
+  // Mesajele „s-a schimbat ceva” (`evenimente.ts`): ale acestui server, în memorie.
+  const canal = canalNou();
 
   // Prima, ca sa acopere si pagina, pe care porneste.ts o adauga dupa.
   app.use("*", antete(o.scripturi));
@@ -275,6 +282,8 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
       try {
         await caTenant(o.db, o.tenantId, (tx) => scrieInJurnal(tx, o.tenantId, om, a.actiune, a.obiect));
       } catch (e) { console.error("jurnal:", e); }
+      // Și paginile deschise afla (plan v2, Faza 2): după jurnal, ca „Istoric” să aibă deja rândul.
+      canal.publica({ cand: new Date().toISOString(), cine: om.nume, actiune: a.actiune, obiect: a.obiect, sesiune: semnSesiune(cookie) });
     }
   });
 
@@ -299,7 +308,47 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
   app.route("/api", ruteModel(o.model ?? optiuniModelDinMediu({})));
   // Ce învață importul pe firmă: coloanele foilor (Faza 6 din planul UX).
   app.route("/api", ruteImportFirma(o.model ?? optiuniModelDinMediu({}), inTenant));
-  app.get("/api/date", async (c) => c.json(await inTenant(c, (tx) => repo.dateComune(tx))));
+  // Cu `ETag` (plan v2, Faza 2): pagina ține ultima copie și o trimite înapoi în
+  // `If-None-Match`; neschimbată, răspunsul e 304, fără corp. Amprenta e a
+  // conținutului, deci e corectă și după o scriere făcută pe altă cale (psql, migrare).
+  app.get("/api/date", async (c) => {
+    const corp = JSON.stringify(await inTenant(c, (tx) => repo.dateComune(tx)));
+    const etag = `"${createHash("sha1").update(corp).digest("base64url")}"`;
+    c.header("ETag", etag);
+    if (c.req.header("if-none-match") === etag) return c.body(null, 304);
+    c.header("content-type", "application/json; charset=utf-8");
+    return c.body(corp);
+  });
+
+  // Schimbările altora, pe loc (D27). Primul mesaj spune paginii semnul sesiunii
+  // ei, ca să-și recunoască scrierile; apoi un mesaj pe scriere și un ping la 30 s.
+  app.get("/api/evenimente", (c) => {
+    const sesiune = semnSesiune(c.get("cookie"));
+    c.header("X-Accel-Buffering", "no");
+    return streamSSE(c, async (stream) => {
+      const coada: Eveniment[] = [];
+      let trezeste: (() => void) | null = null;
+      const opreste = canal.asculta((e) => { coada.push(e); trezeste?.(); });
+      stream.onAbort(() => { opreste(); trezeste?.(); });
+      try {
+        await stream.writeSSE({ event: "eu", data: JSON.stringify({ sesiune }) });
+        while (!stream.aborted) {
+          const e = coada.shift();
+          if (e) { await stream.writeSSE({ event: "schimbare", data: JSON.stringify(e) }); continue; }
+          let ceas: ReturnType<typeof setTimeout> | undefined;
+          const ping = await new Promise<boolean>((gata) => {
+            trezeste = () => gata(false);
+            ceas = setTimeout(() => gata(true), o.pingMs ?? PING_MS);
+          });
+          clearTimeout(ceas);
+          trezeste = null;
+          if (ping && !stream.aborted) await stream.writeSSE({ event: "ping", data: "" });
+        }
+      } finally {
+        opreste();
+      }
+    });
+  });
 
   app.get("/api/cereri", async (c) => c.json(await inTenant(c, (tx) => repo.listaCereri(tx))));
   app.get("/api/cereri/:id", async (c) => {

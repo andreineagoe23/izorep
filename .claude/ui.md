@@ -52,6 +52,18 @@ containerului pe care îl atinge, iar fila browserului ia ce scrie sus
 Ecran nou: creezi fișierul în `web/ecrane/`, îl adaugi în `ECRANE` din `main.ts`
 și pui itemul în `MENIU` din `nav.ts`.
 
+## Navigarea fără ecran gol și schimbările colegului (plan v2, Faza 2, 21 decembrie 2026)
+
+`navigheaza` nu mai golește ecranul și nu mai așteaptă `/api/date`: desenează din copia ținută (`web/date.ts`,
+verificată pe fundal cu `ETag`), ecranul nou ascuns sub cel vechi (`.ecran-pagina`), care îi ia locul când e gata;
+după 150 ms fără el, scheletul (`.schelet`, `SCHELET` în `main.ts`). Meniul se aprinde pe loc. `titluEcran` ia
+ultimul titlu din `#ecran` (al ecranului nou). Mesajele de pe `/api/evenimente` (`ascultaSchimbari`): ale paginii
+se ignoră; ecranul liber se redesenează fără să urce sus (`navigheaza(false, true)`); ecranul în lucru (`inLucru`:
+cursor într-o casetă, valoare scrisă nesalvată, meniu sau fereastră deschisă, pagina unei lucrări) primește banda
+„X a … .” / „X, de pe celălalt calculator, a … .” cu „Vezi schimbarea” (`#banda-coleg`, în `#mesaje`). Pe
+verificare, la tastă, `inlocuiesteSchimbat` (`web/inlocuire.ts`) pune din nou doar nodurile care diferă; se poate
+folosi doar unde ascultările sunt delegate pe un părinte care rămâne.
+
 ## Poziția în pagină
 
 La fiecare navigare, `navigheaza` derulează sus. Rutarea e pe hash, deci nu

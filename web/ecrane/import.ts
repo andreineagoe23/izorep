@@ -15,6 +15,7 @@ import type { Destinatie } from "../../src/pricing/lists.js";
 import { grosimePropusa } from "../../src/pricing/grosimi-uzuale.js";
 import { stocSabloane } from "../stoc-sabloane.js";
 import { ceriSpatiu } from "../meniu-stare.js";
+import { inlocuiesteSchimbat } from "../inlocuire.js";
 import { anuleaza, confirma, potrivit, vazute } from "../validare.js";
 import { cardIntrebari, excelIntrebari, intrebariClient, type DateEmail } from "../import/intrebari.js";
 import { cate, esc, eur } from "./tip.js";
@@ -575,7 +576,8 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       pagina.innerHTML = fileSursa("excel") + ecranStart({ destinatie, eroare: eroareStart, firma: { firme: FIRME, activ: firmaStart } });
       legaDrop();
     } else if (pas === 2) {
-      pagina.innerHTML = paginaVerificare(sesiune);
+      // La tastă se schimbă de obicei un rând: doar ce diferă se pune din nou (plan v2, Faza 2).
+      inlocuiesteSchimbat(pagina, paginaVerificare(sesiune));
     } else {
       const { oferta, deValidat, netarifate } = imparte(cuAjustare(cuProcente(sesiune.rez.linii, procente), ajustare));
       // „Materiale de comandat” și „Creează șantierul” au plecat de aici: șantierul pornește

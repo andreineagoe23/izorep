@@ -1558,3 +1558,15 @@ p.cel-ed.cel-text { white-space: pre-wrap; overflow-wrap: anywhere; cursor: text
 .sterge-panou .sterge-definitiv:not(:disabled) { border-color: var(--text); color: var(--text); font-weight: 600; }
 .sterge-panou button:disabled { opacity: 0.5; cursor: not-allowed; }
 tr.sterge-rand > td { padding-top: 0; }
+
+/* Scheletul ecranului care se încarcă (plan v2, Faza 2): apare după 150 ms fără date, în locul lui „Se încarcă…”.
+   Doar forma (titlul, un rând de file, cardurile), pe tokenii temei. */
+.schelet { display: grid; gap: 16px; padding-top: 4px; }
+.schelet > span { display: block; height: 44px; border-radius: 9px; background: var(--panou-2); animation: schelet-puls 1.1s ease-in-out infinite alternate; }
+.schelet > .schelet-titlu { height: 34px; width: min(22rem, 60%); }
+.schelet > .schelet-file { width: min(32rem, 90%); }
+.schelet > .schelet-card { height: 180px; }
+@keyframes schelet-puls { from { opacity: 0.55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .schelet > span { animation: none; } }
+/* Banda „Colegul a schimbat…” (D27): informare, nu eroare. */
+.mesaje .banda-coleg { margin: 0; }

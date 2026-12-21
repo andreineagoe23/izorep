@@ -24,6 +24,7 @@
 import type { CursBnr } from "../src/server/curs.js";
 import type { Eu, Stare, DateComune, CererePeFir, Mutare, RezultatMutare, OfertaSalvata } from "../src/server/contract.js";
 import type { RandJurnal } from "../src/server/jurnal.js";
+import type { Eveniment } from "../src/server/evenimente.js";
 import { CONLIT_IMPLICIT, type ListaConlit } from "../src/pricing/conlit.js";
 import {
   aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PlanSantier, type PozitieNoua, type Situatie,
@@ -109,6 +110,7 @@ function trimite(f: () => Promise<unknown>): void {
     ascultaEroare(`Nu s-a salvat: ${e instanceof Error ? e.message : String(e)}`);
     try {
       copie = await api<DateComune>("/api/date");
+      etagDate = null;
       invechit = true;
       ascultaReimprospatare();
     } catch { /* ramane copia locala */ }
@@ -142,13 +144,66 @@ export async function cursBnr(): Promise<CursBnr | null> {
   try { return await api<CursBnr>("/api/curs"); } catch { return null; }
 }
 
-/** Copia de pe server, dupa ce au plecat scrierile in curs. Pe browser, nimic. */
-export async function reimprospateaza(): Promise<void> {
-  if (mod !== "server") return;
+/** Amprenta copiei (`ETag`): neschimbată pe server, răspunsul e 304 și nu mai vine nimic (plan v2, Faza 2). */
+let etagDate: string | null = null;
+
+/**
+ * Copia de pe server, dupa ce au plecat scrierile in curs. Pe browser, nimic.
+ * Întoarce dacă s-a schimbat ceva față de copia ținută.
+ */
+export async function reimprospateaza(): Promise<boolean> {
+  if (mod !== "server") return false;
   await coada;
-  copie = await api<DateComune>("/api/date");
+  const r = await fetch("/api/date", {
+    credentials: "same-origin",
+    headers: etagDate ? { "if-none-match": etagDate } : {},
+  });
+  if (r.status === 304) { invechit = false; return false; }
+  if (!r.ok) {
+    if (r.status === 401) ascultaNeautentificat();
+    const j = await r.json().catch(() => null) as { eroare?: string } | null;
+    throw new EroareServer(r.status, j?.eroare ?? `Nu a mers (cod ${r.status}). Încearcă din nou.`);
+  }
+  copie = await r.json() as DateComune;
+  etagDate = r.headers.get("etag");
   for (const n of copie.depozit.necesare) if (n.versiune !== undefined) versiuniNecesar.set(n.id, n.versiune);
   invechit = false;
+  return true;
+}
+
+/**
+ * Schimbările altora, pe loc (D27): `/api/evenimente`. `laSchimbare` primește
+ * mesajul și dacă e al acestei pagini (propriile scrieri nu redesenează).
+ * O legătură ruptă se reface singură; după o reconectare, `laReluare` (pagina
+ * își ia datele, ca să nu-i scape ce s-a scris cât a fost ruptă).
+ */
+export function ascultaSchimbari(laSchimbare: (e: Eveniment, aMea: boolean) => void, laReluare: () => void): void {
+  if (mod !== "server" || typeof EventSource === "undefined") return;
+  let sesiuneaMea = "";
+  let deschisaOData = false;
+  let pauza = 2000;
+  const deschide = (): void => {
+    const es = new EventSource("/api/evenimente");
+    es.addEventListener("eu", (m) => {
+      sesiuneaMea = (JSON.parse((m as MessageEvent<string>).data) as { sesiune: string }).sesiune;
+      pauza = 2000;
+      if (deschisaOData) laReluare();
+      deschisaOData = true;
+    });
+    es.addEventListener("schimbare", (m) => {
+      const e = JSON.parse((m as MessageEvent<string>).data) as Eveniment;
+      laSchimbare(e, e.sesiune === sesiuneaMea);
+    });
+    // EventSource se reface singur după o ruptură de rețea; după un refuz (401,
+    // serverul repornit pe alt cod) se închide: atunci o deschidem noi, mai rar.
+    es.onerror = () => {
+      if (es.readyState !== EventSource.CLOSED) return;
+      if (!stare?.eu) return;
+      setTimeout(deschide, pauza);
+      pauza = Math.min(pauza * 2, 60_000);
+    };
+  };
+  deschide();
 }
 
 /* ------------------------------------------------------------- contul */

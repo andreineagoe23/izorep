@@ -189,6 +189,10 @@ aplicația, deci testele o cheamă direct (`app.request`), fără rețea.
 - **Jurnalul** (`jurnal.ts`, tabelul `jurnal`, doar adăugare): după fiecare
   scriere reușită, omul, ce a făcut („a trimis comanda”) și id-ul atins; și
   intrările în aplicație. `GET /api/jurnal` (câte 200, `?inainte=`).
+- **Schimbările, pe loc** (plan v2, Faza 2, 21 decembrie 2026): `GET /api/evenimente` (SSE, `evenimente.ts`), un
+  mesaj după fiecare scriere care intră în jurnal (cine, ce, id-ul, `semnSesiune`), ping la 30 s; canalul e în
+  memorie, al serverului din `creeazaServer` (un singur server pe Render). `GET /api/date` are `ETag` (sha1 pe
+  conținut): `If-None-Match` egal → 304 fără corp.
 - **Versiunea pe cerere și necesar** (0016): salvarea trimite versiunea
   citită; alta în bază → 409 „salvată de X la ora Y, după ce ai deschis-o
   tu”. Înainte câștiga tăcut ultimul.

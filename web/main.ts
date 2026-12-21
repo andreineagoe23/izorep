@@ -7,9 +7,10 @@ import {
   type SpatiuCerut, type StareMeniu,
 } from "./meniu-stare.js";
 import {
-  amMutat, areDateDeMutat, cursBnr, dateInBrowser, eu, iesi, intra, laEroare, laNeautentificat,
+  amMutat, areDateDeMutat, ascultaSchimbari, cursBnr, dateInBrowser, eu, iesi, intra, laEroare, laNeautentificat,
   laReimprospatare, modDate, mutaDinBrowser, porneste, reimprospateaza, schimbaParola,
 } from "./date.js";
+import type { Eveniment } from "../src/server/evenimente.js";
 
 const ECRANE: Record<string, () => Promise<{ ecran: Ecran }>> = {
   tablou: () => import("./ecrane/tablou.js"),
@@ -97,7 +98,18 @@ function deseneazaMeniu(): void {
   $("#meniu").innerHTML = grupuri;
 }
 
-async function navigheaza(mutaFocus = false): Promise<void> {
+/** Navigarea în curs: una mai nouă o face pe cea veche să nu mai deseneze nimic. */
+let navigareNr = 0;
+/** Cât așteaptă ecranul vechi pe ecran până apare scheletul (plan v2, Faza 2). */
+const SCHELET_DUPA_MS = 150;
+const SCHELET = `<div class="schelet" aria-hidden="true"><span class="schelet-titlu"></span><span class="schelet-file"></span>
+  <span class="schelet-card"></span><span class="schelet-card"></span></div>`;
+
+/**
+ * `pastreaza`: aceeași pagină, desenată din nou din datele noi (o schimbare a
+ * colegului, D27): fără schelet, fără să urce sus și fără să mute focusul.
+ */
+async function navigheaza(mutaFocus = false, pastreaza = false): Promise<void> {
   inchideSertar();
   // Cererea de spatiu e a ecranului care pleaca. Se retrage INAINTE de randare:
   // importul isi redeschide singur sesiunea in `render` si o cere din nou.
@@ -128,28 +140,59 @@ async function navigheaza(mutaFocus = false): Promise<void> {
     return;
   }
 
-  root.innerHTML = `<p class="nota">Se încarcă…</p>`;
-  // Pe server, datele se iau la fiecare ecran: ce a scris un coleg intre timp se vede.
-  try {
-    await reimprospateaza();
-  } catch (e) {
-    arataEroare(`Nu am putut aduce datele noi: ${e instanceof Error ? e.message : String(e)}. Vezi datele de mai devreme.`);
+  // Plan v2, Faza 2 (D14, D26): nimic gol și nicio așteptare de rețea la clic.
+  // Datele sunt copia ținută la zi de mesajele serverului (`ascultaSchimbari`);
+  // ecranul nou se desenează ascuns, sub cel vechi, și ia locul lui când e gata.
+  // Dacă întârzie peste 150 ms (modulul încă nu e încărcat, ecranul își aduce
+  // lista), în locul celui vechi apare scheletul, apoi ecranul, pe măsură ce se desenează.
+  const nr = ++navigareNr;
+  const sus = scrollY;
+  // Meniul spune pe loc unde ai apăsat, chiar dacă ecranul vine peste câteva clipe.
+  deseneazaMeniu();
+  let nou: HTMLElement | null = null;
+  let aratat = false;
+  const arata = (): void => {
+    if (aratat || nr !== navigareNr) return;
+    if (!nou) { root.innerHTML = SCHELET; return; }
+    aratat = true;
+    nou.hidden = false;
+    root.replaceChildren(nou);
+  };
+  const ceas = pastreaza ? undefined : setTimeout(arata, SCHELET_DUPA_MS);
+  // Copia se verifică și la navigare, pe fundal: neschimbată, serverul răspunde 304.
+  if (!pastreaza) {
+    void reimprospateaza().then((schimbat) => {
+      if (schimbat && nr === navigareNr) laDateNoi(null);
+    }, () => undefined);
   }
   const { ecran } = await incarca();
+  if (nr !== navigareNr) { clearTimeout(ceas); return; }
   // Setările: un singur titlu și filele lor; fiecare filă e ecranul ei, cu adresa lui.
   const setare = SETARI.some((x) => x.id === id);
-  root.innerHTML = setare
+  nou = document.createElement("div");
+  nou.className = "ecran-pagina";
+  nou.hidden = true;
+  nou.innerHTML = setare
     ? `<div class="titlu-ecran"><h1>Setări</h1></div>${fileSetari(id)}
-      ${ecran.subtitlu ? `<p class="hint setari-sub">${esc(ecran.subtitlu)}</p>` : ""}<div id="continut"></div>`
+      ${ecran.subtitlu ? `<p class="hint setari-sub">${esc(ecran.subtitlu)}</p>` : ""}<div id="continut">${SCHELET}</div>`
     : `<div class="titlu-ecran">
       <h1>${esc(ecran.titlu)}</h1>
       ${ecran.subtitlu ? `<p>${esc(ecran.subtitlu)}</p>` : ""}
-    </div><div id="continut"></div>`;
-  await ecran.render($("#continut"));
+    </div><div id="continut">${SCHELET}</div>`;
+  // Scheletul a apărut deja: ecranul nou intră pe loc și se desenează la vedere.
+  if (root.querySelector(":scope > .schelet")) arata(); else root.append(nou);
+  try {
+    await ecran.render(nou.querySelector<HTMLElement>("#continut")!);
+  } finally {
+    clearTimeout(ceas);
+  }
+  if (nr !== navigareNr) { if (!aratat) nou.remove(); return; }
+  arata();
   deseneazaMeniu();
   // Ecranul își poate schimba titlul (`titluEcran`): fila browserului ia ce scrie sus.
   document.title = setare ? `${ecran.titlu} · Setări · IzoERP`
     : `${root.querySelector(".titlu-ecran h1")?.textContent || ecran.titlu} · IzoERP`;
+  if (pastreaza) { scrollTo({ top: sus, left: 0, behavior: "auto" }); return; }
   laInceput();
   // Dupa o navigare din meniu, focusul trece pe continut: altfel cititorul de
   // ecran ramane pe link si nu anunta ca s-a schimbat ecranul.
@@ -334,6 +377,76 @@ function arataEroare(mesaj: string): void {
 laEroare(arataEroare);
 // Dupa o scriere refuzata, ecranul se deseneaza din copia noua (date.ts).
 laReimprospatare(() => { void navigheaza(); });
+
+/* ------------------------------------------- schimbările colegului (D27) */
+
+/**
+ * Omul lucrează pe ecran: are cursorul într-o casetă, a scris ceva încă
+ * nesalvat, are un meniu sau o fereastră deschisă, sau e pe o lucrare (pagina
+ * ei ține importul, cu „Anulează” și ce se salvează peste 400 ms). Atunci nu
+ * redesenăm sub el: apare banda, iar el alege când.
+ */
+function inLucru(): boolean {
+  const ecran = $("#ecran");
+  const a = document.activeElement;
+  if (a && ecran.contains(a) && a.matches("input, textarea, select, [contenteditable]")) return true;
+  if (/^#\/?lucrari\/[^/?]+/.test(location.hash)) return true;
+  if (ecran.querySelector("dialog[open], .cel-meniu:not([hidden]), .sterge-panou")) return true;
+  for (const el of ecran.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")) {
+    if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) { if (el.checked !== el.defaultChecked) return true; }
+    else if (el.type !== "file" && el.type !== "hidden" && el.value !== el.defaultValue) return true;
+  }
+  for (const s of ecran.querySelectorAll("select")) {
+    if ([...s.options].some((o) => o.selected !== o.defaultSelected)) return true;
+  }
+  return false;
+}
+
+/** „Andrei a salvat cererea.”; pe același cont: „Andrei, de pe celălalt calculator, a salvat cererea.” */
+const cineAFacut = (e: Eveniment): string =>
+  `${e.cine === eu()?.nume ? `${e.cine}, de pe celălalt calculator,` : e.cine} ${e.actiune}.`;
+
+function bandaColeg(text: string): void {
+  let el = document.querySelector<HTMLElement>("#banda-coleg");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "banda-coleg";
+    el.className = "imp banda-coleg";
+    el.setAttribute("role", "status");
+    $("#mesaje").prepend(el);
+  }
+  el.innerHTML = `<div class="imp-card alerta-buton"><p>${esc(text)}</p>
+    <button type="button" class="secundar">Vezi schimbarea</button></div>`;
+  el.querySelector("button")!.addEventListener("click", () => {
+    el!.remove();
+    void navigheaza(false, true);
+  });
+}
+
+/** Datele s-au schimbat pe server: ecranul liber se redesenează, cel în lucru primește banda. */
+function laDateNoi(e: Eveniment | null): void {
+  if (!inLucru()) {
+    document.querySelector("#banda-coleg")?.remove();
+    void navigheaza(false, true);
+    return;
+  }
+  bandaColeg(e ? cineAFacut(e) : "Datele s-au schimbat pe server.");
+}
+
+/** Mai multe scrieri deodată (o recepție scrie și mișcările) aduc o singură redesenare. */
+let amanat: ReturnType<typeof setTimeout> | undefined;
+let ultimul: Eveniment | null = null;
+function laSchimbareColeg(e: Eveniment, aMea: boolean): void {
+  if (aMea) return;
+  ultimul = e;
+  clearTimeout(amanat);
+  amanat = setTimeout(() => {
+    void reimprospateaza().then(
+      () => laDateNoi(ultimul),
+      () => bandaColeg(cineAFacut(ultimul!)),
+    );
+  }, 300);
+}
 
 function deseneazaFaraServer(): void {
   document.documentElement.dataset["faraMeniu"] = "";
@@ -543,6 +656,9 @@ void (async () => {
   await navigheaza();
   void propuneMutarea();
   if (stareDate === "server" && eu() && !eu()!.parolaTemporara) {
+    ascultaSchimbari(laSchimbareColeg, () => {
+      void reimprospateaza().then((schimbat) => { if (schimbat) laDateNoi(null); }, () => undefined);
+    });
     void arataCursul();
     setInterval(() => void arataCursul(), 60 * 60 * 1000);
   }

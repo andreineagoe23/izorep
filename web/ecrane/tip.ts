@@ -14,7 +14,9 @@ export interface Ecran {
  * (14 noiembrie 2026), iar adresa se schimbă fără navigare nouă.
  */
 export function titluEcran(titlu: string, subtitlu = ""): void {
-  const t = document.querySelector("#ecran .titlu-ecran");
+  // Ultimul: cât ecranul nou se desenează ascuns sub cel vechi (`navigheaza`), al lui e al doilea.
+  const toate = document.querySelectorAll("#ecran .titlu-ecran");
+  const t = toate[toate.length - 1];
   if (!t) return;
   t.innerHTML = `<h1>${esc(titlu)}</h1>${subtitlu ? `<p>${esc(subtitlu)}</p>` : ""}`;
   document.title = `${titlu} · IzoERP`;

@@ -3,6 +3,30 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 21 decembrie 2026.
 
+## 21 decembrie 2026 (noaptea): planul v2, Faza 2 (repede și la zi)
+
+Pe `v2-faza-2-la-zi` (pornită din Faza 1). Fără migrare. Teste: `tests/evenimente.test.ts` (două sesiuni ale
+aceluiași cont, ping, 401, 304).
+
+| Ce | Acum |
+|---|---|
+| La fiecare clic, „Se încarcă…” și `GET /api/date` întreg | ecranul vechi rămâne până e gata cel nou (desenat ascuns dedesubt); după 150 ms fără el, scheletul (`.schelet`); datele din copia ținută, verificată pe fundal cu `ETag` (neschimbată: 304, fără corp) |
+| Ce scrie colegul se vedea la următorul clic | `GET /api/evenimente` (SSE, `src/server/evenimente.ts`): un mesaj după fiecare scriere, din locul jurnalului; ping la 30 s; pagina ignoră mesajele ei (`semnSesiune`) |
+| Ecranul liber / în lucru | liber: se redesenează pe loc, fără să urce sus; în lucru (cursor într-o casetă, ceva scris nesalvat, un meniu deschis, pagina unei lucrări): banda „Test v1, de pe celălalt calculator, a schimbat un ambalaj.” cu „Vezi schimbarea” |
+| Tasta pe verificare redesena toată pagina | `inlocuiesteSchimbat` (`web/inlocuire.ts`): doar nodurile care diferă; caseta cu valoare vie diferită de marcaj se pune mereu din nou |
+
+Măsurat local (`build:server`, `izorep_v1`, M-series), înainte → după:
+
+| | Înainte | După |
+|---|---|---|
+| `GET /api/date` | 120 kB, 15–27 ms, la fiecare clic | 304 fără corp când nu s-a schimbat nimic; nu mai e pe drumul clicului |
+| „Se încarcă…” la navigare | la fiecare ecran | niciodată; schelet doar peste 150 ms |
+| Schimbarea colegului pe ecran | la următorul clic | ~0,4 s (300 ms adunarea mesajelor) |
+| Tasta pe spital (157 de poziții) | 37–62 ms; 141–154 ms la CPU ×4 | 18–22 ms; 77–88 ms la CPU ×4 |
+
+Pe Render nemăsurat (nepublicat). Decise de noi: vezi `docs/plan-v2.md`, Faza 2, „Făcut”. Restul timpului la tastă e
+construirea marcajului (~17 ms), nu așezarea: următorul pas, dacă trebuie, e marcajul doar pe rândul atins.
+
 ## 21 decembrie 2026 (noaptea): planul v2, Faza 1 (verificarea)
 
 Pe `v2-faza-1-verificare`. Fără migrare. Teste: `tests/plan-v2-faza1.test.ts`. A/B (doar regulile, ambele tipuri,
