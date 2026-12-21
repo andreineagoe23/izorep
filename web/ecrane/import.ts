@@ -11,7 +11,8 @@ import { ecranDublura, lucrareaFisierului } from "../import/fisier-dublu.js";
 import type { LinieExtrasa } from "../../src/import/schema.js";
 // Doar tipul: ExcelJS (~940 kB) ramane incarcat lenes, prin `import()`.
 import type { FoaieBruta } from "../../src/import/parse-workbook.js";
-import type { Destinatie } from "../../src/pricing/lists.js";
+import { catalogActiv, type CatalogActiv, type Destinatie } from "../../src/pricing/lists.js";
+import { cuPreturileOfertei, listeleFolosite } from "../preturi-oferta.js";
 import { grosimePropusa } from "../../src/pricing/grosimi-uzuale.js";
 import { stocSabloane } from "../stoc-sabloane.js";
 import { ceriSpatiu } from "../meniu-stare.js";
@@ -33,7 +34,7 @@ import {
 } from "../santier-din.js";
 import {
   incarca, puneCurent, salveaza, salveazaOferta, citesteOferte, urmatorulNumar,
-  citesteConlit, cursBnr,
+  citesteConlit, cursBnr, ultimaOferta,
 } from "../date.js";
 import type { EditareCelula, SesiuneImport } from "../istoric.js";
 import {
@@ -223,6 +224,8 @@ async function deschideCererea(id: string): Promise<CerereDeschisa | null> {
   if (!s) return null;
   const { redeschideImport } = await import("../../src/import/redeschide.js");
   const rez = await redeschideImport(s, await optiuniCererii(s));
+  // Doar șantierul se face de aici: cu prețurile trimise clientului, nu cu listele schimbate între timp.
+  rez.linii = cuPreturileOfertei(rez.linii, s.destinatie ?? "rezidential", await ultimaOferta(id));
   return {
     meta: s, rez, antet: s.antet ? { ...s.antet } : antetDinOferta(s, rez.foi), ajustare: s.ajustare ?? 0,
     destinatie: s.destinatie ?? "rezidential", denumiri: new Map(s.denumiri ?? []), procente: new Map(s.procente ?? []),
@@ -299,7 +302,7 @@ export interface ControlImport {
   /** Ziua refuzului (ISO), sau null când clientul a acceptat până la urmă. */
   refuz(zi: string | null): Promise<void>;
   /** Șantierul din cererea deschisă, ca „Creează șantierul” de dinainte. */
-  santier(reguli?: ReguliNecesar): RezultatSantier;
+  santier(reguli?: ReguliNecesar): Promise<RezultatSantier>;
   /**
    * Pozițiile de izolație care nu intră în ofertă („De verificat”, „Fără preț”),
    * deci nici în planul șantierului și în situații: le arată „Pornești șantierul?”.
@@ -322,6 +325,8 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   const stoc = await stocSabloane();
   /** Lista Conlit a firmei, o dată la deschidere (Etapa 2): protecția la foc a tubulaturii. */
   const conlit = await citesteConlit();
+  /** Listele cu care s-au socotit prețurile de pe ecran, pentru „Cum a fost calculată” (plan v2, Faza 8). */
+  let catalogFolosit: CatalogActiv = catalogActiv();
 
   /* --------------------------------------------------------------- stare */
   let destinatie: Destinatie = "rezidential";
@@ -544,6 +549,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
 
   function retarifeaza(): void {
     if (!sesiune) return;
+    catalogFolosit = catalogActiv();
     reevalueaza(sesiune.rez, optiuni());
     salveazaSesiune();
   }
@@ -771,6 +777,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   /* ------------------------------------------------------------- actiuni */
   function deschideSesiune(s: Sesiune, laPas: Pas = 2): void {
     sesiune = s;
+    catalogFolosit = catalogActiv();
     pas = laPas; filtru = filtruImplicit(numereStare(s)); filtruAles = false; motiv = null; editIdx = null; randInLucru = null;
     deschise.clear(); atinse.clear();
     vedereAfara = false;
@@ -1224,6 +1231,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       provenienta: {
         generatLa: new Date().toISOString(), destinatie, model: s.meta.model,
         sesiune: s.meta.id, fisierSursa: s.meta.nume,
+        liste: listeleFolosite(s.rez.linii, destinatie, catalogFolosit, conlit),
       },
     };
   }
@@ -1340,10 +1348,15 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   }
 
   /** Șantierul din cererea deschisă, cu ce e scris acum în ea. */
-  function santierAcum(reguli: ReguliNecesar = REGULI_FIRMEI): RezultatSantier {
+  async function santierAcum(reguli: ReguliNecesar = REGULI_FIRMEI): Promise<RezultatSantier> {
     const s = sesiune;
     if (!s) return { eroare: "Cererea nu e deschisă." };
-    return santierDin({ meta: s.meta, rez: s.rez, antet, ajustare, destinatie, denumiri, procente }, reguli);
+    let trimisa: CerereOferta | null;
+    try { trimisa = await ultimaOferta(s.meta.id); } catch {
+      return { eroare: "Oferta salvată nu s-a putut citi, deci nici prețurile ei. Încearcă din nou." };
+    }
+    const rez = { ...s.rez, linii: cuPreturileOfertei(s.rez.linii, destinatie, trimisa) };
+    return santierDin({ meta: s.meta, rez, antet, ajustare, destinatie, denumiri, procente }, reguli);
   }
 
   /* ------------------------------------------ oferta scrisă pe loc */

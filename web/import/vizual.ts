@@ -1,10 +1,10 @@
 import type { LinieProcesata } from "../../src/import/nucleu.js";
-import type { Destinatie } from "../../src/pricing/lists.js";
+import { sistemePe, type Destinatie } from "../../src/pricing/lists.js";
 import { cate, dataScurta, esc, eur, suma } from "../ecrane/tip.js";
 import type { CampuriRand } from "../../src/import/editare.js";
 import type { LinieExtrasa } from "../../src/import/schema.js";
 import {
-  FORME_EDITOR, GROSIMI, MATERIAL, MATERIALE, MOTIV, STARE,
+  FORME_EDITOR, MATERIAL, MATERIALE, MOTIV, STARE, grosimi,
   ajutorDiametru, inteles, motiveLinie, stareLinie, type CodMotiv, type Sistem, type Stare,
 } from "./text.js";
 import { numarScris } from "../celula.js";
@@ -25,10 +25,19 @@ import { numarScris } from "../celula.js";
 export type Pas = 1 | 2 | 3;
 export type FiltruStare = "toate" | Stare;
 
-const SEGMENTE: { id: Exclude<Destinatie, "rafinarie">; eticheta: string }[] = [
+const SEGMENTE: { id: Destinatie; eticheta: string }[] = [
   { id: "rezidential", eticheta: "Rezidențială" },
   { id: "industrial", eticheta: "Industrială" },
+  { id: "rafinarie", eticheta: "Rafinărie" },
 ];
+
+/**
+ * Tipurile de ofertă din care alege omul. Rafinăria apare doar când firma are
+ * cel puțin o listă pe ea (plan v2, Faza 8, D24): fără nicio listă ar fi o
+ * ofertă cu toate prețurile din alt tip. O cerere deja pe rafinărie o arată oricum.
+ */
+export const tipuriOferta = (activ?: Destinatie): { id: Destinatie; eticheta: string }[] =>
+  SEGMENTE.filter((s) => s.id !== "rafinarie" || s.id === activ || sistemePe("rafinarie").length > 0);
 export const SEGMENT: Record<Destinatie, string> = {
   rezidential: "rezidențială", industrial: "industrială", rafinarie: "rafinărie",
 };
@@ -58,9 +67,9 @@ export function pasi(activ: Pas, disponibil: Record<Pas, boolean>): string {
   }).join("")}</ol>`;
 }
 
-/** Tipul ofertei: doua optiuni mari, radio adevarat, nu butoane care se prefac. */
+/** Tipul ofertei: optiuni mari, radio adevarat, nu butoane care se prefac. */
 export function alegereSegment(d: Destinatie): string {
-  return `<fieldset class="imp-segment"><legend>Tip ofertă</legend><div>${SEGMENTE.map((s) =>
+  return `<fieldset class="imp-segment"><legend>Tip ofertă</legend><div>${tipuriOferta(d).map((s) =>
     `<label><input type="radio" name="segment" value="${s.id}"${s.id === d ? " checked" : ""} />`
     + `<span>${s.eticheta}</span></label>`).join("")}</div></fieldset>`;
 }
@@ -310,8 +319,8 @@ export function editorPozitie(l: LinieProcesata, o: OptiuniEditor = {}): string 
     </div>` : "";
   const forme = FORME_EDITOR.map(([f, et]) =>
     `<option value="${f}"${f === (e.forma ?? "ml") ? " selected" : ""}>${et}</option>`).join("");
-  const liste = MATERIALE_STRAT.filter((m) => GROSIMI[m]).map((m) =>
-    `<datalist id="ed-g-${i}-${m}">${GROSIMI[m]!.map((g) => `<option value="${g}"></option>`).join("")}</datalist>`).join("");
+  const liste = MATERIALE_STRAT.filter((m) => grosimi(m).length > 0).map((m) =>
+    `<datalist id="ed-g-${i}-${m}">${grosimi(m).map((g) => `<option value="${g}"></option>`).join("")}</datalist>`).join("");
   const cantitate = `${c?.cantitate ? `<label>${esc(c.cantitate.eticheta.slice(0, 30))}
       <input name="cantitate" data-cel="${c.cantitate.cel}" type="text" inputmode="decimal" step="any" min="0" value="${c.cantitate.v}" /></label>` : ""}
     ${c?.um ? `<label>${esc(c.um.eticheta.slice(0, 30))}

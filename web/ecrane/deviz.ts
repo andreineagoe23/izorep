@@ -4,6 +4,7 @@ import { lista, type Destinatie } from "../../src/pricing/lists.js";
 import { esc, eur, nota, nr, stare, tabel, type Ecran } from "./tip.js";
 import { MATERIAL, MOTIV } from "../import/text.js";
 import { numarScris } from "../celula.js";
+import { tipuriOferta } from "../import/vizual.js";
 
 const SISTEME: [SistemMatrice, string][] = [
   ["elastomer", "elastomer (Armaflex)"],
@@ -57,8 +58,7 @@ export const ecran: Ecran = {
           <label>Cantitate <input id="cant" type="text" inputmode="decimal" value="345" min="0" step="1" /></label>
           <label>Tip ofertă
             <select id="dest">
-              <option value="rezidential">Rezidențială</option>
-              <option value="industrial">Industrială</option>
+              ${tipuriOferta().map((t) => `<option value="${t.id}">${t.eticheta}</option>`).join("")}
             </select>
           </label>
 

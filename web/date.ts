@@ -26,6 +26,11 @@ import type { Eu, Stare, DateComune, CererePeFir, Mutare, RezultatMutare, Oferta
 import type { RandJurnal } from "../src/server/jurnal.js";
 import type { Eveniment } from "../src/server/evenimente.js";
 import { CONLIT_IMPLICIT, type ListaConlit } from "../src/pricing/conlit.js";
+import { instaleazaCatalog, type Destinatie } from "../src/pricing/lists.js";
+import {
+  catalogDin, listeDePornire, type ListaDeScris, type ListaFirma, type ListeFirma, type VersiuneVeche,
+} from "../src/pricing/liste-firma.js";
+import type { Sistem } from "../src/pricing/types.js";
 import {
   aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PlanSantier, type PozitieNoua, type Situatie,
 } from "../src/lucrari/situatii.js";
@@ -164,7 +169,7 @@ export async function reimprospateaza(): Promise<boolean> {
     credentials: "same-origin",
     headers: etagDate ? { "if-none-match": etagDate } : {},
   });
-  if (r.status === 304) { invechit = false; return false; }
+  if (r.status === 304) { invechit = false; return listeLaZi(); }
   if (!r.ok) {
     if (r.status === 401) ascultaNeautentificat();
     const j = await r.json().catch(() => null) as { eroare?: string } | null;
@@ -174,8 +179,53 @@ export async function reimprospateaza(): Promise<boolean> {
   etagDate = r.headers.get("etag");
   for (const n of copie.depozit.necesare) if (n.versiune !== undefined) versiuniNecesar.set(n.id, n.versiune);
   invechit = false;
+  await listeLaZi();
   return true;
 }
+
+/* ---------------------------------------------------- listele de prețuri */
+
+/** Listele firmei, cum le-a dat serverul ultima dată; null = cele de pornire (linkul demo). */
+let listeAduse: ListeFirma | null = null;
+
+/**
+ * Listele instalate în motor sunt cele din bază (plan v2, Faza 8). Semnul lor vine
+ * în `/api/date`, deci o listă schimbată de un coleg ajunge pe drumul obișnuit
+ * (mesajul din `/api/evenimente`, navigarea, reconectarea). Se compară și la 304:
+ * o aducere căzută se reia la următoarea verificare, nu rămâne pe prețurile vechi.
+ */
+async function listeLaZi(): Promise<boolean> {
+  if (copie.liste === undefined || copie.liste === listeAduse?.semn) return false;
+  await aduListele();
+  return true;
+}
+
+async function aduListele(): Promise<void> {
+  const r = await api<ListeFirma>("/api/liste");
+  instaleazaCatalog(catalogDin(r.liste));
+  listeAduse = r;
+}
+
+/** Listele active, cu versiunea fiecăreia. */
+export const listeFirmei = (): ListaFirma[] => listeAduse?.liste ?? listeDePornire();
+
+/** Prețuri noi pe o listă, sau o versiune pusă la loc. Null = salvat; altfel de ce nu. */
+export async function scrieLista(sistem: Sistem, d: Destinatie, x: ListaDeScris): Promise<string | null> {
+  if (mod !== "server") return "Listele de prețuri se schimbă doar în aplicația firmei, nu pe linkul demo.";
+  try {
+    await api(`/api/liste/${enc(sistem)}/${enc(d)}`, "PUT", x);
+  } catch (e) {
+    // Refuzată fiindcă a scris un coleg: lista lui se aduce acum, ca omul s-o poată vedea.
+    if (e instanceof EroareServer && e.status === 409) await aduListele().catch(() => undefined);
+    return e instanceof Error ? e.message : String(e);
+  }
+  // Salvată, dar neadusă (rețeaua a căzut între timp): o ia `listeLaZi`, la următoarea schimbare de ecran.
+  await aduListele().catch(() => undefined);
+  return null;
+}
+
+export const versiuniLista = (sistem: Sistem, d: Destinatie): Promise<VersiuneVeche[]> =>
+  api<VersiuneVeche[]>(`/api/liste/${enc(sistem)}/${enc(d)}/versiuni`);
 
 /**
  * Schimbările altora, pe loc (D27): `/api/evenimente`. `laSchimbare` primește
@@ -689,6 +739,16 @@ export async function salveazaOferta(
   const r = await api<OfertaSalvata>(`/api/cereri/${enc(importId)}/oferte`, "POST", { firma, continut });
   copie = { ...copie, oferte: { ...copie.oferte, [importId]: { ...rezumat, valoare: r.valoare } } };
   return r.versiune;
+}
+
+/**
+ * Ultima ofertă salvată a cererii, cu liniile ei, ca prețurile trimise clientului
+ * să ajungă și în planul șantierului (`preturi-oferta.ts`). Null = nicio ofertă, sau linkul demo.
+ */
+export async function ultimaOferta(importId: string): Promise<CerereOferta | null> {
+  if (mod !== "server" || !copie.oferte[importId]) return null;
+  const v = await api<{ continut: CerereOferta }[]>(`/api/cereri/${enc(importId)}/oferte`);
+  return v[0]?.continut ?? null;
 }
 
 /** Pe server, oferta salvata ramane: cererea ei nu se mai sterge. */

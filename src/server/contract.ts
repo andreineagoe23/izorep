@@ -44,6 +44,8 @@ export interface DateComune {
   oferte: Record<string, OfertaEmisa>;
   /** Beneficiarii, dosarele si lista fisierelor, fara continut (plan v2, Faza 4). */
   dosare?: StareDosare;
+  /** Versiunile active ale listelor de prețuri (`semnulListelor`): alt semn = pagina le ia din nou. */
+  liste?: string;
 }
 
 /** Cererea (importul) ca pe fir: fisierul in base64, doar la prima salvare. */

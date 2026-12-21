@@ -1,3 +1,4 @@
+import type { ListaFolosita } from "./preturi-oferta.js";
 import type { LinieProcesata } from "../src/import/nucleu.js";
 import { bani } from "../src/pricing/engine.js";
 import { ADAOS_FOC_INDUSTRIAL } from "../src/pricing/goluri-foc.js";
@@ -120,6 +121,8 @@ export interface Provenienta {
   /** `SesiuneImport.id` din `web/istoric.ts`: legătura cu importul care a produs oferta. */
   sesiune: string;
   fisierSursa: string;
+  /** Versiunile listelor din care vin prețurile (plan v2, Faza 8); lipsă la ofertele de dinainte. */
+  liste?: ListaFolosita[];
 }
 
 export interface CerereOferta {

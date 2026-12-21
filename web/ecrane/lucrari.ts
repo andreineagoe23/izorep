@@ -359,7 +359,7 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
     let r;
     if (imp) {
       await imp.salveazaAcum();
-      r = imp.santier();
+      r = await imp.santier();
     } else {
       const { santierDinCerere } = await import("./import.js");
       r = await santierDinCerere(id);

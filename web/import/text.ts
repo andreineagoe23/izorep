@@ -1,6 +1,7 @@
 import type { CodAvertisment, CodNetarifare, LinieProcesata } from "../../src/import/nucleu.js";
 import type { LinieExtrasa } from "../../src/import/schema.js";
 import { DN_TO_OD } from "../../src/pricing/dn-table.js";
+import { grosimiOferite } from "../../src/pricing/lists.js";
 import type { MotivVerificare } from "../../src/pricing/types.js";
 import { potrivit } from "../validare.js";
 
@@ -33,13 +34,9 @@ export const MATERIALE: Sistem[] = ["vata_minerala", "elastomer", "tabla", "tabl
  * Grosimile ofertate, ca sugestii in editor. La tabla sunt zecimale si conteaza
  * mai ales la inox, unde lista are toate trei la fiecare rand (intrebarea 15):
  * fara ele, pozitia de inox nu se putea tarifa din ecran. PVC-ul n-are grosime.
+ * La apel, din listele active: o grosime adăugată de firmă în Setări apare și aici.
  */
-export const GROSIMI: Partial<Record<Sistem, number[]>> = {
-  elastomer: [9, 13, 19, 25, 32],
-  vata_minerala: [20, 30, 40, 50, 60, 80, 100],
-  tabla: [0.6, 0.8, 1],
-  tabla_inox: [0.4, 0.5, 0.6],
-};
+export const grosimi = (m: Sistem): number[] => (m === "goluri_foc" ? [] : grosimiOferite(m));
 
 type Forma = NonNullable<LinieExtrasa["forma"]>;
 /** Forma se scrie doar cand nu e metrul liniar obisnuit. */

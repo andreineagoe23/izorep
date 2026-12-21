@@ -378,6 +378,15 @@ Gata când: o celulă schimbată în Setări schimbă prețul unei cereri noi (�
 nu și oferta salvată; oferta poartă în „Cum a fost calculată” versiunile listelor; suita motorului trece neatinsă pe
 catalogul din fișiere.
 
+**Făcut (21 decembrie 2026, `v2-faza-8-liste`), local, fără migrare:** toate trei. Catalogul motorului se instalează
+doar în pagină (`instaleazaCatalog`, din `web/date.ts`); serverul ține listele pe firmă și nu instalează nimic.
+Setări › Liste de prețuri are o filă pe material; „Salvează lista” și „Pune la loc” fac versiuni noi, iar cine salvează
+peste o versiune mai nouă primește 409, cu numele colegului. Hotărât de noi: fișierele rămân lista de pornire până la
+prima schimbare a firmei, apoi `db:seed` nu mai atinge lista aceea; golurile la foc au o singură listă; „Clientul a
+acceptat” face planul șantierului cu prețurile din oferta salvată, nu cu cele din listele de azi. Rafinăria apare la
+Cerere nouă după prima ei listă, pornită de la alt tip sau goală. Rămân: testele pe Postgres
+(`tests/liste-server.test.ts`, scrise fără bază la îndemână), proba în browser și prețurile rafinăriei, de la firmă.
+
 ## Faza 9: anularea, unde lipsește (D21, restul)
 
 O listă a acțiunilor care azi nu se pot întoarce și, pe fiecare, una din trei: anulare în pagină (ca „Tot restul”),

@@ -5,6 +5,9 @@
  */
 import { esc, tabel, type Ecran } from "./tip.js";
 import { citesteDepozit, citesteDosare, citesteJurnal, citestePlanuri, listeaza, modDate } from "../date.js";
+import { NUME_LISTA, TIP } from "../liste-vizual.js";
+import { DESTINATII } from "../../src/pricing/lists.js";
+import { SISTEME_LISTE } from "../../src/pricing/liste-firma.js";
 import type { RandJurnal } from "../../src/server/jurnal.js";
 
 const cand = (iso: string): string => new Date(iso).toLocaleString("ro-RO", {
@@ -29,6 +32,10 @@ export const ecran: Ecran = {
     for (const b of citesteDosare()?.beneficiari ?? []) nume.set(b.id, `beneficiarul ${b.denumire}`);
     for (const d of citesteDosare()?.dosare ?? []) nume.set(d.id, `dosarul ${d.nume}`);
     for (const c of await listeaza()) nume.set(c.id, `cererea ${c.nume}`);
+    // Listele de prețuri n-au id al lor în jurnal, ci „material/tip” (plan v2, Faza 8).
+    for (const s of SISTEME_LISTE) {
+      for (const d of DESTINATII) nume.set(`${s}/${d}`, s === "goluri_foc" ? NUME_LISTA[s] : `${NUME_LISTA[s]}, ${TIP[d].toLowerCase()}`);
+    }
 
     let randuri: RandJurnal[] = [];
     let maiSunt = true;

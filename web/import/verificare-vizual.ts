@@ -5,7 +5,7 @@ import { esc } from "../ecrane/tip.js";
 import { celulaNumar, celulaText, numarInCelula, numarScris } from "../celula.js";
 import type { DocumentOferta, PozitieOferta } from "../document-oferta.js";
 import type { OptiuniDocument } from "./oferta-vizual.js";
-import { FORME_EDITOR, GROSIMI, MATERIAL, MATERIALE, MOTIV, STARE, ajutorDiametru, motiveLinie, stareLinie, type Sistem } from "./text.js";
+import { FORME_EDITOR, MATERIAL, MATERIALE, MOTIV, STARE, ajutorDiametru, grosimi, motiveLinie, stareLinie, type Sistem } from "./text.js";
 import { actiuniPozitie } from "./vizual.js";
 import { explicaRand } from "./explica.js";
 
@@ -38,11 +38,11 @@ const IZOLATII = MATERIALE.filter((m) => !JACHETE.has(m) && m !== "goluri_foc");
 const UM: [string, string][] = [["ml", "ml"], ["buc", "buc"], ["mp", "m²"]];
 
 /** Protecția, cu grosimea în aceeași alegere: la inox grosimea schimbă prețul, la aluminiu lista o știe. */
-const PROTECTII: [string, string][] = [
+const protectii = (): [string, string][] => [
   ["", "Fără"],
   ["tabla|", "Tablă aluminiu"],
-  ...GROSIMI.tabla!.map((g): [string, string] => [`tabla|${g}`, `Tablă aluminiu ${numarInCelula(g)} mm`]),
-  ...GROSIMI.tabla_inox!.map((g): [string, string] => [`tabla_inox|${g}`, `Tablă inox ${numarInCelula(g)} mm`]),
+  ...grosimi("tabla").map((g): [string, string] => [`tabla|${g}`, `Tablă aluminiu ${numarInCelula(g)} mm`]),
+  ...grosimi("tabla_inox").map((g): [string, string] => [`tabla_inox|${g}`, `Tablă inox ${numarInCelula(g)} mm`]),
   ["tabla_inox|", "Tablă inox"],
   ["pvc|", "Manta PVC"],
 ];
@@ -249,7 +249,7 @@ function randText(p: PozitieOferta, l: LinieProcesata, o: OptiuniDocument, c: Co
       ? td("gros", "Lățime gol (mm)", esc(numarInCelula(e.gol_latime_mm ?? 0))) + td("prot", "Înălțime gol (mm)", esc(numarInCelula(e.gol_inaltime_mm ?? 0)))
         + `<td></td><td></td>`
       : td("gros", c.gros, esc([e.grosime_mm, ...mijloc.map((x) => x.grosime_mm)].map(mm).join(" + ")))
-        + td("prot", c.prot, esc(eticheta(PROTECTII, protectieDin(e))))
+        + td("prot", c.prot, esc(eticheta(protectii(), protectieDin(e))))
         + td("diam", "Diametru", esc(diametru))
         + td("piesa", "Piesă", esc(eticheta(FORME_EDITOR, e.forma ?? "ml")))}
     ${td("um", "UM", esc(o.um?.(l)?.v.trim() || p.um || "—"))}
@@ -294,7 +294,7 @@ function randVerificare(p: PozitieOferta, o: OptiuniDocument, c: Coloane): strin
   // „protecție cu tablă” fără material: caseta cere alegerea, nu arată o tablă presupusă.
   const alegeTabla = l.codEroare === "tabla_fara_material";
   const protectie = select("protectie", i, `Protecția, ${cine}`,
-    [...(alegeTabla ? [["?", "Alege tabla"] as [string, string]] : []), ...PROTECTII], alegeTabla ? "?" : protectieDin(e));
+    [...(alegeTabla ? [["?", "Alege tabla"] as [string, string]] : []), ...protectii()], alegeTabla ? "?" : protectieDin(e));
   const celUm = o.um?.(l);
   const um = celUm
     ? `<select data-um="1" data-idx="${i}" aria-label="${esc(`UM, ${cine}`)}">${
