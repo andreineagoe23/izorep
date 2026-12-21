@@ -219,6 +219,17 @@ Hotărâte de noi: o foaie cu manoperă separată (LISTA BOQ) sau cu două coloa
 `E*H` rămâne, Flower City `E*H` pe „cantitate / unitate” nu); un curs scris de mână nu mai poartă data BNR; lucrarea în
 plus pe un șantier în lei se scrie tot în €, iar lista Clienți rămâne în €.
 
+### Proba pe Render a Fazelor 1–3 (21 decembrie 2026, noaptea, `a8a3b31`)
+
+Pe lucrarea „TEST FAZE 1-3” (cererea TRANSAVIA plus un rând), ștearsă după; datele firmei neatinse.
+
+- Lucrarea nouă apare în al doilea browser la 0,64 s după salvare; `GET /api/date` 59 kB, 123–315 ms, neschimbată 304.
+- Lei, la 5,3493: 94.575,06 € → 505.909,40 lei, cu 3 % 490.732,12, aceleași pe ecran, în „Calcul” și în formatul nostru.
+- **Găsite și reparate** (`v2-repara-proba-render`, nepublicate): recitirea de către model pierdea câmpurile păstrate
+  (D9: DN50 dispărea, „Fără preț”); simpla deschidere a unei cereri o salva, deci îi urca versiunea și colegul care o
+  avea deschisă primea 409 la prima lui schimbare (`web/cerere-neschimbata.ts`).
+- Neverificat: fișierele deschise în Excel (Excel n-a răspuns la comenzi).
+
 ## Faza 4: Beneficiari, cu dosare (D1–D4, D10)
 
 **Meniul:** Acasă · Lucrări · **Beneficiari** · Materiale · Setări. Lucrări nu se atinge. Setări › Clienți pleacă

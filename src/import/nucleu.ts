@@ -1935,6 +1935,16 @@ export async function recitesteNecitite(rez: Rezultat, o: OptiuniNucleu): Promis
     const b = rez.brute.find((x) => x.index === e.index)!;
     // Pe textul pe care l-a citit modelul acum: `reevalueaza` îl păstrează cât textul rămâne.
     if (e.sistem === null && partiale.get(e.index)?.sistem != null) continue;
+    // D9: modelul vede doar textul nou. Ce se păstrase de dinainte (diametrul) și textul nu
+    // spune rămâne și după citirea lui; altfel rândul își pierdea prețul la ieșirea din casetă.
+    const vechi = rez.rezolvate.get(e.index);
+    if (vechi?.pastrate?.length) {
+      const { extras, pastrate } = intregesteRecitirea(vechi.extras, e, b.text);
+      if (pastrate.length) {
+        rez.rezolvate.set(e.index, { extras, sursa: "model", text: b.text, pastrate });
+        continue;
+      }
+    }
     rez.rezolvate.set(e.index, { extras: e, sursa: "model", text: b.text });
   }
   reevalueaza(rez, o);

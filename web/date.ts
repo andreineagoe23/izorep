@@ -44,6 +44,7 @@ import * as luc from "./lucrari-local.js";
 import * as of from "./oferte-local.js";
 import * as ist from "./istoric.js";
 import type { CerereOferta } from "./oferta.js";
+import { aceeasiCerere } from "./cerere-neschimbata.js";
 import { ceSeSterge, faraStergere, rezumatStergere, type TintaStergere } from "./stergere.js";
 
 export type Mod = "browser" | "server";
@@ -65,6 +66,8 @@ let invechit = false;
  * după alta nu se refuză între ele.
  */
 const versiuniCereri = new Map<string, number>();
+/** Cererea cum e pe server, după ultima citire sau salvare: neschimbată, nu mai pleacă (`aceeasiCerere`). */
+const cereriSalvate = new Map<string, object>();
 const versiuniNecesar = new Map<string, number>();
 /** Cererile refuzate ca schimbate de un coleg: nu mai pleacă nimic până se redeschid. */
 const conflicte = new Set<string>();
@@ -723,10 +726,16 @@ export async function salveaza(s: ist.SesiuneImport): Promise<void> {
   const corp = peFir(s, trimiteFisier);
   trimite(async () => {
     if (conflicte.has(s.id)) return;
+    // Doar deschisă, cererea n-are ce salva: ar urca versiunea și l-ar refuza pe colegul care lucrează pe ea.
+    const salvata = cereriSalvate.get(s.id);
+    if (salvata && aceeasiCerere(corp, salvata)) return;
     try {
       const v = versiuniCereri.get(s.id);
       const r = await api<{ versiune: number }>(`/api/cereri/${enc(s.id)}`, "PUT", { ...corp, ...(v !== undefined ? { versiune: v } : {}) });
       versiuniCereri.set(s.id, r.versiune);
+      const { fisier: _f, ...faraFisier } = corp;
+      // Copie: ecranul își schimbă mai departe listele pe loc.
+      cereriSalvate.set(s.id, structuredClone(faraFisier));
       cuFisier.add(s.id);
     } catch (e) {
       if (e instanceof EroareServer && e.status === 409 && versiuniCereri.has(s.id)) conflicte.add(s.id);
@@ -757,6 +766,8 @@ export async function incarca(id: string): Promise<ist.SesiuneImport | null> {
     cuFisier.add(id);
     if (c.versiune !== undefined) versiuniCereri.set(id, c.versiune);
     conflicte.delete(id);
+    const { fisier: _f, ...salvata } = c;
+    cereriSalvate.set(id, structuredClone(salvata));
     return { ...c, fisier: dinBase64(c.fisier ?? "") } as ist.SesiuneImport;
   } catch {
     return null;
@@ -769,6 +780,7 @@ export async function sterge(id: string): Promise<void> {
   try {
     await api(`/api/cereri/${enc(id)}`, "DELETE");
     cuFisier.delete(id);
+    cereriSalvate.delete(id);
     if (ist.idCurent() === id) ist.puneCurent(null);
   } catch (e) {
     ascultaEroare(e instanceof Error ? e.message : String(e));

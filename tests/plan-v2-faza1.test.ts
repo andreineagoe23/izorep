@@ -177,6 +177,37 @@ describe("D9: descrierea schimbată completează rândul, nu-l citește de la ze
       .toEqual([true, "elastomer", 50, "verif", ["diametru"]]);
   });
 
+  // Găsit la proba pe Render (21 decembrie 2026): modelul citește doar textul nou, deci
+  // întorcea diametrul gol, iar rândul pierdea DN50 abia păstrat și ajungea „Fără preț”.
+  it.each([false, true])("recitit de model fără diametru (două citiri: %s): DN50 rămâne, cu prețul și propoziția lui", async (douaCitiri) => {
+    const o = { ...opt(), necitite: new Set<number>() };
+    const foi = await parseFoi(await fisier([[1, TEXT, "ml", 10]]));
+    const rez = await proceseazaRegistru(foi, o);
+    const l0 = rand(rez, 2);
+    rez.rezolvate.set(l0.extras.index, {
+      extras: { ...l0.extras, diametru_valoare: 50, diametru_tip: "DN" }, sursa: "model", text: l0.bruta.text,
+    });
+    reevalueaza(rez, o);
+    const r = foi[0]!.randuri[1]!;
+    scrieCelula(r, 1, "Izolatie conducta cu material K flex 19 mm");
+    reconstruieste(r);
+    reevalueaza(rez, o);
+    o.necitite.add(l0.extras.index);
+    await recitesteNecitite(rez, {
+      ...o, douaCitiri,
+      extrage: async (linii) => linii.map((x) => ({
+        ...l0.extras, index: x.index, sistem: "elastomer" as const, grosime_mm: 19, forma: null, straturi_extra: [],
+        diametru_valoare: null, diametru_tip: null, incredere: 0.85, motiv: "nu specifica diametrul",
+      })),
+    });
+    const l = rand(rez, 2);
+    expect([l.extras.sistem, l.extras.diametru_tip, l.extras.diametru_valoare, l.extras.grosime_mm]).toEqual(["elastomer", "DN", 50, 19]);
+    expect(l.pret?.pret_unitar).toBeGreaterThan(0);
+    expect([stare(l), l.pastrate?.includes("diametru")]).toEqual(["verif", true]);
+    expect(explicaRand(l)?.text).toContain("am păstrat diametrul DN50");
+    expect(o.necitite.size).toBe(0);
+  });
+
   it("rândul citit de model, recitit la ieșirea din casetă: ce păstra pleacă, rămâne citirea nouă", async () => {
     const o = { ...opt(), necitite: new Set<number>() };
     const foi = await parseFoi(await fisier([[1, TEXT, "ml", 10]]));
