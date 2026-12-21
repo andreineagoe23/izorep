@@ -3,6 +3,21 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 21 decembrie 2026.
 
+## 21 decembrie 2026 (noaptea, spre 22): planul v2, Fazele 4–8
+
+Pe `v2-fazele-4-8`, nepublicat. Migrările 0021, 0022, 0023. Hotărârile fiecărei faze: `docs/plan-v2.md`, „Făcut”.
+
+| Faza | Acum |
+|---|---|
+| 4 (D1–D4, D10) | meniul are „Beneficiari”: firmă › beneficiar › dosar pe lucrare, făcut la salvarea ofertei; oferta, situația, recepția și comanda descărcate intră în dosar cu aceiași octeți, o dată pe amprentă; fișierele omului, unirea a doi beneficiari |
+| 5 (D16–D21) | locul execuției pe poziție, materialul față de executat la tastă, piesele din poze pe tot tabelul de echivalență, prețul pe rând, „Anulează” la completările în masă. „Preț dublu” se citește și dublează, dar e notă, nu bifă. Lipsesc formatul din poza 2 și PDF-ul |
+| 6 (D15) | „Am primit o factură” pe Comenzi: comanda, recepția și documentul într-o tranzacție |
+| 7 (D22, D23) | „Nejustificat” doar la afișare (cheia rămâne `furat`); „⋯” › „Redeschide șantierul” |
+| 8 (D24, D25) | listele de prețuri se scriu în Setări, cu versiuni; rafinăria pornește din altă listă. Fișierele sunt lista de pornire până la prima schimbare a firmei; planul șantierului ia prețurile din oferta salvată |
+
+Rămân: testele pe bază (CI), `compara-poze`, deschiderea în Excel, proba pe Render, prețurile tablei ø600–710 (cheia
+„600|1.0” din fișier nu se găsește).
+
 ## 21 decembrie 2026 (noaptea, mai târziu): planul v2, Faza 3 (oferta în lei și în fișierul clientului)
 
 Pe `v2-faza-3-oferta`. Fără migrare. **919 teste**, nimic sărit. Teste noi: `tests/oferta-lei.test.ts`,

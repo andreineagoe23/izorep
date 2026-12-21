@@ -648,6 +648,7 @@ a.legatura { display: inline-flex; align-items: center; }
 .imp-alegeri { display: flex; flex-wrap: wrap; gap: 16px 32px; }
 .imp-start { display: grid; gap: var(--imp-gap); }
 .imp-incarca { display: grid; gap: var(--imp-gap); }
+.mat-receptie > .imp-drop { margin: var(--imp-gap, 16px) 0; }
 .imp-drop {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   min-height: 220px; padding: 28px 16px; border: 2px dashed var(--linie-tare); border-radius: 14px;

@@ -52,6 +52,22 @@ containerului pe care îl atinge, iar fila browserului ia ce scrie sus
 Ecran nou: creezi fișierul în `web/ecrane/`, îl adaugi în `ECRANE` din `main.ts`
 și pui itemul în `MENIU` din `nav.ts`.
 
+## Fazele 4–8 din planul v2 (21 decembrie 2026)
+
+- **Beneficiari** (`web/ecrane/beneficiari.ts`, marcajul în `web/beneficiari-vizual.ts`): `#/beneficiari?firma=`,
+  `#/beneficiari/<id>`, `#/beneficiari/<id>/<dosar>`; `#/clienti` duce aici. Orice document oficial se descarcă prin
+  `descarcaInDosar` (`web/pastrare.ts`), nu prin `descarca`; conținutul lui nu are voie să poarte ora clicului. Cererea,
+  avizele, facturile și pozele sunt doar arătate. Mărimea datelor: Setări › Contul meu.
+- **Situația**: sub fiecare poziție cu cantitate stă `randSub` (`web/situatie-vizual.ts`), cu locul și avertismentele; la
+  tastă se reîmprospătează doar el (`reimprospateazaSub`). Orice completare în masă nouă se pune în stiva `completari`,
+  ca să aibă „Anulează”. Prețul din poze: `web/pret-rand-vizual.ts`.
+- **Comenzi, „Am primit o factură”** (`web/ecrane/factura-directa.ts`, `web/factura-vizual.ts`); ce e scris se ține în
+  `sessionStorage`; citirea documentelor e comună cu recepția (`web/citire-document.ts`).
+- **Redeschiderea**: `#/lucrari/<id>/redeschide`, `panouRedeschidere` (`web/confirmare.ts`), fără bifă. Motivele
+  mișcărilor se afișează prin `motivAfisat` / `notaAfisata`.
+- **Setări › Liste de prețuri** (`web/ecrane/preturi.ts`, `web/liste-vizual.ts`): ciornele stau în modul și nu se pierd la
+  redesenare. Nimeni nu ține o listă de prețuri în afara unei funcții: catalogul se poate schimba oricând.
+
 ## Navigarea fără ecran gol și schimbările colegului (plan v2, Faza 2, 21 decembrie 2026)
 
 `navigheaza` nu mai golește ecranul și nu mai așteaptă `/api/date`: desenează din copia ținută (`web/date.ts`,

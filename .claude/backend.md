@@ -414,6 +414,22 @@ care nu trec de schemă se lasă deoparte).
 întâi, socotit în bază (`encode(sha256(fisier), 'hex')`), fără migrare;
 amprenta greșită, 400.
 
+## Fazele 4–8 din planul v2 (21 decembrie 2026)
+
+- **0021, dosarele**: `beneficiar` (unic pe firmă și `cheie`; `unit_in` = unit cu altul), `dosar` (al unei cereri, al unui
+  șantier fără cerere, sau al omului), `fisier` (`bytea`, sha256, unic pe loc + fel + amprentă), RLS cu FORCE.
+  `fisier_neschimbat_trg`: un fișier se poate doar muta; documentele aplicației se șterg doar cu `purjare_permisa`.
+  Rutele în `src/server/dosare.ts`, fișierele mereu ca atașament. `npm run dosare [-- --scrie]`: dosarele ofertelor vechi.
+- **0022, `situatie.locuri`** (jsonb, cheia = numărul poziției), prin `locuriCurate`; PUT fără `locuri` le păstrează,
+  aprobarea nu le atinge, trigger-ul din 0020 le blochează după aprobare.
+- **`POST /api/facturi`** (`factura.ts`): comandă trimisă + recepție + document, sub `pg_advisory_xact_lock`; retrimisă 0,
+  dublură 409, șantier închis 409.
+- **0023, `POST /api/santiere/:id/redeschide`** `{ inchis }`: 0 dacă e deja deschis, 409 dacă s-a închis din nou între timp.
+  `santier_inchis` lasă doar `inchis_la` să se golească, cu `app.redeschide_santier = <tenant>:<șantier>`, local tranzacției.
+- **Listele de prețuri** (`liste.ts`): o schimbare = o versiune nouă în `lista_preturi`; `sursa` spune dacă e din fișiere
+  sau a omului (`src/db/surse-liste.ts`), iar `db:seed` reface doar listele neatinse de om. `PUT` cere `id` și `baza`; altă
+  bază = 409. Serverul nu instalează niciodată un catalog (ar amesteca firmele). Semnul listelor e în `/api/date`.
+
 ## Ce lipsește
 
 - Permisiunile pe rol (rolurile se stabilesc cu firma). Conturile și jurnalul

@@ -35,6 +35,51 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 21 decembrie 2026 (noaptea, spre 22) · Adrian (popescuadi15) · `v2-fazele-4-8`
+
+Calculatorul: laptop de firmă, **fără Docker și fără Postgres**; fișierele clienților (fără `demo-16-nov`), Microsoft
+Excel, cheia Render, contul firmei și cheia de model în `.env`. Cerut: planul de continuare, cu mai mulți agenți în
+paralel, probat pe Render. Fazele 4, 5, 6–7 și 8 lucrate de patru agenți, fiecare pe ramura lui, unite aici.
+
+### Făcut
+
+| Commit | Ce |
+|---|---|
+| `bc783b8` | Faza 0: întrebările 57–64, testul lui `schimbatDeOm`, împărțirea fazelor 4–8 |
+| `c219b37` | două greșeli găsite pe Render: recitirea de model pierdea diametrul păstrat (D9); cererea doar deschisă se salva din nou și îi dădea 409 colegului |
+| `7ec6193` | Faza 4: Beneficiari, cu dosare (0021) |
+| `d8d9f77` | Faza 5: situațiile, fără formatul din poza 2 și PDF (0022) |
+| `11a333d`, `7b7853f` | Fazele 6 și 7: factura fără comandă; „Nejustificat”, „Redeschide șantierul” (0023) |
+| `e076050`, `f76dfee` | Faza 8: listele de prețuri de mână, rafinăria |
+| unirile | snapshot-urile 0022 și 0023 refăcute în lanț; „Generată la” din ofertă are doar ziua: cu ora clicului, aceeași ofertă intra de două ori în dosar |
+
+### Verificat
+
+- Typecheck, build, 947 de teste (115 sărite: baza și fișierele lipsă); `drizzle-kit check` și `generate`: nimic de migrat.
+- **Fazele 1–3 pe Render**, cu modelul real și două sesiuni, pe lucrarea „TEST FAZE 1-3”, ștearsă după (detaliile în
+  `docs/plan-v2.md`).
+- Fazele 4–8 în browser, pe build, cu un API **simulat în memorie**: TRANSAVIA de la cerere la redeschidere; 15 ecrane la
+  390 px (ambele teme), 768 px (deschis) și 1440 px (închis): zero erori, zero derulare laterală.
+
+### Neverificat
+
+- Testele pe bază și migrările 0021–0023: rulează doar în CI, pe PR. **Nu uniți cu CI-ul roșu**: pe Render migrările
+  rulează la pornire.
+- `npm run compara-poze` cu promptul nou; factura citită de model și salvată; fișierele noi deschise în Excel; Fazele 4–8
+  pe Render.
+
+### Pentru cine urmează
+
+1. PR-ul spre `main`: CI verde, citit, apoi unit (publică pe Render).
+2. După publicare, o singură dată: `npm run dosare`, apoi `npm run dosare -- --scrie`, pentru ofertele vechi.
+3. Faza 9 (anularea), Faza 10 (proba finală). Faza 5, punctul 2, când vine poza 2.
+
+### De hotărât de oameni
+
+- Prețurile tablei de la ø600 (industrial ø610) la ø710 nu se aplică azi: în fișiere cheia e „600|1.0”, motorul
+  caută „600|1”. Prima salvare a listei din Setări le pornește.
+- Manșeta pe vată + tablă iese doar cu prețul vatei (ø168: 8,84 €): e corect așa?
+
 ## 21 decembrie 2026 (noaptea, mai târziu) · Andrei (neagoeandrei23) · `v2-faza-3-oferta`
 
 Calculatorul: Docker (`izorep_v1`, plus `izorep_f3a` / `izorep_f3b` pentru doi agenți, șterse după), fișierele

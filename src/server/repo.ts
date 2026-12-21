@@ -457,7 +457,7 @@ async function inAsteptare(tx: Baza, santierId: string, nr: number, id: string):
   if (inchis) throw new Refuz(409, `Șantierul ${inchis} e închis: situațiile lui nu se mai schimbă.`);
   const plan = (await planuri(tx)).find((p) => p.id === santierId);
   const s = plan?.situatii.find((x) => x.nr === nr);
-  if (!plan || !s || s.id !== id) throw new Refuz(409, `Situația ${nr} s-a schimbat pe server între timp. Ecranul arată acum ce e pe server.`);
+  if (!plan || !s || s.id !== id) throw new Refuz(409, `Situația ${nr} a fost schimbată între timp de un coleg. Ecranul arată acum varianta nouă.`);
   if (eAprobata(s)) throw new Refuz(409, `Situația ${nr} e deja aprobată: nu se mai schimbă.`);
   return { plan, s };
 }
@@ -540,7 +540,7 @@ export async function stergeSituatie(tx: Baza, ctx: Context, santierId: string, 
   const sterse = await tx.delete(situatie)
     .where(and(eq(situatie.santierId, santierId), eq(situatie.nr, nrSit), eq(situatie.id, id)))
     .returning({ nr: situatie.nr });
-  if (sterse.length === 0) throw new Refuz(409, `Situația ${nrSit} s-a schimbat pe server între timp. Ecranul arată acum ce e pe server.`);
+  if (sterse.length === 0) throw new Refuz(409, `Situația ${nrSit} a fost schimbată între timp de un coleg. Ecranul arată acum varianta nouă.`);
   const { miscari } = await stareDepozit(tx);
   for (const m of anuleazaConsumSituatie({ id, nr: nrSit }, miscari, cand)) await adaugaMiscare(tx, ctx, m);
 }

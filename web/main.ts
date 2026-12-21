@@ -428,7 +428,7 @@ function laDateNoi(e: Eveniment | null): void {
     void navigheaza(false, true);
     return;
   }
-  bandaColeg(e ? cineAFacut(e) : "Datele s-au schimbat pe server.");
+  bandaColeg(e ? cineAFacut(e) : "Un coleg a schimbat datele.");
 }
 
 /** Mai multe scrieri deodată (o recepție scrie și mișcările) aduc o singură redesenare. */
