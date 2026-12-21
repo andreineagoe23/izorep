@@ -19,7 +19,7 @@ import { numeArticol } from "../stoc-vizual.js";
 import { depozite, ramasPeNecesar } from "../materiale.js";
 import { alegereNoua, aplicaComanda, ecranComanda, schimbaAlegerea, type AlegereComanda } from "../comanda-lipsa.js";
 import { cardNecesar, cifra } from "../stoc-vizual.js";
-import { descarca } from "../descarca.js";
+import { descarcaInDosar } from "../pastrare.js";
 import { numeSituatie, registruSituatie, type FelSituatie } from "../situatie.js";
 import { preiaSituatie } from "../predare.js";
 import { citesteInceputa, refaPePlan, tineSituatia, uitaSituatia } from "../situatie-local.js";
@@ -591,7 +591,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         if (!p || !s) return;
         const fel: FelSituatie = b.dataset["fel"] === "aprobare" ? "aprobare" : "receptie";
         const pus = fel === "receptie" ? consumSituatie(citesteDepozit().miscari, s.id) : [];
-        void registruSituatie(p, s, fel, pus).then((buf) => descarca(buf, numeSituatie(p, s, fel)));
+        void registruSituatie(p, s, fel, pus).then((buf) =>
+          descarcaInDosar(buf, numeSituatie(p, s, fel), { lucrare: { santier: p.id }, fel: fel === "aprobare" ? "situatie" : "receptie", document: s.id }));
         return;
       }
       case "arata-gata": desfacut = !desfacut; break;

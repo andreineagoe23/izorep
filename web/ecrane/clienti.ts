@@ -1,5 +1,4 @@
-import type { Ecran } from "./tip.js";
-import { esc, eur, nota, nr, stare, tabel } from "./tip.js";
+import { esc, eur, nr, stare, tabel } from "./tip.js";
 import type { Categorie, TipClient } from "../date/seed.js";
 import { exemple, type Exemple } from "../date/exemple.js";
 import { citesteOferte, citestePlanuri, listeaza } from "../date.js";
@@ -10,6 +9,10 @@ import type { OfertaEmisa } from "../oferte-local.js";
 import type { PlanSantier } from "../../src/lucrari/situatii.js";
 
 /**
+ * Beneficiarii pe linkul demo, unde nu există dosare (plan v2, Faza 4): lista
+ * care stătea în Setări › Clienți. În aplicația firmei, ecranul e
+ * `web/ecrane/beneficiari.ts`.
+ *
  * Clienții sunt beneficiarii de pe antetul ofertelor salvate, cu ofertele și
  * șantierele lor (13 octombrie 2026). Până atunci ecranul arăta doar clienții
  * de exemplu din `seed.ts`, și pe server. Un client nu se scrie separat: apare
@@ -45,7 +48,7 @@ export function clientiDinOferte(oferte: OfertaEmisa[], planuri: PlanSantier[]):
  */
 function fileFirme(numar: (f: IdFirma) => number, activ: IdFirma): string {
   return `<nav class="file file-firme" aria-label="Firma">${FIRME.map((f) =>
-    `<a href="#/clienti?firma=${f.id}" class="fila"${f.id === activ ? ' aria-current="page"' : ""}>${esc(f.scurt)} <b>${numar(f.id)}</b></a>`,
+    `<a href="#/beneficiari?firma=${f.id}" class="fila"${f.id === activ ? ' aria-current="page"' : ""}>${esc(f.scurt)} <b>${numar(f.id)}</b></a>`,
   ).join("")}</nav>`;
 }
 
@@ -125,20 +128,11 @@ function clientiExemplu(ex: Exemple): string {
   </section>`;
 }
 
-export const ecran: Ecran = {
-  id: "clienti",
-  titlu: "Clienți",
-  subtitlu: "Beneficiarii ofertelor, cu ofertele și șantierele lor. Fiecare trimite cererile în alt format de tabel.",
-
-  async render(root) {
-    const ex = exemple();
-    root.innerHTML = `<div class="imp">
-      <section class="imp-card"><h2>Clienții din oferte</h2>${await clientiReali()}</section>
-      ${ex ? clientiExemplu(ex) : ""}
-      ${nota(
-        "Fiecare client trimite alt tabel, dar oferta iese mereu în același format. Tipul ofertei (rezidențială sau " +
-          "industrială) se alege la import, pentru fiecare ofertă, nu după client.",
-      )}
-    </div>`;
-  },
-};
+export async function faraDosare(): Promise<string> {
+  const ex = exemple();
+  return `<div class="imp">
+    <p class="hint" style="margin:0">Dosarele, cu documentele fiecărei lucrări, se păstrează doar în aplicația firmei. Aici se văd beneficiarii ofertelor făcute în acest browser.</p>
+    <section class="imp-card"><h2>Beneficiarii din oferte</h2>${await clientiReali()}</section>
+    ${ex ? clientiExemplu(ex) : ""}
+  </div>`;
+}

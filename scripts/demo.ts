@@ -85,7 +85,7 @@ async function golesteFirma(db: Baza, tenantId: string): Promise<void> {
     await tx.execute(sql`select set_config('app.purjare', ${tenantId}, true)`);
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
     // Copiii inaintea parintilor, ca in `purjeazaTenant`.
-    for (const tabel of ["situatie", "anexa_santier", "masuratoare", "miscare", "document_furnizor", "comanda", "articol", "ambalaj", "necesar"]) {
+    for (const tabel of ["fisier", "dosar", "beneficiar", "situatie", "anexa_santier", "masuratoare", "miscare", "document_furnizor", "comanda", "articol", "ambalaj", "necesar"]) {
       await tx.execute(sql.raw(`delete from "${tabel}" where tenant_id = '${tenantId}'`));
     }
     await tx.execute(sql`delete from depozit where tenant_id = ${tenantId} and tip = 'santier'`);

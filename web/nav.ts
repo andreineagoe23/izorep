@@ -10,7 +10,7 @@ export interface GrupMeniu {
 
 /**
  * Meniul contine doar destinatii care exista. Din 14 noiembrie 2026 (planul
- * UX, Faza 2) are patru intrari, fara grupuri: o lucrare (cererea, oferta,
+ * UX, Faza 2) n-are grupuri, iar din plan v2, Faza 4, are cinci intrari: o lucrare (cererea, oferta,
  * santierul, situatiile) e o singura pagina in „Lucrări”, iar ce se atinge rar
  * sta in „Setări”, cu file. Inainte o lucrare era imprastiata in cinci locuri
  * din meniu, iar omul trebuia sa stie singur in care intra.
@@ -22,6 +22,7 @@ export const MENIU: GrupMeniu[] = [
   { titlu: "", itemi: [
     { id: "tablou", eticheta: "Acasă" },
     { id: "lucrari", eticheta: "Lucrări" },
+    { id: "beneficiari", eticheta: "Beneficiari" },
     { id: "materiale", eticheta: "Materiale" },
     { id: "setari", eticheta: "Setări" },
   ]},
@@ -30,9 +31,9 @@ export const MENIU: GrupMeniu[] = [
 /**
  * Filele din „Setări”: ecranele de dinainte, fiecare cu adresa lui (linkurile
  * vechi merg), sub aceeasi bara de file. „Setări” din meniu deschide prima.
+ * „Clienți” a plecat in „Beneficiari” (plan v2, Faza 4).
  */
 export const SETARI: ItemMeniu[] = [
-  { id: "clienti", eticheta: "Clienți" },
   { id: "preturi", eticheta: "Liste de prețuri" },
   { id: "deviz", eticheta: "Calcul rapid" },
   { id: "jurnal", eticheta: "Istoric" },

@@ -29,6 +29,7 @@ import {
   type Comanda, type DocumentAtasat, type Factura, type Receptie, type Retur,
 } from "../stoc/comenzi.js";
 import { valoareInMoneda, valoareOferta, type CerereOferta } from "../../web/oferta.js";
+import { dosareleLucrarilor, dosarulLucrarii, stareDosare, stergeDinDosare } from "./dosare.js";
 import type { NecesarLucrare, StareDepozit } from "../../web/depozit-local.js";
 import type { OfertaEmisa } from "../../web/oferte-local.js";
 import type { IntrareIstoric } from "../../web/istoric.js";
@@ -47,7 +48,9 @@ const iso = (d: Date): string => d.toISOString();
 /* ------------------------------------------------------------- citirea */
 
 export async function dateComune(tx: Baza): Promise<DateComune> {
-  return { planuri: await planuri(tx), depozit: await stareDepozit(tx), oferte: await ultimeleOferte(tx) };
+  return {
+    planuri: await planuri(tx), depozit: await stareDepozit(tx), oferte: await ultimeleOferte(tx), dosare: await stareDosare(tx),
+  };
 }
 
 async function planuri(tx: Baza): Promise<PlanSantier[]> {
@@ -292,6 +295,8 @@ export async function salveazaOferta(tx: Baza, ctx: Context, cerereId: string, o
     numar, data: a.data, client: a.client, obiectiv: a.obiectiv,
     valoare: valoare.toFixed(2), pozitii, continut: o.continut, creatDe: ctx.utilizatorId,
   });
+  // Dosarul beneficiarului se face singur, odată cu oferta (plan v2, Faza 4, D10).
+  await dosarulLucrarii(tx, ctx, { cerere: cerereId });
   return { versiune, valoare };
 }
 
@@ -380,6 +385,7 @@ export async function stergeLucrarea(
   await tx.execute(sql`select set_config('app.sterge_lucrare', ${ctx.tenantId}, true)`);
 
   const ids = s.santiere.map((x) => x.id);
+  await stergeDinDosare(tx, s);
   if (s.documente.length) await tx.delete(documentFurnizor).where(inArray(documentFurnizor.id, s.documente));
   if (s.miscari.length) await tx.delete(miscare).where(inArray(miscare.id, s.miscari));
   if (s.comenzi.length) await tx.delete(comanda).where(inArray(comanda.id, s.comenzi.map((c) => c.id)));
@@ -776,6 +782,7 @@ export async function muta(tx: Baza, ctx: Context, d: Mutare): Promise<RezultatM
     const ultima = p.situatii.filter(eAprobata).at(-1);
     if (ultima) await scrieConsum(tx, ctx, p.id, ultima);
   }
+  await dosareleLucrarilor(tx, ctx);
   return r;
 }
 

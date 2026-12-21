@@ -21,7 +21,7 @@ const ECRANE: Record<string, () => Promise<{ ecran: Ecran }>> = {
   materiale: () => import("./ecrane/stoc.js"),
   comenzi: () => import("./ecrane/comenzi.js"),
   depozit: () => import("./ecrane/depozit.js"),
-  clienti: () => import("./ecrane/clienti.js"),
+  beneficiari: () => import("./ecrane/beneficiari.js"),
   preturi: () => import("./ecrane/preturi.js"),
   cont: () => import("./ecrane/cont.js"),
   jurnal: () => import("./ecrane/jurnal.js"),
@@ -30,11 +30,12 @@ const ECRANE: Record<string, () => Promise<{ ecran: Ecran }>> = {
 /**
  * Rutele vechi. Din 14 noiembrie 2026 (planul UX, Faza 2) cererile, ofertele
  * și șantierele sunt lista „Lucrări”; „Necesar și depozit” (`stoc`) e
- * „Materiale” din 21 octombrie 2026; „Setări” din meniu deschide prima filă.
+ * „Materiale” din 21 octombrie 2026; „Setări” din meniu deschide prima filă;
+ * „Clienți” din Setări e „Beneficiari” (plan v2, Faza 4).
  */
 const ALIAS: Record<string, string> = {
   cereri: "lucrari", oferte: "lucrari", documente: "lucrari", santiere: "lucrari",
-  santier: "masuratori", stoc: "materiale", setari: "clienti",
+  santier: "masuratori", stoc: "materiale", setari: "preturi", clienti: "beneficiari",
 };
 
 /**

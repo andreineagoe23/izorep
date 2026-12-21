@@ -693,3 +693,90 @@ export const sablonImport = pgTable("sablon_import", {
   primaryKey({ columns: [t.tenantId, t.tipar] }),
   doarTenantul("sablon_import_tenant"),
 ]);
+
+/* ------------------------------------------------------------------------ */
+/* Plan v2, Faza 4: Beneficiari, cu dosare (21 decembrie 2026, 0021).        */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * Beneficiarul de pe oferte, pe firma emitentă: cu lucrări la amândouă, are
+ * câte un rând la fiecare. `cheie` e numele fără diferențe de litere mari,
+ * diacritice și formă juridică (`cheieBeneficiar`), deci „Nisal” și „NISAL
+ * SRL” sunt același. `unit_in` e pus la unirea a doi beneficiari: rândul vechi
+ * rămâne, ascuns, ca o ofertă viitoare pe numele lui să ajungă la cel ales,
+ * nu să-l facă din nou.
+ */
+export const beneficiar = pgTable("beneficiar", {
+  tenantId: uuid("tenant_id").notNull().references(() => tenant.id, { onDelete: "restrict" }),
+  id: text("id").notNull(),
+  firmaId: uuid("firma_id").notNull().references(() => firma.id, { onDelete: "restrict" }),
+  denumire: text("denumire").notNull(),
+  cheie: text("cheie").notNull(),
+  unitIn: text("unit_in"),
+  creatDe: uuid("creat_de").references(() => utilizator.id, { onDelete: "set null" }),
+  creatLa: timestamp("creat_la", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  uniqueIndex("beneficiar_firma_cheie_idx").on(t.tenantId, t.firmaId, t.cheie),
+  foreignKey({ columns: [t.tenantId, t.unitIn], foreignColumns: [t.tenantId, t.id], name: "beneficiar_unit_in_fk" }),
+  doarTenantul("beneficiar_tenant"),
+]);
+
+/**
+ * Dosarul: al unei lucrări (`cerere_id`, sau `santier_id` la lucrările vechi,
+ * fără cerere) ori făcut de om. O lucrare are un singur dosar. Fără cheie
+ * străină spre cerere și șantier: `stergeLucrarea` îl șterge odată cu ele.
+ */
+export const dosar = pgTable("dosar", {
+  tenantId: uuid("tenant_id").notNull().references(() => tenant.id, { onDelete: "restrict" }),
+  id: text("id").notNull(),
+  beneficiarId: text("beneficiar_id").notNull(),
+  /** Dosarul în care stă; null = direct la beneficiar. */
+  parinteId: text("parinte_id"),
+  cerereId: text("cerere_id"),
+  santierId: text("santier_id"),
+  nume: text("nume").notNull(),
+  creatDe: uuid("creat_de").references(() => utilizator.id, { onDelete: "set null" }),
+  creatLa: timestamp("creat_la", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  uniqueIndex("dosar_cerere_idx").on(t.tenantId, t.cerereId),
+  uniqueIndex("dosar_santier_idx").on(t.tenantId, t.santierId),
+  index("dosar_beneficiar_idx").on(t.tenantId, t.beneficiarId),
+  foreignKey({ columns: [t.tenantId, t.beneficiarId], foreignColumns: [beneficiar.tenantId, beneficiar.id], name: "dosar_beneficiar_fk" }).onDelete("restrict"),
+  foreignKey({ columns: [t.tenantId, t.parinteId], foreignColumns: [t.tenantId, t.id], name: "dosar_parinte_fk" }),
+  doarTenantul("dosar_tenant"),
+]);
+
+/**
+ * Fișierul din dosar, exact cum a plecat sau cum a fost pus. `fel` =
+ * `incarcat` e al omului (se poate șterge și poate sta direct la beneficiar);
+ * restul sunt documentele aplicației, care rămân cât lucrarea (trigger, 0021).
+ */
+export const fisier = pgTable("fisier", {
+  tenantId: uuid("tenant_id").notNull().references(() => tenant.id, { onDelete: "restrict" }),
+  id: text("id").notNull(),
+  beneficiarId: text("beneficiar_id").notNull(),
+  dosarId: text("dosar_id"),
+  nume: text("nume").notNull(),
+  /** Tipul MIME, hotărât de server din extensie și conținut. */
+  tip: text("tip").notNull(),
+  marime: integer("marime").notNull(),
+  /** Amprenta conținutului, hex. */
+  sha256: text("sha256").notNull(),
+  continut: bytea("continut").notNull(),
+  /** incarcat | oferta | oferta_client | situatie | receptie | comanda */
+  fel: text("fel").notNull(),
+  /** Din ce a ieșit: versiunea ofertei, id-ul situației sau al comenzii. */
+  document: text("document"),
+  creatDe: uuid("creat_de").references(() => utilizator.id, { onDelete: "set null" }),
+  creatLa: timestamp("creat_la", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  // Același conținut, de același fel, o singură dată în același loc.
+  uniqueIndex("fisier_amprenta_idx").on(t.tenantId, t.beneficiarId, sql`coalesce(${t.dosarId}, '')`, t.fel, t.sha256),
+  index("fisier_dosar_idx").on(t.tenantId, t.dosarId),
+  foreignKey({ columns: [t.tenantId, t.beneficiarId], foreignColumns: [beneficiar.tenantId, beneficiar.id], name: "fisier_beneficiar_fk" }).onDelete("restrict"),
+  foreignKey({ columns: [t.tenantId, t.dosarId], foreignColumns: [dosar.tenantId, dosar.id], name: "fisier_dosar_fk" }).onDelete("restrict"),
+  doarTenantul("fisier_tenant"),
+]);
