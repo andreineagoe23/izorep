@@ -31,14 +31,16 @@ import {
 import { cantitate, cifra, fileMateriale, numeArticol, unitate } from "../stoc-vizual.js";
 import { avizeFaraFactura as avizeDeschise, comandaDeLucru, depozite, deschis, numereMateriale } from "../materiale.js";
 import { descarca } from "../descarca.js";
-import { caDataUrl, micsoreaza, modelPornit, PlafonModel, rutaModel } from "../imagine.js";
+import { modelPornit } from "../imagine.js";
+import { citesteDocument, mesajCitire, pregatesteFisier } from "../citire-document.js";
+import { cardFactura, legaFactura } from "./factura-directa.js";
 import { registruComanda, registruEvidenta, randuriEvidenta } from "../comanda-excel.js";
 import { FURNIZORI } from "../../src/stoc/furnizori.js";
 import {
   CENTRAL, cantitateComanda, intrariPeAviz, primitPeLinii, ramasDePrimit, returnatPeLinii, stareComanda, textEmail,
   valoareAsteptata, type Comanda, type LinieComanda, type PretAsteptat, type PretPeUnitate, type StareComanda,
 } from "../../src/stoc/comenzi.js";
-import { CitireAviz, receptieDinCitire, type ReceptieCitita } from "../../src/stoc/aviz.js";
+import { receptieDinCitire, type ReceptieCitita } from "../../src/stoc/aviz.js";
 import { pretPropus, preturiArticol } from "../../src/stoc/preturi-furnizori.js";
 import { denumireComanda, kgPeMp } from "../../src/stoc/produse.js";
 import { articolDin, type Articol, type Miscare } from "../../src/stoc/registru.js";
@@ -166,6 +168,7 @@ export const ecran: Ecran = {
         ${inchise.length > 0 ? `<p style="margin:0"><button type="button" class="legatura" data-act="inchise" aria-expanded="${arataInchise}">${
           arataInchise ? "Ascunde primitele" : `› Primite și anulate · ${inchise.length}`}</button></p>
           ${arataInchise ? inchise.map((c) => cardComanda(c, stari.get(c.id)!)).join("") : ""}` : ""}
+        ${cardFactura(cuModel)}
         ${comandaNoua()}
         ${evidenta()}
       </div>`;
@@ -525,36 +528,21 @@ export const ecran: Ecran = {
       const cheie = input.dataset["citeste"]!;
       const c = comanda(cheie.split("|")[0]);
       if (!f || !c) return;
-      if (!f.type.startsWith("image/") && f.type !== "application/pdf") {
-        eroare = { id: c.id, text: "Aici merg doar poze și PDF-uri." };
+      const fisier = await pregatesteFisier(f);
+      if ("gresit" in fisier) {
+        eroare = { id: c.id, text: fisier.gresit };
         deseneaza();
         return;
       }
-      if (f.size > 12 * 1024 * 1024 && f.type === "application/pdf") {
-        eroare = { id: c.id, text: "PDF-ul e prea mare (peste 12 MB)." };
-        deseneaza();
-        return;
-      }
-      const dataUrl = f.type === "application/pdf" ? await caDataUrl(f) : await micsoreaza(f);
-      const fisier = { nume: f.name, dataUrl };
       if (!cuModel) { citite.set(cheie, { stare: "fara-model", fisier }); pastreaza(citite); deseneaza(); return; }
       citite.set(cheie, { stare: "citeste", fisier });
       deseneaza();
       try {
-        const r = await fetch(rutaModel("aviz"), {
-          method: "POST", headers: { "Content-Type": "application/json", "X-Izorep": "1" },
-          body: JSON.stringify({ fisier: dataUrl, nume: f.name }), signal: AbortSignal.timeout(300_000),
-        });
-        const corp = (await r.json()) as unknown;
-        const eroare = (corp as { eroare?: string }).eroare;
-        if (r.status === 429 && eroare) throw new PlafonModel(eroare);
-        if (!r.ok) throw new Error(eroare ?? `HTTP ${r.status}`);
-        // Ce vine de la server trece prin aceeasi schema inca o data.
-        const citire = CitireAviz.parse(corp);
+        const citire = await citesteDocument(fisier);
         citite.set(cheie, { stare: "gata", fisier, r: receptieDinCitire(c, citire) });
       } catch (e) {
         console.error(e);
-        citite.set(cheie, { stare: "eroare", fisier, eroare: e instanceof PlafonModel ? e.message : "Documentul nu s-a putut citi." });
+        citite.set(cheie, { stare: "eroare", fisier, eroare: mesajCitire(e) });
       }
       pastreaza(citite);
       deseneaza();
@@ -582,6 +570,8 @@ export const ecran: Ecran = {
       const v = valoare(noua);
       if (el) { el.innerHTML = textValoare(v); el.hidden = !v; }
     }
+    // Prima: formularul facturii isi opreste `submit`-ul inaintea celui de mai jos.
+    legaFactura(root, () => cuModel, () => { reciteste(); deseneaza(); });
     root.addEventListener("input", (e) => arataCiorna(e.target as HTMLElement));
 
     root.addEventListener("change", (e) => {

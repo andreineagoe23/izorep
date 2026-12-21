@@ -93,7 +93,7 @@ export interface ReceptieCitita {
 }
 
 /** UM-ul documentului, pe unitatea articolului: ML la tub, MP la placa si saltea, KG la tabla. */
-function umPotrivita(um: string | null, forma: string, laKg: boolean): boolean {
+export function umPotrivita(um: string | null, forma: string, laKg: boolean): boolean {
   const u = (um ?? "").toUpperCase().replace(/[^A-Z2²]/g, "");
   if (laKg) return u === "KG";
   if (forma === "tub") return u === "ML" || u === "M";

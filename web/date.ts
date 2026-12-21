@@ -34,6 +34,7 @@ import {
   inlocuiesteCuFactura, intrariDinReceptie, returLaFurnizor, valideazaReceptie, valideazaRetur,
   type Comanda, type DocumentAtasat, type Factura, type Receptie, type Retur,
 } from "../src/stoc/comenzi.js";
+import { receptieDinFactura, valideazaFactura, type FacturaDirecta } from "../src/stoc/factura-directa.js";
 import { anuleazaConsumSituatie, consumDinSituatie } from "../src/stoc/consum.js";
 import {
   ajustariInventar, intrareDePornire, valideazaInventar, type Inventar, type Pornire,
@@ -591,6 +592,29 @@ export function treceFactura(id: string, aviz: string, f: Factura): string | nul
   if (mod === "server") {
     const ids = noi.map((m) => m.id);
     trimite(() => api(`/api/comenzi/${enc(id)}/facturi`, "POST", { aviz, factura: f, ids, data }));
+  }
+  return null;
+}
+
+/**
+ * Factura fara comanda (planul v2, D15): comanda ei, trimisa, si marfa intrata,
+ * dintr-o data. Pe server pleaca o singura cerere, cu tot cu fisier: ori intra
+ * totul, ori nimic. Pe linkul demo fisierul nu are unde sta.
+ */
+export function treceFacturaDirecta(f: FacturaDirecta, fisier?: { nume: string; dataUrl: string }): string | null {
+  if (citestePlanuri().some((p) => p.id === f.spre && p.inchis)) return "Șantierul e închis: nu mai primește material.";
+  const gresit = valideazaFactura(f, citesteDepozit().miscari);
+  if (gresit) return gresit;
+  const receptie = receptieDinFactura(f);
+  const intrari = intrariDinReceptie(receptie, idNou, f.creat);
+  const atasat = mod === "server" && fisier?.dataUrl ? { id: idNou(), nume: fisier.nume.slice(0, 200), fisier: fisier.dataUrl } : null;
+  const numar = [f.document.serie, f.document.numar].filter(Boolean).join(" ");
+  schimbaDepozit((s) => ({
+    ...cuComanda(s, receptie.comanda), miscari: [...s.miscari, ...intrari],
+    ...(atasat ? { documente: [...(s.documente ?? []), { id: atasat.id, comanda: f.id, tip: "factura" as const, numar, nume: atasat.nume }] } : {}),
+  }));
+  if (mod === "server") {
+    trimite(() => api("/api/facturi", "POST", { ...f, ids: intrari.map((m) => m.id), ...(atasat ? { atasat } : {}) }));
   }
   return null;
 }

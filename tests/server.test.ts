@@ -624,6 +624,71 @@ describe("comenzile și recepția (Faza 4): operații, nu diferențe de stare", 
   });
 });
 
+describe("factura fără comandă (planul v2, Faza 6): o singură tranzacție", () => {
+  const tubul = { sistem: "vata_minerala", forma: "tub", grosime_mm: 40, rand: 60 };
+  const factura = (id: string, numar: string, peste: Record<string, unknown> = {}) => ({
+    id, creat: "2026-11-20T09:00:00.000Z", santier: "S-FD", spre: "S-FD", firma: "RADOIA ISOLIRUNG SRL", furnizor: "S.C. ISOLINE S.R.L.",
+    document: { tip: "factura", serie: "DM", numar, data: "2026-11-20" }, curs: 5, transport: { valoare: 100, moneda: "RON" },
+    linii: [{ id: "L1", articol: tubul, cantitate: 100, pret: { valoare: 20, moneda: "RON" } }], ids: [`${id}-m1`], ...peste,
+  });
+  const trece = (corp: unknown) => cere("/api/facturi", "A", { method: "POST", body: corp });
+  const depozit = async () => ((await cere("/api/date", "A")).corp as DateComune).depozit;
+
+  beforeAll(async () => {
+    if (!disponibila) return;
+    for (const id of ["S-FD", "S-FD2"]) {
+      await cere(`/api/santiere/${id}`, "A", { method: "PUT", body: {
+        id, creat: "2026-11-01T08:00:00.000Z", denumire: id, client: "C", firma: "RADOIA ISOLIRUNG SRL",
+        oferta: "", fisier: `${id}.xlsx`, destinatie: "rezidential", ajustareProcent: 0, discountProcent: 0, adaosFocProcent: 0,
+        pozitii: [{ nr: 1, denumire: "p", um: "ml", cantitate: 10, pretUnitar: 5, foc: false }], situatii: [],
+      } });
+    }
+  });
+
+  daca()("comanda trimisă, marfa cu preț și documentul intră dintr-o dată; trimisă din nou, 0 scrieri", async () => {
+    const pdf = `data:application/pdf;base64,${Buffer.from("%PDF-1.4 factura").toString("base64")}`;
+    const corp = factura("fd-1", "26110457", { atasat: { id: "fd-doc", nume: "factura.pdf", fisier: pdf } });
+    expect(await trece(corp)).toMatchObject({ status: 200, corp: { scrise: 1 } });
+    const d = await depozit();
+    const c = d.comenzi!.find((x) => x.id === "fd-1")!;
+    expect([c.furnizor, c.nota, c.trimisa, c.spre]).toEqual(["Isoline", "din factura DM 26110457", "2026-11-20T09:00:00.000Z", "S-FD"]);
+    // (2.000 + 100 transport) lei / 5 / 100 ml = 4,2 €/ml; în lei, prețul de pe factură.
+    expect(d.miscari.find((m) => m.id === "fd-1-m1")).toMatchObject({
+      tip: "intrare", cantitate: 100, spre: "S-FD", lucrareId: "S-FD", furnizor: "Isoline", comanda: { id: "fd-1", linie: "L1" },
+      articol: { cheie: "vata_minerala|tub|40|60" }, pret: { valoare: 4.2, lei: 20, curs: 5 }, nota: "factura DM 26110457",
+    });
+    expect(d.documente!.find((x) => x.id === "fd-doc")).toMatchObject({ comanda: "fd-1", tip: "factura", numar: "DM 26110457" });
+    expect((await trece(corp)).corp).toEqual({ scrise: 0 });
+    const iar = await depozit();
+    expect([iar.miscari.length, iar.comenzi!.length]).toEqual([d.miscari.length, d.comenzi!.length]);
+  });
+
+  daca()("aceeași factură pe altă comandă e refuzată, cu mesaj, și nu lasă nimic în urmă", async () => {
+    const r = await trece(factura("fd-2", "026110457"));
+    expect(r.status).toBe(409);
+    expect((r.corp as { eroare: string }).eroare).toContain("e deja trecută");
+    expect((await depozit()).comenzi!.some((c) => c.id === "fd-2")).toBe(false);
+  });
+
+  daca()("un refuz la mijloc întoarce tot: nici comanda nu rămâne", async () => {
+    // Id-ul intrării e deja folosit de fd-1: marfa nu s-ar scrie.
+    expect((await trece(factura("fd-3", "900", { ids: ["fd-1-m1"] }))).status).toBe(409);
+    // Un loc care nu există: refuzat la intrare, după ce comanda a fost scrisă.
+    const { santier: _s, ...fara } = factura("fd-4", "901");
+    expect((await trece({ ...fara, spre: "nicaieri" })).status).toBe(400);
+    const ids = (await depozit()).comenzi!.map((c) => c.id);
+    expect([ids.includes("fd-3"), ids.includes("fd-4")]).toEqual([false, false]);
+  });
+
+  daca()("fără curs, 400; pe un șantier închis, 409", async () => {
+    const { curs: _c, ...faraCurs } = factura("fd-5", "902");
+    expect(await trece(faraCurs)).toMatchObject({ status: 400, corp: { eroare: "Prețul e în lei: scrie cursul de pe factură." } });
+    expect((await cere("/api/santiere/S-FD2/inchide", "A", { method: "POST", body: { inventar: [], ids: [], data: "2026-11-21T00:00:00.000Z" } })).status).toBe(200);
+    const r = await trece(factura("fd-6", "903", { santier: "S-FD2", spre: "S-FD2" }));
+    expect(r).toMatchObject({ status: 409, corp: { eroare: "Șantierul S-FD2 e închis: nu mai primește material." } });
+  });
+});
+
 describe("Faza 5: atelierul și responsabilii, pe server", () => {
   daca()("tabla pusă deoparte în atelier pentru un șantier se vede pe alt calculator al firmei", async () => {
     const tabla: Miscare["articol"] = { cheie: "tabla|tabla|0.8|", sistem: "tabla", grosime_mm: 0.8, rand: null, forma: "tabla", um: "m2" };

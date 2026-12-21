@@ -41,6 +41,7 @@ const ACTIUNI: [string, RegExp, string][] = [
   ["POST", /^\/api\/comenzi\/([^/]+)\/facturi$/, "a trecut o factură"],
   ["POST", /^\/api\/comenzi\/([^/]+)\/retururi$/, "a returnat marfă la furnizor"],
   ["POST", /^\/api\/comenzi\/([^/]+)\/documente$/, "a atașat un aviz sau o factură"],
+  ["POST", /^\/api\/facturi$/, "a trecut o factură fără comandă"],
   ["POST", /^\/api\/masuratori$/, "a salvat măsurători din poze"],
   ["POST", /^\/api\/mutare$/, "a mutat datele din browser pe server"],
   ["POST", /^\/api\/parola$/, "și-a schimbat parola"],

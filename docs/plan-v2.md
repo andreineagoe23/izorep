@@ -310,6 +310,15 @@ la 40 din 50 și la 60 din 50, o pagină de carnet cu manșete și vane ajunge �
 Gata când: factura din `exemple-AI/exemplu-1` trece fără comandă și dă același stoc și aceleași prețuri ca drumul cu
 comandă; testul de server acoperă tranzacția și retrimiterea.
 
+**Făcut (21 decembrie 2026, `v2-faza-6-7-factura-inchidere`), fără migrare:** cardul „Am primit o factură” deasupra lui
+„Comandă nouă”, pe Comenzi. Factura devine o comandă trimisă și recepția ei (`src/stoc/factura-directa.ts`), iar
+intrările le socotește tot `intrariDinReceptie`; pe server, `POST /api/facturi` (`src/server/factura.ts`), o tranzacție
+cu tot cu fișier. Hotărât de noi: rândul care nu se potrivește oprește salvarea până alegi materialul sau „Nu e material
+de stoc” (banda adezivă din exemplu), iar totalul arată cât a rămas afară; o denumire necunoscută cu ø și grosime
+(„COCHILII VATA CASERATE 48/40”) se propune, cu „verifică materialul”; aceeași factură (furnizor, serie, număr, pe orice
+comandă) e refuzată; când furnizorul mai are o comandă în așteptare, formularul o spune, fără să oprească. Legătura cu
+dosarul lucrării rămâne la Faza 4. Testele pe bază n-au rulat aici (fără Postgres), ci în CI.
+
 ## Faza 7: închiderea (D22, D23)
 
 1. **„Nejustificat”** în loc de „Furat” (D22), la închidere și la motivele inventarului. Cheia din bază rămâne
