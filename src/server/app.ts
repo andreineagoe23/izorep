@@ -27,6 +27,7 @@ import * as repo from "./repo.js";
 import { Refuz } from "./repo.js";
 import { inchideSantier } from "./inchidere.js";
 import { ruteImportFirma } from "./import-firma.js";
+import { ruteDosare } from "./dosare.js";
 import { DURATA_SESIUNE_MS, iesi, intra, omDinCookie, schimbaParola, type Om } from "./intrare.js";
 import { actiuneDin, citesteJurnal, scrieInJurnal } from "./jurnal.js";
 import { canalNou, PING_MS, semnSesiune, type Eveniment } from "./evenimente.js";
@@ -67,6 +68,10 @@ export const LIMITE: readonly [RegExp, number][] = [
   [/^\/api\/poza$/, 15 * MB],
   [/^\/api\/aviz$/, 15 * MB],
   [/^\/api\/comenzi\/[^/]+\/documente$/, 15 * MB],
+  // Dosarele (plan v2, Faza 4): fișierul omului are cel mult 15 MB, adică 20 în base64. Oferta în
+  // fișierul clientului e cât cererea lui (25 MB pe fir), plus ce s-a scris în ea.
+  [/^\/api\/fisiere$/, 21 * MB],
+  [/^\/api\/dosare\/pastreaza$/, 30 * MB],
 ];
 export const LIMITA_IMPLICITA = 5 * MB;
 const limitaPentru = (cale: string): number => LIMITE.find(([r]) => r.test(cale))?.[1] ?? LIMITA_IMPLICITA;
@@ -308,6 +313,7 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
   app.route("/api", ruteModel(o.model ?? optiuniModelDinMediu({})));
   // Ce învață importul pe firmă: coloanele foilor (Faza 6 din planul UX).
   app.route("/api", ruteImportFirma(o.model ?? optiuniModelDinMediu({}), inTenant));
+  app.route("/api", ruteDosare(inTenant));
   // Cu `ETag` (plan v2, Faza 2): pagina ține ultima copie și o trimite înapoi în
   // `If-None-Match`; neschimbată, răspunsul e 304, fără corp. Amprenta e a
   // conținutului, deci e corectă și după o scriere făcută pe altă cale (psql, migrare).

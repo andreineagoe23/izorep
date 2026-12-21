@@ -39,6 +39,7 @@ import {
   ajustariInventar, intrareDePornire, valideazaInventar, type Inventar, type Pornire,
 } from "../src/stoc/inventar.js";
 import { miscariInchidere, valideazaInchidere, type RestNumarat } from "../src/lucrari/inchidere.js";
+import { FARA_DOSARE, problemaFisier, type LegaturaDocument, type RezultatPastrare, type StareDosare } from "../src/lucrari/dosare.js";
 import * as dep from "./depozit-local.js";
 import * as luc from "./lucrari-local.js";
 import * as of from "./oferte-local.js";
@@ -673,15 +674,16 @@ export const citesteOferte = (): Record<string, of.OfertaEmisa> => (mod === "ser
 /**
  * „Descarca oferta”: pe server, o versiune noua a ofertei, cu liniile ei,
  * INAINTE de descarcare — ce pleaca la client e exact ce s-a salvat. Pe
- * browser, doar sumarul, ca pana acum.
+ * browser, doar sumarul, ca pana acum. Intoarce versiunea, sau null pe browser.
  */
 export async function salveazaOferta(
   importId: string, firma: string, continut: CerereOferta, rezumat: of.OfertaEmisa,
-): Promise<void> {
-  if (mod !== "server") { of.noteazaOferta(importId, rezumat); return; }
+): Promise<number | null> {
+  if (mod !== "server") { of.noteazaOferta(importId, rezumat); return null; }
   await coada;
   const r = await api<OfertaSalvata>(`/api/cereri/${enc(importId)}/oferte`, "POST", { firma, continut });
   copie = { ...copie, oferte: { ...copie.oferte, [importId]: { ...rezumat, valoare: r.valoare } } };
+  return r.versiune;
 }
 
 /** Pe server, oferta salvata ramane: cererea ei nu se mai sterge. */
@@ -778,7 +780,7 @@ export async function sterge(id: string): Promise<void> {
 /* ------------------------------------------------- ștergerea de tot */
 
 const deSters = (t: TintaStergere) =>
-  ceSeSterge({ planuri: citestePlanuri(), depozit: citesteDepozit(), oferte: citesteOferte() }, t);
+  ceSeSterge({ planuri: citestePlanuri(), depozit: citesteDepozit(), oferte: citesteOferte(), ...(mod === "server" ? { dosare: copie.dosare } : {}) }, t);
 
 /** Ce s-ar șterge, în cuvinte, pentru confirmare (`web/stergere.ts`). */
 export const ceSeVaSterge = (t: TintaStergere): string[] => rezumatStergere(deSters(t));
@@ -813,6 +815,102 @@ export async function stergeDeTot(t: TintaStergere): Promise<string | null> {
     await ist.sterge(id);
   }
   return null;
+}
+
+/* ------------------------------------------- beneficiarii, cu dosare */
+
+/*
+ * Plan v2, Faza 4. Doar pe server: pe linkul demo fisierele n-au unde sta.
+ * Operatiile se asteapta (un fisier urca in secunde, nu pe tacute), apoi se ia
+ * din nou doar lista dosarelor: `reimprospateaza` ar schimba si planurile sub
+ * un ecran deschis, iar o scriere a lui ar pleca fata de copia gresita.
+ */
+
+/** Beneficiarii, dosarele si lista fisierelor; null pe linkul demo. */
+export const citesteDosare = (): StareDosare | null => (mod === "server" ? copie.dosare ?? FARA_DOSARE : null);
+
+async function reiaDosarele(): Promise<void> {
+  const dosare = await api<StareDosare>("/api/dosare");
+  copie = { ...copie, dosare };
+}
+
+/** O schimbare in dosare. Intoarce motivul refuzului, sau null; lista se ia din nou si dupa un refuz. */
+async function inDosare(f: () => Promise<unknown>): Promise<string | null> {
+  if (mod !== "server") return "Dosarele se păstrează doar în aplicația firmei.";
+  await coada;
+  let gresit: string | null = null;
+  try { await f(); } catch (e) { gresit = e instanceof Error ? e.message : String(e); }
+  try { await reiaDosarele(); } catch { /* ramane lista de dinainte, pana la urmatoarea navigare */ }
+  return gresit;
+}
+
+export const faDosar = (d: { id: string; beneficiar: string; parinte?: string; nume: string }): Promise<string | null> =>
+  inDosare(() => api("/api/dosare", "POST", d));
+export const redenumesteDosar = (id: string, nume: string): Promise<string | null> =>
+  inDosare(() => api(`/api/dosare/${enc(id)}`, "PUT", { nume }));
+export const stergeDosar = (id: string): Promise<string | null> => inDosare(() => api(`/api/dosare/${enc(id)}`, "DELETE"));
+export const stergeFisier = (id: string): Promise<string | null> => inDosare(() => api(`/api/fisiere/${enc(id)}`, "DELETE"));
+export const unesteBeneficiari = (din: string, cu: string): Promise<string | null> =>
+  inDosare(() => api(`/api/beneficiari/${enc(din)}/unire`, "POST", { cu }));
+
+/**
+ * Fisierele alese de om, unul cate unul; unul refuzat nu le opreste pe celelalte.
+ * `pas` spune la al catelea s-a ajuns. Intoarce cate s-au pus, cate erau deja si
+ * ce nu s-a putut.
+ */
+export async function adaugaFisiere(
+  unde: { beneficiar: string; dosar?: string }, fisiere: readonly File[], pas: (i: number, nume: string) => void = () => undefined,
+): Promise<{ puse: number; erau: number; gresite: string[] }> {
+  const r = { puse: 0, erau: 0, gresite: [] as string[] };
+  const gresit = await inDosare(async () => {
+    for (const [i, f] of fisiere.entries()) {
+      pas(i + 1, f.name);
+      const problema = problemaFisier(f.name, f.size);
+      if (problema) { r.gresite.push(problema); continue; }
+      try {
+        const x = await api<{ rezultat: RezultatPastrare }>("/api/fisiere", "POST", { id: idNou(), ...unde, nume: f.name, fisier: base64(await f.arrayBuffer()) });
+        if (x.rezultat === "pus") r.puse++; else r.erau++;
+      } catch (e) {
+        r.gresite.push(`„${f.name}” nu s-a pus: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  });
+  if (gresit) r.gresite.push(gresit);
+  return r;
+}
+
+/**
+ * Documentul descarcat acum, cu aceiasi octeti, in dosarul lucrarii lui
+ * (`web/pastrare.ts`). Nu arunca: descarcarea a plecat deja, deci ce nu merge
+ * se spune pe ecran, cu ce e de facut.
+ */
+export async function pastreazaInDosar(continut: ArrayBuffer, nume: string, leg: LegaturaDocument): Promise<void> {
+  if (mod !== "server") return;
+  try {
+    await coada;
+    const { rezultat } = await api<{ rezultat: RezultatPastrare }>("/api/dosare/pastreaza", "POST", {
+      ...leg.lucrare, fel: leg.fel, ...(leg.document ? { document: leg.document } : {}), nume, fisier: base64(continut),
+    });
+    if (rezultat === "fara-beneficiar") {
+      ascultaEroare(`„${nume}” s-a descărcat, dar nu a intrat într-un dosar: lucrarea nu are beneficiarul scris. Scrie-l pe fila Ofertă, apoi descarcă din nou.`);
+      return;
+    }
+  } catch (e) {
+    ascultaEroare(`„${nume}” s-a descărcat, dar copia lui nu a intrat în dosarul lucrării: ${e instanceof Error ? e.message : String(e)} Descarcă-l din nou ca să intre.`);
+    return;
+  }
+  try { await reiaDosarele(); } catch { /* documentul e in dosar; lista se ia la urmatoarea navigare */ }
+}
+
+export const linkFisier = (id: string): string => `/api/fisiere/${enc(id)}`;
+/** Ce e deja in baza si dosarul doar arata: fisierul cererii si pozele din carnet. */
+export const linkCerere = (id: string): string => `/api/cereri/${enc(id)}/fisier`;
+export const linkPoza = (id: string): string => `/api/poze/${enc(id)}`;
+
+/** Cat ocupa datele, in octeti: tot si din care fisierele din dosare. */
+export async function marimeDate(): Promise<{ total: number; dosare: number; fisiere: number } | null> {
+  if (mod !== "server") return null;
+  try { return await api("/api/marime"); } catch { return null; }
 }
 
 /* ------------------------------------------------------- masuratorile */

@@ -26,6 +26,7 @@ import {
 } from "../oferta.js";
 
 import { descarca, numeOferta } from "../descarca.js";
+import { descarcaInDosar } from "../pastrare.js";
 import { necesarDinLinii } from "../../src/stoc/necesar.js";
 import {
   REGULI_FIRMEI, santierDin as santierDinCerereOferta, type ReguliNecesar, type RezultatSantier,
@@ -1298,13 +1299,15 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       const inMoneda = valoareInMoneda(cerere);
       const firma = String(new FormData(form).get("firma") ?? FIRME[0].id);
       await salveazaAcum();
-      await salveazaOferta(s.meta.id, firma, cerere, {
+      const versiune = await salveazaOferta(s.meta.id, firma, cerere, {
         numar: antet.numar ? `${antet.serie}${antet.numar}` : "", data: antet.data, client: antet.client,
         obiectiv: antet.obiectiv, valoare, pozitii, cand: new Date().toISOString(),
         ...(inMoneda.moneda === "RON" ? { moneda: "RON" as const, valoareMoneda: inMoneda.valoare } : {}),
       });
       const nume = numeOferta(antet.serie, antet.numar, antet.data);
-      descarca(buf, inClient ? nume.replace(/\.xlsx$/, " - in fisierul clientului.xlsx") : nume);
+      await descarcaInDosar(buf, inClient ? nume.replace(/\.xlsx$/, " - in fisierul clientului.xlsx") : nume, {
+        lucrare: { cerere: s.meta.id }, fel: inClient ? "oferta_client" : "oferta", ...(versiune ? { document: String(versiune) } : {}),
+      });
       arataMesaj(inClient ? "Oferta a fost salvată și descărcată în fișierul clientului." : "Oferta a fost salvată și descărcată.");
       // Albastrul trece pe răspunsul clientului, din „Urmează”; fără redesenare, ca formularul să rămână cum e.
       for (const b of form.querySelectorAll<HTMLButtonElement>('button[name="fel"]')) b.className = "secundar";

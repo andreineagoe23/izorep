@@ -31,6 +31,7 @@ import {
 import { cantitate, cifra, fileMateriale, numeArticol, unitate } from "../stoc-vizual.js";
 import { avizeFaraFactura as avizeDeschise, comandaDeLucru, depozite, deschis, numereMateriale } from "../materiale.js";
 import { descarca } from "../descarca.js";
+import { descarcaInDosar, legaturaComenzii } from "../pastrare.js";
 import { caDataUrl, micsoreaza, modelPornit, PlafonModel, rutaModel } from "../imagine.js";
 import { registruComanda, registruEvidenta, randuriEvidenta } from "../comanda-excel.js";
 import { FURNIZORI } from "../../src/stoc/furnizori.js";
@@ -642,7 +643,8 @@ export const ecran: Ecran = {
           return;
         case "excel":
           if (!c) return;
-          descarca(await registruComanda(c, obiectiv(c)), `Comanda ${c.furnizor} ${(c.trimisa ?? c.creat).slice(0, 10)}.xlsx`);
+          await descarcaInDosar(await registruComanda(c, obiectiv(c)), `Comanda ${c.furnizor} ${(c.trimisa ?? c.creat).slice(0, 10)}.xlsx`,
+            legaturaComenzii(c, citestePlanuri()));
           return;
         case "evidenta": {
           const proiect = (dep?: string): string => (dep === CENTRAL ? "DEPOZIT"

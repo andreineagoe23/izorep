@@ -1,6 +1,7 @@
 import type { PlanSantier } from "../src/lucrari/situatii.js";
 import type { StareDepozit } from "./depozit-local.js";
 import type { OfertaEmisa } from "./oferte-local.js";
+import type { StareDosare } from "../src/lucrari/dosare.js";
 
 /**
  * Ștergerea de tot (Andrei, 15 octombrie 2026): o cerere cu tot ce s-a făcut
@@ -18,6 +19,10 @@ import type { OfertaEmisa } from "./oferte-local.js";
  *   transferuri, consum, retururi) și avizele / facturile comenzilor. Cererea
  *   și oferta rămân.
  *
+ * - **Dosarul** lucrării (plan v2, Faza 4), cu documentele puse de aplicație.
+ *   Fișierele puse de om nu se șterg: trec la beneficiar. Când pleacă doar
+ *   șantierul unei cereri, dosarul rămâne, fără situațiile și comenzile lui.
+ *
  * Mișcările șterse dispar din istoric: un transfer din depozitul central pe
  * șantier, șters, înseamnă că materialul n-a plecat niciodată din central.
  */
@@ -32,6 +37,10 @@ export interface Stergere {
   comenzi: { id: string; furnizor: string; trimisa: boolean }[];
   miscari: string[];
   documente: string[];
+  /** Dosarul lucrării, când are unul. `aleOmului`: fișierele care se mută la beneficiar. */
+  dosare?: { id: string; nume: string; beneficiar: string; numeBeneficiar: string; aleOmului: string[] }[];
+  /** Id-urile documentelor aplicației care pleacă din dosare (oferte, situații, recepții, comenzi). */
+  documenteDosar?: string[];
   /**
    * Locurile din afara a ce se șterge al căror stoc se schimbă (21 octombrie
    * 2026; panoul nu spunea): un transfer din central pe șantier, șters, pune
@@ -44,6 +53,31 @@ export interface DateDeSters {
   planuri: PlanSantier[];
   depozit: StareDepozit;
   oferte: Record<string, OfertaEmisa>;
+  /** Lipsă pe linkul demo: acolo nu există dosare. */
+  dosare?: StareDosare | undefined;
+}
+
+/** Partea de dosar: ce pleacă și ce se mută. `documente`: id-urile situațiilor și comenzilor șterse. */
+function dinDosare(
+  st: StareDosare, cerere: string | undefined, santiere: ReadonlySet<string>, documente: ReadonlySet<string>,
+): Pick<Stergere, "dosare" | "documenteDosar"> {
+  const dosare = st.dosare.filter((d) => (d.cerere !== undefined ? d.cerere === cerere : d.santier !== undefined && santiere.has(d.santier)));
+  const pleaca = new Set(dosare.map((d) => d.id));
+  const peLucrare = st.fisiere.filter((f) => f.fel !== "incarcat" && f.dosar !== undefined && (pleaca.has(f.dosar)
+    || ((f.fel === "situatie" || f.fel === "receptie" || f.fel === "comanda") && f.document !== undefined && documente.has(f.document))));
+  // Dosarele făcute de om în cel al lucrării se mută și ele, deci și fișierele din ele rămân.
+  const inauntru = (dosar: string): Set<string> => new Set([dosar, ...st.dosare.filter((x) => x.parinte === dosar).map((x) => x.id)]);
+  return {
+    ...(dosare.length ? { dosare: dosare.map((d) => {
+      const locuri = inauntru(d.id);
+      return {
+        id: d.id, nume: d.nume, beneficiar: d.beneficiar,
+        numeBeneficiar: st.beneficiari.find((b) => b.id === d.beneficiar)?.denumire ?? "",
+        aleOmului: st.fisiere.filter((f) => f.fel === "incarcat" && f.dosar !== undefined && locuri.has(f.dosar)).map((f) => f.nume),
+      };
+    }) } : {}),
+    ...(peLucrare.length ? { documenteDosar: peLucrare.map((f) => f.id) } : {}),
+  };
 }
 
 /**
@@ -104,6 +138,7 @@ export function ceSeSterge(d: DateDeSters, t: TintaStergere, santiereInPlus: rea
     miscari: [...miscari],
     documente: (d.depozit.documente ?? []).filter((x) => deComanda.has(x.comanda)).map((x) => x.id),
     ...(alteLocuri.length ? { alteLocuri } : {}),
+    ...(d.dosare ? dinDosare(d.dosare, cerere?.id, ids, new Set([...planuri.flatMap((p) => p.situatii.map((x) => x.id)), ...deComanda])) : {}),
   };
 }
 
@@ -126,6 +161,17 @@ export function rezumatStergere(s: Stergere): string[] {
   if (s.miscari.length) r.push(`${cate(s.miscari.length, "mișcare de stoc", "mișcări de stoc")} (intrări, transferuri, consum, retururi)`);
   if (s.documente.length) r.push(`${cate(s.documente.length, "aviz sau factură atașată", "avize și facturi atașate")}`);
   if (s.santiere.length) r.push("pozele din măsurători trimise pe șantier, dacă sunt");
+  const inDosar = s.documenteDosar?.length ?? 0;
+  const cuDocumente = inDosar ? `cu ${cate(inDosar, "document făcut de aplicație", "documente făcute de aplicație")}` : "";
+  for (const d of s.dosare ?? []) {
+    r.push(`dosarul „${d.nume}” de la ${d.numeBeneficiar || "beneficiar"}${cuDocumente ? `, ${cuDocumente} (oferte, situații, comenzi)` : ""}`);
+    if (d.aleOmului.length) {
+      const MAX = 5;
+      const nume = d.aleOmului.slice(0, MAX).map((n) => `„${n}”`).join(", ") + (d.aleOmului.length > MAX ? ` și încă ${d.aleOmului.length - MAX}` : "");
+      r.push(`atenție: ${d.aleOmului.length === 1 ? "fișierul pus de voi nu se șterge, ci se mută" : "fișierele puse de voi nu se șterg, ci se mută"} la beneficiarul ${d.numeBeneficiar}: ${nume}`);
+    }
+  }
+  if (!s.dosare?.length && inDosar) r.push(`din dosarul lucrării, ${cate(inDosar, "document al șantierului", "documente ale șantierului")} (situații, comenzi)`);
   for (const l of s.alteLocuri ?? []) {
     const cum = [l.revine ? "ce a plecat de acolo se întoarce acolo" : "", l.dispare ? "ce a ajuns acolo de aici dispare" : ""]
       .filter(Boolean).join(", iar ");

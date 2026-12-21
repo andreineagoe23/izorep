@@ -5,7 +5,8 @@
  * de administrare.
  */
 import { esc, type Ecran } from "./tip.js";
-import { eu, iesi, modDate, schimbaParola } from "../date.js";
+import { eu, iesi, marimeDate, modDate, schimbaParola } from "../date.js";
+import { marimeText } from "../beneficiari-vizual.js";
 import { campParola, legaArataParola } from "../parola-vizual.js";
 
 export const ecran: Ecran = {
@@ -35,8 +36,17 @@ export const ecran: Ecran = {
         </form>
         <p class="hint">După schimbare, ceilalți care au intrat cu contul tău (alt calculator, alt telefon) trebuie să intre din nou.</p>
       </section>
+      <section class="imp-card" id="cat-ocupa" hidden></section>
       <p><button type="button" class="secundar" id="iesi-cont">Ieși din cont</button></p>
     </div>`;
+    // Cât ocupă datele (plan v2, Faza 4): fișierele din dosare cresc, iar noi trebuie să știm din timp.
+    void marimeDate().then((m) => {
+      const el = root.querySelector<HTMLElement>("#cat-ocupa");
+      if (!el || !m) return;
+      el.innerHTML = `<h2>Cât loc ocupă datele</h2><p class="hint" style="margin:0">Toate datele aplicației: ${marimeText(m.total)}, din care
+        fișierele din dosare: ${marimeText(m.dosare)}.</p>`;
+      el.hidden = false;
+    });
     const f = root.querySelector<HTMLFormElement>("#form-cont")!;
     legaArataParola(f);
     root.querySelector("#iesi-cont")!.addEventListener("click", () => void iesi().then(() => { location.hash = ""; location.reload(); }));

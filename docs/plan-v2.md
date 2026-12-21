@@ -267,6 +267,19 @@ Gata când: două lucrări pentru același beneficiar ajung în același dosar, 
 ambele firme apare la amândouă; fișierul descărcat e cel din dosar, octet cu octet; izolarea între firme-client (RLS)
 are test; pe telefon dosarele se deschid fără derulare laterală.
 
+**Făcut (21 decembrie 2026, `v2-faza-4-beneficiari`), scris fără bază și fără browser:** fila „Beneficiari” (filele
+firmelor, căutare la tastă și după lucrare, pagina beneficiarului, dosarul lucrării pe grupe), migrarea 0021, dosarul
+făcut la salvarea ofertei, documentele descărcate păstrate cu aceiași octeți dintr-un singur loc (`descarcaInDosar`,
+`web/pastrare.ts`), „Șterge lucrarea” cu dosarul, unirea beneficiarilor, mărimea bazei în Setări › Contul meu,
+`npm run dosare` pentru ofertele vechi (fără `-- --scrie` doar arată).
+**Rămâne:** testele pe Postgres (`tests/dosare-server.test.ts`) rulate în CI; ecranul văzut la 390 și 1440 px, ambele
+teme; `npm run dosare` rulat o dată după publicare.
+Hotărâte de noi: beneficiarul e al firmei emitente (la ambele firme, câte unul la fiecare); dosarul își urmează lucrarea
+când beneficiarul, firma sau obiectivul se schimbă pe o versiune nouă; după unire, ofertele pe numele vechi merg la cel
+ales, iar unirea nu se desface; ora clicului iese din Excel, altfel aceeași ofertă ar da de fiecare dată altă amprentă;
+documentele aplicației nu se șterg de mână, doar odată cu lucrarea; dosarele omului au un singur nivel; comanda pentru
+depozitul central n-are lucrare, deci doar se descarcă; pe linkul demo rămâne lista beneficiarilor din oferte.
+
 ## Faza 5: situațiile (D16–D21)
 
 1. **Unde s-a executat** (D16), pe fiecare poziție a situației: o casetă text („centrală”, „etajul 1”), cu

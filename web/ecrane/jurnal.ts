@@ -4,7 +4,7 @@
  * (șantierul, comanda, cererea), când pagina le știe.
  */
 import { esc, tabel, type Ecran } from "./tip.js";
-import { citesteDepozit, citesteJurnal, citestePlanuri, listeaza, modDate } from "../date.js";
+import { citesteDepozit, citesteDosare, citesteJurnal, citestePlanuri, listeaza, modDate } from "../date.js";
 import type { RandJurnal } from "../../src/server/jurnal.js";
 
 const cand = (iso: string): string => new Date(iso).toLocaleString("ro-RO", {
@@ -26,6 +26,8 @@ export const ecran: Ecran = {
     const dep = citesteDepozit();
     for (const c of dep.comenzi ?? []) nume.set(c.id, `comanda ${c.furnizor}`);
     for (const n of dep.necesare) nume.set(n.id, `lista ${n.obiectiv || n.fisier}`);
+    for (const b of citesteDosare()?.beneficiari ?? []) nume.set(b.id, `beneficiarul ${b.denumire}`);
+    for (const d of citesteDosare()?.dosare ?? []) nume.set(d.id, `dosarul ${d.nume}`);
     for (const c of await listeaza()) nume.set(c.id, `cererea ${c.nume}`);
 
     let randuri: RandJurnal[] = [];

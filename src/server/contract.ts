@@ -8,6 +8,7 @@ import type { OfertaEmisa } from "../../web/oferte-local.js";
 import type { StareDepozit } from "../../web/depozit-local.js";
 import type { CerereOferta } from "../../web/oferta.js";
 import type { PlanSantier } from "../lucrari/situatii.js";
+import type { StareDosare } from "../lucrari/dosare.js";
 
 /** Raspunsul la `GET /api/stare`: serverul exista, a cui firma e si cine e intrat (null = nimeni). */
 export interface Stare {
@@ -41,6 +42,8 @@ export interface DateComune {
   depozit: StareDepozit;
   /** Ultima versiune salvata a ofertei, pe id-ul cererii. */
   oferte: Record<string, OfertaEmisa>;
+  /** Beneficiarii, dosarele si lista fisierelor, fara continut (plan v2, Faza 4). */
+  dosare?: StareDosare;
 }
 
 /** Cererea (importul) ca pe fir: fisierul in base64, doar la prima salvare. */
