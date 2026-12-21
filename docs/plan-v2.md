@@ -346,6 +346,15 @@ informație, nu un îndemn de mutat.
 Gata când: factura din `exemple-AI/exemplu-1` trece fără comandă și dă același stoc și aceleași prețuri ca drumul cu
 comandă; testul de server acoperă tranzacția și retrimiterea.
 
+**Făcut (21 decembrie 2026, `v2-faza-6-7-factura-inchidere`), fără migrare:** cardul „Am primit o factură” deasupra lui
+„Comandă nouă”, pe Comenzi. Factura devine o comandă trimisă și recepția ei (`src/stoc/factura-directa.ts`), iar
+intrările le socotește tot `intrariDinReceptie`; pe server, `POST /api/facturi` (`src/server/factura.ts`), o tranzacție
+cu tot cu fișier. Hotărât de noi: rândul care nu se potrivește oprește salvarea până alegi materialul sau „Nu e material
+de stoc” (banda adezivă din exemplu), iar totalul arată cât a rămas afară; o denumire necunoscută cu ø și grosime
+(„COCHILII VATA CASERATE 48/40”) se propune, cu „verifică materialul”; aceeași factură (furnizor, serie, număr, pe orice
+comandă) e refuzată; când furnizorul mai are o comandă în așteptare, formularul o spune, fără să oprească. Legătura cu
+dosarul lucrării rămâne la Faza 4. Testele pe bază n-au rulat aici (fără Postgres), ci în CI.
+
 ## Faza 7: închiderea (D22, D23)
 
 1. **„Nejustificat”** în loc de „Furat” (D22), la închidere și la motivele inventarului. Cheia din bază rămâne
@@ -358,6 +367,14 @@ comandă; testul de server acoperă tranzacția și retrimiterea.
 
 Gata când: un șantier închis, redeschis, cu o situație nouă și închis iar, are aceleași cifre ca unul închis o dată
 cu aceleași mișcări; trigger-ul refuză redeschiderea pe orice altă cale (test pe bază).
+
+**Făcut (21 decembrie 2026, `v2-faza-6-7-factura-inchidere`), migrarea 0023 (doar trigger-ul, fără schimbare de
+schemă):** `motivAfisat` (`src/stoc/motiv.ts`) schimbă cuvântul doar la afișare, deci și pe mișcările vechi, în
+aplicație și în Excelul de evidență. „⋯” › „Redeschide șantierul” › panoul „Sigur redeschizi …?”. Hotărât de noi:
+browserul trimite închiderea pe care o vedea omul, deci o cerere întârziată nu redeschide un șantier închis din nou, iar
+prima închidere, ajunsă a doua oară după redeschidere, nu-l închide la loc; fără bifă, fiindcă nu se pierde nimic.
+Setarea (`app.redeschide_santier`) numește firma și șantierul și lasă doar `inchis_la` să se golească. Testele pe bază
+(`tests/redeschidere-server.test.ts`) n-au rulat aici (fără Postgres), ci în CI.
 
 ## Faza 8: listele de prețuri de mână, și rafinăria (D24, D25)
 

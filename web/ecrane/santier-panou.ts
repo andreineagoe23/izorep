@@ -872,7 +872,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
 
   deseneaza();
   return {
-    arata: (f) => { fila = f; mesaj = ""; info = ""; comanda = null; deseneaza(); },
+    // Planurile din nou: șantierul poate fi redeschis între timp, de pe pagina lucrării (D23).
+    arata: (f) => { planuri = citestePlanuri(); fila = f; mesaj = ""; info = ""; comanda = null; deseneaza(); },
     situatieNoua: () => {
       fila = "situatii";
       deschideNoua(plan());

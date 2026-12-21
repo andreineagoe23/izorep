@@ -32,6 +32,7 @@ import { ATELIER, drumul, inAtelier, intreFirme } from "../../src/stoc/locuri.js
 import {
   LOCURI_PORNIRE, MOTIVE_INVENTAR, MOTIV_PORNIRE, estePornire, rezumatInventar, type LinieNumarata,
 } from "../../src/stoc/inventar.js";
+import { motivAfisat, notaAfisata } from "../../src/stoc/motiv.js";
 import { numarScris } from "../celula.js";
 
 /** Forma aleasa in formular; cu ø ramane tub, fara alegere ramane cea implicita. */
@@ -309,7 +310,7 @@ export const ecran: Ecran = {
               `<option value="${esc(a.cheie)}">${esc(numeArticol(a))}</option>`).join("")}</select></label>
             <label>Cât ai numărat din el<input name="altCant" type="text" inputmode="decimal" step="any" min="0" /></label>` : ""}
             <label>Motivul diferențelor<select name="motiv"><option value="">— alege —</option>${MOTIVE_INVENTAR.map((m) =>
-              `<option>${esc(m)}</option>`).join("")}<option value="__alt">alt motiv…</option></select></label>
+              `<option value="${esc(m)}">${esc(motivAfisat(m))}</option>`).join("")}<option value="__alt">alt motiv…</option></select></label>
             <label data-camp="motiv-alt" hidden>Scrie motivul<input name="motivAlt" autocomplete="off" /></label>
             <label>Cine a numărat (opțional)<input name="cine" autocomplete="off" /></label>
           </div>` : ""}
@@ -393,7 +394,7 @@ export const ecran: Ecran = {
         return `<tr>
           <td class="fix">${esc(new Date(p.data).toLocaleDateString("ro-RO"))}</td>
           <td>${esc(nume(p.din))} → ${esc(nume(p.spre))}${firme ? ` ${stare("între firme", "atentie")}` : ""}${
-            p.miscare.nota ? `<br><span class="hint">${esc(p.miscare.nota)}</span>` : ""}</td>
+            p.miscare.nota ? `<br><span class="hint">${esc(notaAfisata(p.miscare.nota))}</span>` : ""}</td>
           <td class="n">${cantitate(p.cantitate, p.miscare.articol.um)}</td>
         </tr>`;
       });
@@ -490,7 +491,7 @@ export const ecran: Ecran = {
           <td class="fix">${esc(new Date(m.data).toLocaleDateString("ro-RO"))}</td>
           <td>${estePornire(m) ? "Stoc de pornire" : esc(TIP[m.tip])} ${eticheta} ${m.exemplu ? stare("exemplu", "atentie") : ""}
             <br><span class="hint">${esc(numeArticol(m.articol))}${pentru}${
-              m.motiv && m.motiv !== MOTIV_PORNIRE ? ` · motiv: ${esc(m.motiv)}` : ""}${m.nota && !m.exemplu ? ` · ${esc(m.nota)}` : ""}${
+              m.motiv && m.motiv !== MOTIV_PORNIRE ? ` · motiv: ${esc(motivAfisat(m.motiv))}` : ""}${m.nota && !m.exemplu ? ` · ${esc(notaAfisata(m.nota))}` : ""}${
               firme ? ` · ${esc(firme.din)} → ${esc(firme.spre)}` : ""}${
               m.pret ? ` · ${eur(m.pret.valoare)} / ${unitate(m.articol.um)}` : ""}</span></td>
           <td class="n">${m.anuleaza ? "−" : ""}${m.tip === "ajustare" && m.cantitate > 0 ? "+" : ""}${cantitate(m.cantitate, m.articol.um)}<br><span class="hint">${traseu}</span></td>

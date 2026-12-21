@@ -6,6 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlanSantier } from "../src/lucrari/situatii.js";
 import type { Miscare } from "../src/stoc/registru.js";
+import type { FacturaDirecta } from "../src/stoc/factura-directa.js";
+import { FacturaDirectaZ } from "../src/server/factura.js";
 
 const cereri: string[] = [];
 let date: unknown;
@@ -204,5 +206,76 @@ describe("listele de prețuri în pagină (plan v2, Faza 8)", () => {
     stare.refuz = false;
     expect(await d.scrieLista("pvc", "rezidential", { id: "x", baza: "v2", continut: l.continut })).toBeNull();
     expect(cereri).toEqual(["PUT /api/liste/pvc/rezidential", "PUT /api/liste/pvc/rezidential"]);
+  });
+});
+
+describe("factura fără comandă (planul v2, Faza 6)", () => {
+  const factura = (id: string): FacturaDirecta => ({
+    id, creat: "2026-11-20T09:00:00.000Z", spre: "central", firma: "RADOIA ISOLIRUNG SRL", furnizor: "Isoline",
+    document: { tip: "factura", serie: "DM", numar: "26110457", data: "2026-11-20" }, curs: 5,
+    linii: [{ id: "L1", cantitate: 10, pret: { valoare: 20, moneda: "RON" },
+      articol: { cheie: "vata_minerala|tub|40|60", sistem: "vata_minerala", forma: "tub", grosime_mm: 40, rand: 60, um: "ml" } }],
+  });
+  const pdf = { nume: "f.pdf", dataUrl: "data:application/pdf;base64,AA==" };
+
+  it("pe server: o singură cerere, cu fișierul; a doua oară, refuz fără cerere", async () => {
+    const d = await import("../web/date.js");
+    await d.porneste();
+    expect(d.treceFacturaDirecta(factura("fd-1"), pdf)).toBeNull();
+    const local = d.citesteDepozit();
+    expect([local.comenzi![0]!.trimisa, local.miscari[0]!.pret, local.documente!.length]).toEqual(
+      ["2026-11-20T09:00:00.000Z", { valoare: 4, lei: 20, curs: 5 }, 1]);
+    expect(d.treceFacturaDirecta(factura("fd-2"))).toContain("e deja trecută");
+    await d.reimprospateaza();
+    expect(cereri).toEqual(["POST /api/facturi"]);
+    const apel = vi.mocked(fetch).mock.calls.find(([u]) => u === "/api/facturi")!;
+    const corp = FacturaDirectaZ.parse(JSON.parse(String(apel[1]!.body)));
+    expect([corp.id, corp.ids, corp.atasat?.nume]).toEqual(["fd-1", [local.miscari[0]!.id], "f.pdf"]);
+  });
+
+  it("pe un șantier închis nu pleacă nimic", async () => {
+    date = { ...(date as object), planuri: [{ ...plan(), inchis: "2026-11-01T00:00:00.000Z" }] };
+    const d = await import("../web/date.js");
+    await d.porneste();
+    expect(d.treceFacturaDirecta({ ...factura("fd-1"), santier: "S-1", spre: "S-1" })).toBe("Șantierul e închis: nu mai primește material.");
+    await d.reimprospateaza();
+    expect(cereri).toEqual([]);
+  });
+
+  it("în browser (linkul demo): comanda și marfa rămân, fișierul nu are unde sta", async () => {
+    const tinut = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => tinut.get(k) ?? null, setItem: (k: string, v: string) => { tinut.set(k, v); }, removeItem: (k: string) => { tinut.delete(k); },
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 404 })));
+    try {
+      const d = await import("../web/date.js");
+      expect(await d.porneste()).toBe("browser");
+      expect(d.treceFacturaDirecta(factura("fd-1"), pdf)).toBeNull();
+      const s = d.citesteDepozit();
+      expect([s.comenzi!.length, s.miscari.length, s.documente ?? []]).toEqual([1, 1, []]);
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
+
+describe("redeschiderea șantierului (planul v2, Faza 7)", () => {
+  const INCHIS = "2026-11-01T00:00:00.000Z";
+
+  it("pe server: o singură cerere, cu închiderea văzută; mișcările rămân, iar situația nouă pleacă după ea", async () => {
+    date = { ...(date as object), planuri: [{ ...plan(), inchis: INCHIS }] };
+    const d = await import("../web/date.js");
+    await d.porneste();
+    const inainte = d.citesteDepozit().miscari;
+    expect(d.redeschideSantier("S-1")).toBeNull();
+    expect("inchis" in d.citestePlanuri()[0]!).toBe(false);
+    expect(d.citesteDepozit().miscari).toEqual(inainte);
+    // A doua apăsare: e deja deschis.
+    expect(d.redeschideSantier("S-1")).toBeNull();
+    expect(d.redeschideSantier("S-NU")).toBe("Șantierul nu mai există.");
+    d.salveazaSituatie("S-1", sit(1));
+    await d.reimprospateaza();
+    expect(cereri).toEqual(["POST /api/santiere/S-1/redeschide", "POST /api/santiere/S-1/situatii"]);
+    const corp = vi.mocked(fetch).mock.calls.find(([u]) => String(u).endsWith("/redeschide"))![1]!.body;
+    expect(JSON.parse(String(corp))).toEqual({ inchis: INCHIS });
   });
 });

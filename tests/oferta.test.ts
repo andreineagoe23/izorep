@@ -23,6 +23,7 @@ import { describe, it, expect } from "vitest";
 import { CLIENTI, cuClienti } from "./conditii.js";
 import { cuAjustare, imparte, totalOferta, type AntetOferta, type Provenienta } from "../web/oferta.js";
 import { registruOferta } from "../web/registru-oferta.js";
+import { fisierStabil } from "../web/pastrare.js";
 import { citesteOferta, totalul } from "./registru-citit.js";
 import type { LinieProcesata } from "../src/import/nucleu.js";
 import type { LinieExtrasa } from "../src/import/schema.js";
@@ -169,9 +170,18 @@ describe("registrul generat", () => {
     expect(o.randuri.find((r) => r.rand === 16)?.text).toBe("TERMICE");
   });
 
+  it("aceeași ofertă descărcată de două ori în aceeași zi are aceiași octeți (altfel intră de două ori în dosar)", async () => {
+    const linii = set();
+    const la = async (generatLa: string) => Buffer.from(await fisierStabil(await registruOferta({
+      linii, antet: ANTET, provenienta: { ...PROV, generatLa } })));
+    const a = await la("2026-12-21T08:00:00.000Z");
+    expect((await la("2026-12-21T17:31:12.345Z")).equals(a)).toBe(true);
+    expect((await la("2026-12-22T08:00:00.000Z")).equals(a)).toBe(false);
+  });
+
   it("proveniența stă pe foaia Pentru noi, nu pe cea a clientului", async () => {
     const o = await genereaza(set(), { model: "gpt-4.1-2025-04-14" });
-    for (const t of ["Cum a fost calculată oferta", PROV.generatLa, "rezidential", "gpt-4.1-2025-04-14", "sesiune-de-test", "test.xlsx"]) {
+    for (const t of ["Cum a fost calculată oferta", "2026-09-07", "rezidential", "gpt-4.1-2025-04-14", "sesiune-de-test", "test.xlsx"]) {
       expect(o.intern).toContain(t);
       expect(o.text).not.toContain(t);
     }

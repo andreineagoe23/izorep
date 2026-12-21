@@ -207,6 +207,9 @@ function tabelSpeciale(ws: Worksheet, t: TabelSpeciale, col: Coloana[], r: numbe
   return r + t.randuri.length + 1;
 }
 
+const ziua = (iso: string): string =>
+  Number.isNaN(Date.parse(iso)) ? iso : new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Bucharest" });
+
 function foaiaPentruNoi(ws: Worksheet, c: CerereOferta, d: DocumentOferta): void {
   ws.columns = [{ width: 24 }, { width: 10 }, { width: 70 }, { width: 8 }, { width: 11 }, { width: 14 }, { width: 14 }, { width: 60 }];
   ws.getCell("A1").value = "Pentru noi — nu se trimite clientului";
@@ -218,7 +221,8 @@ function foaiaPentruNoi(ws: Worksheet, c: CerereOferta, d: DocumentOferta): void
   const linii = cuAjustare(c.linii, ajustare);
   const { oferta } = imparte(linii);
   const detalii: [string, string][] = [
-    ["Generată la", c.provenienta.generatLa],
+    // Doar ziua: cu ora clicului, aceeași ofertă descărcată de două ori ar fi două fișiere diferite în dosar.
+    ["Generată la", ziua(c.provenienta.generatLa)],
     ["Listele de prețuri", `destinația ${c.provenienta.destinatie}`],
     ...(c.provenienta.liste?.length ? [["Versiunile listelor", c.provenienta.liste.map(numeListaFolosita).join("; ")] as [string, string]] : []),
     ["Model de extragere", c.provenienta.model ?? "niciunul (doar stratul determinist)"],

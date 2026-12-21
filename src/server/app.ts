@@ -25,12 +25,13 @@ import { optiuniModelDinMediu, ruteModel, type OptiuniModel } from "./model.js";
 import { ruteCurs, type OptiuniCurs } from "./curs.js";
 import * as repo from "./repo.js";
 import { Refuz } from "./repo.js";
-import { inchideSantier } from "./inchidere.js";
+import { inchideSantier, redeschideSantier } from "./inchidere.js";
 import { ruteImportFirma } from "./import-firma.js";
 import { ruteDosare } from "./dosare.js";
 import { LUNGIME_LOC } from "../lucrari/locuri.js";
 import type { PozitieNoua } from "../lucrari/situatii.js";
 import { ruteListe, semnulListelor } from "./liste.js";
+import { ruteFactura } from "./factura.js";
 import { DURATA_SESIUNE_MS, iesi, intra, omDinCookie, schimbaParola, type Om } from "./intrare.js";
 import { actiuneDin, citesteJurnal, scrieInJurnal } from "./jurnal.js";
 import { canalNou, PING_MS, semnSesiune, type Eveniment } from "./evenimente.js";
@@ -75,6 +76,7 @@ export const LIMITE: readonly [RegExp, number][] = [
   // fișierul clientului e cât cererea lui (25 MB pe fir), plus ce s-a scris în ea.
   [/^\/api\/fisiere$/, 21 * MB],
   [/^\/api\/dosare\/pastreaza$/, 30 * MB],
+  [/^\/api\/facturi$/, 15 * MB],
 ];
 export const LIMITA_IMPLICITA = 5 * MB;
 const limitaPentru = (cale: string): number => LIMITE.find(([r]) => r.test(cale))?.[1] ?? LIMITA_IMPLICITA;
@@ -319,6 +321,7 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
   // Ce învață importul pe firmă: coloanele foilor (Faza 6 din planul UX).
   app.route("/api", ruteImportFirma(o.model ?? optiuniModelDinMediu({}), inTenant));
   app.route("/api", ruteDosare(inTenant));
+  app.route("/api", ruteFactura(inTenant));
   // Cu `ETag` (plan v2, Faza 2): pagina ține ultima copie și o trimite înapoi în
   // `If-None-Match`; neschimbată, răspunsul e 304, fără corp. Amprenta e a
   // conținutului, deci e corectă și după o scriere făcută pe altă cale (psql, migrare).
@@ -457,6 +460,11 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
     const { inventar, ids, data } = InchidereZ.parse(await c.req.json());
     const scrise = await inTenant(c, (tx, ctx) => inchideSantier(tx, ctx, c.req.param("id"), inventar as never, ids, data));
     return c.json({ scrise });
+  });
+  // Faza 7 (D23): `inchis` e inchiderea pe care o vedea omul cand a apasat.
+  app.post("/api/santiere/:id/redeschide", async (c) => {
+    const { inchis } = z.object({ inchis: z.string().datetime() }).parse(await c.req.json());
+    return c.json({ scrise: await inTenant(c, (tx, ctx) => redeschideSantier(tx, ctx, c.req.param("id"), inchis)) });
   });
 
   app.post("/api/miscari", async (c) => {

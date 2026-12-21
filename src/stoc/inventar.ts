@@ -42,7 +42,7 @@ export const MOTIV_PORNIRE = "stoc de pornire";
 /**
  * Motivele propuse pe ecran la inventar, din răspunsurile firmei: S4 („furate /
  * pierdute”), S43 („se duce la reciclat”), S45 (diferențele). Omul poate
- * scrie și altul.
+ * scrie și altul. „furat” e cheia din bază; pe ecran e „nejustificat” (`motivAfisat`).
  */
 export const MOTIVE_INVENTAR = [
   "diferență la numărătoare", "pierdut", "furat", "deteriorat", "dus la reciclat", "găsit în plus",
@@ -94,7 +94,7 @@ export function valideazaInventar(inv: Inventar): string | null {
   const chei = inv.numarat.map((l) => l.articol.cheie);
   if (new Set(chei).size !== chei.length) return "Același material e scris de două ori.";
   if (inv.numarat.some((l) => !(l.motiv ?? inv.motiv).trim())) {
-    return "Alege motivul diferențelor (de exemplu pierdut, furat, dus la reciclat).";
+    return "Alege motivul diferențelor (de exemplu pierdut, nejustificat, dus la reciclat).";
   }
   return null;
 }
