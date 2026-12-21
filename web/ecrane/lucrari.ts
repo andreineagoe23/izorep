@@ -20,9 +20,9 @@
 import { esc, eur, stare, tabel, titluEcran, type Ecran, suma } from "./tip.js";
 import { vedeCosturi } from "../nav.js";
 import {
-  ceSeVaSterge, citesteDepozit, citesteOferte, citestePlanuri, listeaza, stergeDeTot, type IntrareIstoric,
+  ceSeVaSterge, citesteDepozit, citesteOferte, citestePlanuri, listeaza, redeschideSantier, stergeDeTot, type IntrareIstoric,
 } from "../date.js";
-import { legaPanouStergere, panouStergere } from "../confirmare.js";
+import { legaPanouStergere, panouRedeschidere, panouStergere } from "../confirmare.js";
 import { ceriSpatiu } from "../meniu-stare.js";
 import { FIRME, firmaDupa, tineFirma, ultimaFirma, type IdFirma } from "../date/firme.js";
 import { stareLucrarii } from "../stare-lucrare.js";
@@ -134,11 +134,14 @@ async function deseneazaLista(root: HTMLElement): Promise<void> {
 
 /* ------------------------------------------------------- pagina lucrării */
 
+/** Panourile din „⋯”, care nu sunt file ale lucrării. */
+type Panou = "plan" | "sterge" | "redeschide";
+
 /** Fila din adresă; numele vechi de pe pagina șantierului trec pe cele noi. */
-function filaDin(s: string | undefined): FilaLucrare | "plan" | "sterge" | null {
+function filaDin(s: string | undefined): FilaLucrare | Panou | null {
   if (!s) return null;
   if (s === "inchide") return "inchidere";
-  if (s === "plan" || s === "sterge") return s;
+  if (s === "plan" || s === "sterge" || s === "redeschide") return s;
   return FILE_LUCRARE.some((f) => f.id === s) ? s as FilaLucrare : null;
 }
 
@@ -157,11 +160,12 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
     }
   }
 
-  let fila: FilaLucrare | "plan" | "sterge" = filaDin(segment) ?? (l ? urmeaza(stareLucrarii(l, citesteDepozit())).fila : "cerere");
+  let fila: FilaLucrare | Panou = filaDin(segment) ?? (l ? urmeaza(stareLucrarii(l, citesteDepozit())).fila : "cerere");
   /** „Clientul a acceptat”: întrebarea de pe loc, apoi eroarea, dacă e. */
   let acceptare: { eroare: string } | null = null;
   let lucreaza = false;
   let eroareStergere = "";
+  let eroareRedeschidere = "";
   let imp: ControlImport | null = null;
   let sant: ControlSantier | null = null;
   let santPentru = "";
@@ -190,6 +194,7 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
         aria-label="Mai multe despre lucrare" title="Mai multe despre lucrare">⋯</button>
       <div class="meniu-rand" role="menu" hidden>
         ${lu.plan ? `<button type="button" role="menuitem" data-act="fila" data-fila="plan">Planul de șantier</button>` : ""}
+        ${lu.plan?.inchis ? `<button type="button" role="menuitem" data-act="fila" data-fila="redeschide">Redeschide șantierul</button>` : ""}
         <button type="button" role="menuitem" data-act="fila" data-fila="sterge">Șterge lucrarea</button>
       </div>
     </div>`;
@@ -275,12 +280,14 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
   }
 
   async function arata(f: typeof fila, focus = false): Promise<void> {
+    // Adresa „…/redeschide” reîncărcată după redeschidere (sau făcută de un coleg): pasul de acum.
+    if (f === "redeschide" && !l?.plan?.inchis) f = l ? urmeaza(stareAcum()!).fila : "cerere";
     fila = f;
     scrieAdresa();
     deseneazaSus();
     const s = stareAcum();
     const st = s ? stareFile(s) : null;
-    const inchisa = f !== "plan" && f !== "sterge" && st ? st[f].inchisa : undefined;
+    const inchisa = f !== "plan" && f !== "sterge" && f !== "redeschide" && st ? st[f].inchisa : undefined;
     elImport.hidden = elSantier.hidden = elAlt.hidden = true;
     if (focus) root.querySelector<HTMLElement>(`.file [data-fila="${f}"]`)?.focus();
 
@@ -321,6 +328,14 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
       return;
     }
     if (!l?.plan) return;
+    if (f === "redeschide") {
+      elAlt.hidden = false;
+      elAlt.innerHTML = `<section class="imp-card"><h2>Redeschide șantierul</h2>${panouRedeschidere({
+        nume: titluLucrare(l), inchis: l.plan.inchis!, ...(eroareRedeschidere ? { eroare: eroareRedeschidere } : {}),
+      })}</section>`;
+      elAlt.querySelector<HTMLElement>('[data-act="redeschide"]')?.focus();
+      return;
+    }
     elSantier.hidden = false;
     // Aici fila e a șantierului: Cerere și Ofertă au plecat mai sus.
     const fs = f as FilaSantier;
@@ -426,7 +441,7 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
         if (!m.hidden) m.querySelector<HTMLButtonElement>("button")?.focus();
         return;
       }
-      case "fila": eroareStergere = ""; void arata(b.dataset["fila"] as typeof fila, true); return;
+      case "fila": eroareStergere = eroareRedeschidere = ""; void arata(b.dataset["fila"] as typeof fila, true); return;
       case "urmeaza": {
         const act = b.dataset["urm"];
         if (act === "fila") { void arata(b.dataset["fila"] as FilaLucrare); return; }
@@ -452,6 +467,14 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
   elAlt.addEventListener("click", (e) => {
     const b = (e.target as HTMLButtonElement).closest<HTMLButtonElement>("button[data-act]");
     if (!b || !l) return;
+    if (b.dataset["act"] === "redeschide-renunta") { void arata("inchidere"); return; }
+    if (b.dataset["act"] === "redeschide") {
+      eroareRedeschidere = redeschideSantier(l.plan!.id) ?? "";
+      if (eroareRedeschidere) { void arata("redeschide"); return; }
+      actualizeaza();
+      void arata(urmeaza(stareAcum()!).fila);
+      return;
+    }
     if (b.dataset["act"] === "sterge-renunta") { void arata(urmeaza(stareAcum()!).fila); return; }
     if (b.dataset["act"] !== "sterge-definitiv") return;
     const lu = l;

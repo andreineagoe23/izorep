@@ -332,6 +332,14 @@ dosarul lucrării rămâne la Faza 4. Testele pe bază n-au rulat aici (fără P
 Gata când: un șantier închis, redeschis, cu o situație nouă și închis iar, are aceleași cifre ca unul închis o dată
 cu aceleași mișcări; trigger-ul refuză redeschiderea pe orice altă cale (test pe bază).
 
+**Făcut (21 decembrie 2026, `v2-faza-6-7-factura-inchidere`), migrarea 0023 (doar trigger-ul, fără schimbare de
+schemă):** `motivAfisat` (`src/stoc/motiv.ts`) schimbă cuvântul doar la afișare, deci și pe mișcările vechi, în
+aplicație și în Excelul de evidență. „⋯” › „Redeschide șantierul” › panoul „Sigur redeschizi …?”. Hotărât de noi:
+browserul trimite închiderea pe care o vedea omul, deci o cerere întârziată nu redeschide un șantier închis din nou, iar
+prima închidere, ajunsă a doua oară după redeschidere, nu-l închide la loc; fără bifă, fiindcă nu se pierde nimic.
+Setarea (`app.redeschide_santier`) numește firma și șantierul și lasă doar `inchis_la` să se golească. Testele pe bază
+(`tests/redeschidere-server.test.ts`) n-au rulat aici (fără Postgres), ci în CI.
+
 ## Faza 8: listele de prețuri de mână, și rafinăria (D24, D25)
 
 Azi doar lista Conlit se schimbă din Setări; restul listelor sunt în cod (importate static), iar motorul le citește

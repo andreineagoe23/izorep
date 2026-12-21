@@ -459,6 +459,25 @@ export function inchideSantier(id: string, inventar: RestNumarat[], nume?: (chei
   return null;
 }
 
+/**
+ * Redeschide un santier inchis (planul v2, D23). Miscarile inchiderii raman:
+ * materialul e unde a plecat, iar santierul porneste cu stocul gol.
+ */
+export function redeschideSantier(id: string): string | null {
+  const plan = citestePlanuri().find((p) => p.id === id);
+  if (!plan) return "Șantierul nu mai există.";
+  if (!plan.inchis) return null;
+  const planuri = citestePlanuri().map((p) => {
+    if (p.id !== id) return p;
+    const { inchis: _i, ...deschis } = p;
+    return deschis;
+  });
+  if (mod !== "server") return luc.scriePlanuri(planuri) ? null : "Browserul nu permite salvarea: șantierul a rămas închis.";
+  copie = { ...copie, planuri: clona(planuri) };
+  trimite(() => api(`/api/santiere/${enc(id)}/redeschide`, "POST", { inchis: plan.inchis }));
+  return null;
+}
+
 /* ------------------------------------------------------------- depozitul */
 
 export const citesteDepozit = (): dep.StareDepozit => (mod === "server" ? clona(copie.depozit) : dep.citesteDepozit());

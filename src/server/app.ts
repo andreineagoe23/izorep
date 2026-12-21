@@ -25,7 +25,7 @@ import { optiuniModelDinMediu, ruteModel, type OptiuniModel } from "./model.js";
 import { ruteCurs, type OptiuniCurs } from "./curs.js";
 import * as repo from "./repo.js";
 import { Refuz } from "./repo.js";
-import { inchideSantier } from "./inchidere.js";
+import { inchideSantier, redeschideSantier } from "./inchidere.js";
 import { ruteImportFirma } from "./import-firma.js";
 import { ruteFactura } from "./factura.js";
 import { DURATA_SESIUNE_MS, iesi, intra, omDinCookie, schimbaParola, type Om } from "./intrare.js";
@@ -444,6 +444,11 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
     const { inventar, ids, data } = InchidereZ.parse(await c.req.json());
     const scrise = await inTenant(c, (tx, ctx) => inchideSantier(tx, ctx, c.req.param("id"), inventar as never, ids, data));
     return c.json({ scrise });
+  });
+  // Faza 7 (D23): `inchis` e inchiderea pe care o vedea omul cand a apasat.
+  app.post("/api/santiere/:id/redeschide", async (c) => {
+    const { inchis } = z.object({ inchis: z.string().datetime() }).parse(await c.req.json());
+    return c.json({ scrise: await inTenant(c, (tx, ctx) => redeschideSantier(tx, ctx, c.req.param("id"), inchis)) });
   });
 
   app.post("/api/miscari", async (c) => {

@@ -268,7 +268,7 @@ export interface FormularInchidere {
   atentie: string[];
 }
 
-const NUME_PIERDERE: Record<Pierdere, string> = { pierdut: "Pierdut", furat: "Furat", reciclat: "Reciclat (deșeu)" };
+const NUME_PIERDERE: Record<Pierdere, string> = { pierdut: "Pierdut", furat: "Nejustificat", reciclat: "Reciclat (deșeu)" };
 
 /** Valoarea din select ↔ destinația: `depozit:<id>`, `furnizor:<nume>`, `pierdut` … */
 export const valoareDestinatie = (d: Destinatie): string =>
@@ -306,9 +306,9 @@ export function formularInchidere(f: FormularInchidere): string {
     <h2>Închide șantierul</h2>
     <form id="form-inchidere">
       <p class="hint">La sfârșitul lucrării, șeful de lucrare numără ce a rămas pe șantier. Scrie aici cât a găsit și unde pleacă
-        fiecare material: înapoi în depozit, pe alt șantier, înapoi la furnizor, sau dacă s-a pierdut, s-a furat ori merge la
+        fiecare material: înapoi în depozit, pe alt șantier, înapoi la furnizor, sau dacă s-a pierdut, lipsește nejustificat ori merge la
         reciclat. Diferența față de registru se scrie singură, ca diferență la inventar. Șantierul se închide doar când pe el
-        nu mai rămâne nimic; după aceea nu mai primește situații sau material.</p>
+        nu mai rămâne nimic; închis, nu mai primește situații sau material.</p>
       ${f.atentie.map((t) => `<p class="hint">${stare("De știut", "atentie")} ${esc(t)}</p>`).join("")}
       ${f.stoc.length
         ? tabel(["Material", "În registru", "Numărat", "Unde pleacă"], randuri, ["", "n", "n", ""])
@@ -316,7 +316,7 @@ export function formularInchidere(f: FormularInchidere): string {
       ${f.eroare ? `<p class="alerta" role="alert">${esc(f.eroare)}</p>` : ""}
       <div class="imp-formular-butoane">
         <button type="submit" class="primar">${f.confirma ? "Sigur închizi șantierul?" : "Închide șantierul"}</button>
-        ${f.confirma ? `<span class="hint">Apasă încă o dată. Închis, șantierul nu se mai deschide.</span>` : ""}
+        ${f.confirma ? `<span class="hint">Apasă încă o dată. Dacă mai e ceva de lucru după aceea, îl redeschizi din „⋯”, de sus.</span>` : ""}
       </div>
     </form>
   </section>`;
@@ -338,7 +338,7 @@ export function cardInchis(c: CifreInchidere): string {
   </tr>`);
   return `<section class="imp-card"><h2>Șantier închis pe ${esc(zi(c.inchis))}</h2>
     ${suma("Materialul a costat", c.cost)}
-    ${c.pierderi > 0 ? `<p class="hint">Din cost, ${eur(c.pierderi)} e material pierdut, furat, dus la reciclat sau lipsă la inventar.</p>` : ""}
+    ${c.pierderi > 0 ? `<p class="hint">Din cost, ${eur(c.pierderi)} e material pierdut, nejustificat, dus la reciclat sau lipsă la inventar.</p>` : ""}
     ${randuri.length ? tabel(["Material", "Venit", "Pus", "Înapoi sau mutat", "La furnizor", "Pierdut sau lipsă", "Cost"], randuri,
       ["", "n", "n", "n", "n", "n", "n"]) : ""}
   </section>`;

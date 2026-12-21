@@ -19,6 +19,7 @@
  */
 import { bani } from "../src/pricing/engine.js";
 import { denumireComanda } from "../src/stoc/produse.js";
+import { motivAfisat, notaAfisata } from "../src/stoc/motiv.js";
 import { esteAnulata, laFurnizor, pretMediu, type Miscare } from "../src/stoc/registru.js";
 import { CAPETE_EVIDENTA, randEvidenta, type Celula } from "./comanda-excel.js";
 
@@ -67,7 +68,7 @@ export function evidentaSantier(
       : m.tip === "consum" || m.tip === "ajustare" ? "" : alt ? `${intra ? "din" : "spre"} ${numeLoc(alt)}` : "";
     randuri.push([
       ...randEvidenta(m, proiect, semn, m.pret ? null : pretMediu(miscari, m.articol.cheie)),
-      tipMiscare(m, intra), undeE || null, (m.motiv ?? m.nota) || null,
+      tipMiscare(m, intra), undeE || null, (m.motiv ? motivAfisat(m.motiv) : notaAfisata(m.nota ?? "")) || null,
     ]);
     const s = sold.get(m.articol.cheie) ?? { m, adus: 0, consumat: 0, plecat: 0, ajustat: 0 };
     const q = Math.abs(m.cantitate);

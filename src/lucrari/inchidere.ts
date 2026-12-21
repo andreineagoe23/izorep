@@ -40,6 +40,7 @@ import {
 } from "../stoc/registru.js";
 import type { MaterialNecesar } from "../stoc/necesar.js";
 import { ajustariInventar } from "../stoc/inventar.js";
+import { motivAfisat } from "../stoc/motiv.js";
 import { comandatNesosit, type Comanda } from "../stoc/comenzi.js";
 import { eAprobata, randuriSituatie, type PlanSantier } from "./situatii.js";
 
@@ -175,7 +176,7 @@ export function miscariInchidere(inc: Inchidere, miscari: readonly Miscare[], id
           ...(pret !== null ? { pret: { valoare: Math.round(pret * 10000) / 10000 } } : {}),
         });
       } else {
-        out.push({ ...baza, tip: "ajustare", cantitate: -cantitate, spre: inc.santier, lucrareId: inc.santier, motiv: unde.fel, nota: `${nota}: ${unde.fel}` });
+        out.push({ ...baza, tip: "ajustare", cantitate: -cantitate, spre: inc.santier, lucrareId: inc.santier, motiv: unde.fel, nota: `${nota}: ${motivAfisat(unde.fel)}` });
       }
     }
   }

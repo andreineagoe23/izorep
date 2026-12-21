@@ -206,3 +206,25 @@ describe("factura fără comandă (planul v2, Faza 6)", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 });
+
+describe("redeschiderea șantierului (planul v2, Faza 7)", () => {
+  const INCHIS = "2026-11-01T00:00:00.000Z";
+
+  it("pe server: o singură cerere, cu închiderea văzută; mișcările rămân, iar situația nouă pleacă după ea", async () => {
+    date = { ...(date as object), planuri: [{ ...plan(), inchis: INCHIS }] };
+    const d = await import("../web/date.js");
+    await d.porneste();
+    const inainte = d.citesteDepozit().miscari;
+    expect(d.redeschideSantier("S-1")).toBeNull();
+    expect("inchis" in d.citestePlanuri()[0]!).toBe(false);
+    expect(d.citesteDepozit().miscari).toEqual(inainte);
+    // A doua apăsare: e deja deschis.
+    expect(d.redeschideSantier("S-1")).toBeNull();
+    expect(d.redeschideSantier("S-NU")).toBe("Șantierul nu mai există.");
+    d.salveazaSituatie("S-1", sit(1));
+    await d.reimprospateaza();
+    expect(cereri).toEqual(["POST /api/santiere/S-1/redeschide", "POST /api/santiere/S-1/situatii"]);
+    const corp = vi.mocked(fetch).mock.calls.find(([u]) => String(u).endsWith("/redeschide"))![1]!.body;
+    expect(JSON.parse(String(corp))).toEqual({ inchis: INCHIS });
+  });
+});
