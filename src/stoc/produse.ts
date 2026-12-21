@@ -85,6 +85,8 @@ export function articolDinDenumire(denumire: string): ArticolCitit | null {
   if ((m = t.match(/TABLA\s+INOX\D*?(\d[.,]\d{1,2})/))) {
     return { sistem: "tabla_inox", forma: "tabla", grosime_mm: nr(m[1]!), rand: null, laKg: true };
   }
+  // Jacheta de PVC („Folie PVC 350 MY”, Banda Tech, pe m²): lista de vânzare n-are grosimi, deci nici articolul (C-12).
+  if (/^FOLIE\s+PVC\b/.test(t)) return { sistem: "pvc", forma: "tabla", grosime_mm: null, rand: null };
   return null;
 }
 

@@ -14,7 +14,7 @@
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { articolDinDenumire } from "../src/stoc/produse.js";
+import { articolDinDenumire, kgPeMp } from "../src/stoc/produse.js";
 import { articolDin, cheieBaza } from "../src/stoc/registru.js";
 import { numeFurnizor, type PreturiFurnizori, type PretFurnizor } from "../src/stoc/preturi-furnizori.js";
 
@@ -69,6 +69,9 @@ kflex.worksheets[0]!.eachRow((r) => {
 });
 
 let dinEvidenta = 0;
+let abateri = 0;
+/** Toate facturile pe articol și furnizor, din 2017: din ele se vede prețul obișnuit. */
+const istoric = new Map<string, { cheie: string; p: PretFurnizor }[]>();
 for (const f of EVIDENTE) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(f);
@@ -78,19 +81,50 @@ for (const f of EVIDENTE) {
     if (!(d instanceof Date)) return;
     const data = d.toISOString().slice(0, 10);
     const furnizor = text(r.getCell(1).value);
-    if (data < DE_LA || !furnizor || furnizor === "null" || INTRE_FIRME.test(furnizor)) return;
-    const a = articolDinDenumire(text(r.getCell(5).value));
-    const lei = numar(r.getCell(8).value);
+    if (!furnizor || furnizor === "null" || INTRE_FIRME.test(furnizor)) return;
+    const den = text(r.getCell(5).value);
+    const a = articolDinDenumire(den);
+    let lei = numar(r.getCell(8).value);
     const curs = numar(r.getCell(9).value);
-    if (!a || lei === null || !umPotrivita(a.forma, a.laKg, text(r.getCell(7).value).toUpperCase())) return;
+    const um = text(r.getCell(7).value).toUpperCase();
+    // Inoxul vine pe foaie („TABLA INOX 0.4 X 1000 X 2000 · BUC”, Direct Line Inox): prețul foii
+    // împărțit la kilogramele ei (m² × kg pe m²) e prețul pe kg, ca pe comandă (C-34).
+    if (a?.laKg && lei !== null && um === "BUC") {
+      const f = den.toUpperCase().match(/(\d{3,4})\s*X\s*(\d{3,4})\s*$/);
+      const kg = kgPeMp(a);
+      lei = f && kg ? Math.round((lei / ((Number(f[1]) / 1000) * (Number(f[2]) / 1000) * kg)) * 100) / 100 : null;
+      if (!a || lei === null) return;
+    } else if (!a || lei === null || !umPotrivita(a.forma, a.laKg, um)) return;
     const doc = text(r.getCell(3).value);
     const [an, luna, zi] = data.split("-");
-    pune(cheieBaza(articolDin(a)), {
+    const cheie = cheieBaza(articolDin(a));
+    const p: PretFurnizor = {
       furnizor: numeFurnizor(furnizor), valoare: lei, moneda: "RON", data,
       sursa: `factura ${doc} din ${zi}.${luna}.${an}`, ...(curs ? { curs } : {}),
-    });
-    dinEvidenta++;
+    };
+    const k = `${cheie}|${p.furnizor}`;
+    istoric.set(k, [...(istoric.get(k) ?? []), { cheie, p }]);
   });
+}
+/**
+ * Ultima factură din 2025 încoace, fără abateri: un preț de peste 2,5 ori (sau sub
+ * o 2,5-ime din) mediana aceluiași articol la același furnizor e o greșeală de
+ * scriere sau altă unitate (C-13: „NMC PLACA 19 mm · 1 MP · 330 lei” pe 09.09.2026,
+ * lângă zeci de facturi de ~30 lei/m²). Cu mai puțin de trei facturi din ultimii
+ * doi ani nu se judecă.
+ */
+const ABATERE = 2.5;
+/** Prețurile urcă în ani (cochilia 60×60 la Isoline: 14 lei în 2018, 35 în 2026): mediana e pe ultimii doi ani. */
+const MEDIANA_DE_LA = "2024-01-01";
+for (const rand of istoric.values()) {
+  const v = rand.filter((x) => x.p.data >= MEDIANA_DE_LA).map((x) => x.p.valoare).sort((a, b) => a - b);
+  const mediana = v[Math.floor(v.length / 2)]!;
+  const bun = (x: number): boolean => v.length < 3 || (x <= mediana * ABATERE && x >= mediana / ABATERE);
+  // Două facturi în aceeași zi: ultima din evidență, ca înainte (sortarea e stabilă, deci întâi inversat).
+  const recente = rand.filter((x) => x.p.data >= DE_LA).reverse().sort((a, b) => b.p.data.localeCompare(a.p.data));
+  const ales = recente.find((x) => bun(x.p.valoare));
+  abateri += recente.filter((x) => !bun(x.p.valoare)).length;
+  if (ales) { pune(ales.cheie, ales.p); dinEvidenta++; }
 }
 
 for (const lista of Object.values(preturi)) lista.sort((a, b) => b.data.localeCompare(a.data) || a.furnizor.localeCompare(b.furnizor));
@@ -100,4 +134,4 @@ const iesire: PreturiFurnizori = {
   preturi: Object.fromEntries(Object.entries(preturi).sort(([a], [b]) => a.localeCompare(b))),
 };
 writeFileSync(new URL("../data/preturi-furnizori.json", import.meta.url), `${JSON.stringify(iesire, null, 1)}\n`);
-console.log(`K-Flex: ${dinKflex} randuri; evidenta: ${dinEvidenta} randuri; ${Object.keys(preturi).length} articole cu pret.`);
+console.log(`K-Flex: ${dinKflex} randuri; evidenta: ${dinEvidenta} preturi (${abateri} abateri lasate deoparte); ${Object.keys(preturi).length} articole cu pret.`);

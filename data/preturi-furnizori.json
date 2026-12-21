@@ -1,5 +1,5 @@
 {
- "generat": "2026-10-11",
+ "generat": "2026-12-21",
  "surse": [
   "lista K-Flex ST de la Banda Tech, 24.06.2026",
   "evidența de achiziții RADOIA și ISORAD, facturile din 2025-01-01"
@@ -37,19 +37,19 @@
   ],
   "elastomer|placa|19|-": [
    {
-    "furnizor": "Ravago Rom",
-    "valoare": 330,
-    "moneda": "RON",
-    "data": "2026-09-09",
-    "sursa": "factura 105007139 din 09.09.2026"
-   },
-   {
     "furnizor": "Banda Tech",
     "valoare": 30.914,
     "moneda": "RON",
     "data": "2026-08-28",
     "sursa": "factura 202617884 din 28.08.2026",
     "curs": 5.33
+   },
+   {
+    "furnizor": "Ravago Rom",
+    "valoare": 39.89875,
+    "moneda": "RON",
+    "data": "2025-12-16",
+    "sursa": "factura 105003317 din 16.12.2025"
    }
   ],
   "elastomer|placa|25|-": [
@@ -1393,6 +1393,34 @@
     "sursa": "lista K-Flex ST, 24.06.2026"
    }
   ],
+  "pvc|tabla|-|-": [
+   {
+    "furnizor": "Banda Tech",
+    "valoare": 15.96,
+    "moneda": "RON",
+    "data": "2026-09-09",
+    "sursa": "factura 202617973 din 09.09.2026",
+    "curs": 5.32
+   }
+  ],
+  "tabla_inox|tabla|0.4|-": [
+   {
+    "furnizor": "Direct Line Inox",
+    "valoare": 21.53,
+    "moneda": "RON",
+    "data": "2025-11-17",
+    "sursa": "factura 6443201 din 17.11.2025"
+   }
+  ],
+  "tabla_inox|tabla|0.5|-": [
+   {
+    "furnizor": "Direct Line Inox",
+    "valoare": 20.93,
+    "moneda": "RON",
+    "data": "2025-05-13",
+    "sursa": "factura 6424310 din 13.05.2025"
+   }
+  ],
   "tabla|tabla|0.6|-": [
    {
     "furnizor": "STEELMET Romania",
@@ -2056,11 +2084,11 @@
   "vata_minerala|tub|50|54": [
    {
     "furnizor": "Isoline",
-    "valoare": 286.74,
+    "valoare": 20.4336,
     "moneda": "RON",
-    "data": "2026-06-19",
-    "sursa": "factura 202627094 din 19.06.2026",
-    "curs": 5.31
+    "data": "2025-10-10",
+    "sursa": "factura 202525416 din 10.10.2025",
+    "curs": 5.16
    }
   ],
   "vata_minerala|tub|50|60": [

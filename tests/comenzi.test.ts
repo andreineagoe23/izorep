@@ -42,6 +42,7 @@ describe("denumirile furnizorilor, din evidența firmei", () => {
     ["TABLA AL. 0,8*1000", "tabla", "tabla", 0.8, null, undefined],
     ["BANDA ALUMINIU 0.8X1000 MM EN AW 1050 H24", "tabla", "tabla", 0.8, null, undefined],
     ["TABLA INOX 0.4 X 1000 X 2000", "tabla_inox", "tabla", 0.4, null, undefined],
+    ["Folie PVC 350 MY", "pvc", "tabla", null, null, undefined],
   ])("%s", (den, sistem, forma, g, rand, marca) => {
     expect(articolDinDenumire(den)).toMatchObject({ sistem, forma, grosime_mm: g, rand, ...(marca ? { marca } : {}) });
   });
@@ -102,6 +103,25 @@ describe("recepția: avizul CS 20261262, apoi factura CS 202627295", () => {
     const intrari = intrariDinReceptie({ comanda: trimisa, document: aviz, linii: [{ linie: "L1", cantitate: 100 }] }, id, "2026-07-17T08:00:00.000Z");
     expect(stareComanda(trimisa, intrari)).toBe("partial");
     expect(primitPeLinii(trimisa, intrari).get("L1")).toBe(100);
+  });
+
+  it("C-26: aceeași factură pe două avize: transportul intră o singură dată", () => {
+    const c = comanda({ trimisa: "2026-07-13T10:40:00.000Z" });
+    const a1 = intrariDinReceptie({ comanda: c, document: { ...aviz, numar: "A1" }, linii: [{ linie: "L1", cantitate: 200 }] }, id, "2026-07-17T08:00:00.000Z");
+    const a2 = intrariDinReceptie({ comanda: c, document: { ...aviz, numar: "A2" }, linii: [{ linie: "L1", cantitate: 150 }] }, id, "2026-07-18T08:00:00.000Z");
+    const f = (numar: string) => ({
+      document: { tip: "factura" as const, serie: "CS", numar, data: "2026-07-20" }, curs: 5, transport: { valoare: 100, moneda: "RON" as const },
+      preturi: { L1: { valoare: 40, moneda: "RON" as const } },
+    });
+    const f1 = inlocuiesteCuFactura(c, [...a1, ...a2], "A1", f("777"), id, "2026-07-20T08:00:00.000Z");
+    // 40 lei / 5 = 8 €, plus 100 lei / 5 = 20 € transport pe 200 ml = 0,10 €/ml.
+    expect(f1[1]!.pret?.valoare).toBeCloseTo(8.1, 4);
+    // Același număr, scris altfel („0777”): factura e deja trecută, transportul nu se mai adaugă.
+    const f2 = inlocuiesteCuFactura(c, [...a1, ...a2, ...f1], "A2", f("0777"), id, "2026-07-20T09:00:00.000Z");
+    expect(f2[1]!.pret?.valoare).toBeCloseTo(8, 4);
+    // Altă factură pe al doilea aviz: transportul ei e al ei.
+    const f3 = inlocuiesteCuFactura(c, [...a1, ...a2, ...f1], "A2", f("778"), id, "2026-07-20T09:00:00.000Z");
+    expect(f3[1]!.pret?.valoare).toBeCloseTo(8 + 20 / 150, 4);
   });
 
   it("factura înlocuiește avizul: storno + intrare cu prețul ei; 39,7719 lei / 5,31 = 7,49 €", () => {
