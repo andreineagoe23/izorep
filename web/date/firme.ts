@@ -8,8 +8,12 @@
  * în pagină (284: 236 × 43 pt, 118: 152 × 68 pt).
  */
 export const FIRME = [
-  { id: "radoia", denumire: "RADOIA ISOLIRUNG SRL", scurt: "RADOIA", serieOferta: "RAD", logo: { fisier: "logo-radoia.jpg", latime: 315, inaltime: 58 } },
-  { id: "isorad", denumire: "R&F ISORAD SYSTEM SRL", scurt: "ISORAD", serieOferta: "ISO", logo: { fisier: "logo-isorad.jpg", latime: 203, inaltime: 91 } },
+  { id: "radoia", denumire: "RADOIA ISOLIRUNG SRL", scurt: "RADOIA", serieOferta: "RAD", logo: { fisier: "logo-radoia.jpg", latime: 315, inaltime: 58 },
+    // De pe situația lor tipărită (poza 2, 21 decembrie 2026).
+    date: ["RADOIA ISOLIRUNG SRL | Com. Păltiniș nr. 185 | 327295, Caraș-Severin", "J1997000088118, CUI RO 9359459 | Tel : 0255 511 868 | E-mail: office@radoiaisolirung.eu"] },
+  { id: "isorad", denumire: "R&F ISORAD SYSTEM SRL", scurt: "ISORAD", serieOferta: "ISO", logo: { fisier: "logo-isorad.jpg", latime: 203, inaltime: 91 },
+    // Adresa și CUI-ul ISORAD nu le avem (întrebarea 67): pe antet stă doar denumirea.
+    date: ["R&F ISORAD SYSTEM SRL"] },
 ] as const;
 
 export type IdFirma = (typeof FIRME)[number]["id"];
@@ -45,3 +49,7 @@ export type LogoFirma = (typeof FIRME)[number]["logo"];
 /** Logo-ul firmei de pe antet, după denumire (antetul ofertei ține denumirea). */
 export const logoFirmei = (denumire: string): LogoFirma | null =>
   FIRME.find((f) => f.denumire === denumire)?.logo ?? null;
+
+/** Rândurile de sub logo din antetul situațiilor; firmă necunoscută: denumirea ei. */
+export const dateFirmei = (denumire: string): readonly string[] =>
+  FIRME.find((f) => f.denumire === denumire)?.date ?? [denumire];

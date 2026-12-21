@@ -61,6 +61,9 @@ Ecran nou: creezi fișierul în `web/ecrane/`, îl adaugi în `ECRANE` din `main
 - **Situația**: sub fiecare poziție cu cantitate stă `randSub` (`web/situatie-vizual.ts`), cu locul și avertismentele; la
   tastă se reîmprospătează doar el (`reimprospateazaSub`). Orice completare în masă nouă se pune în stiva `completari`,
   ca să aibă „Anulează”. Prețul din poze: `web/pret-rand-vizual.ts`.
+- **Descărcarea situației**: „Situația în Excel / PDF” cât nu e aprobată (fără prețuri), „Recepția în Excel / PDF” după.
+  Amândouă din `documentSituatie` (`web/document-situatie.ts`): o schimbare de format se face acolo sau în
+  `src/lucrari/format-situatie.ts`, nu în scriitorul unui singur fișier. PDF-ul poartă data situației, nu ora clicului.
 - **Comenzi, „Am primit o factură”** (`web/ecrane/factura-directa.ts`, `web/factura-vizual.ts`); ce e scris se ține în
   `sessionStorage`; citirea documentelor e comună cu recepția (`web/citire-document.ts`).
 - **Redeschiderea**: `#/lucrari/<id>/redeschide`, `panouRedeschidere` (`web/confirmare.ts`), fără bifă. Motivele

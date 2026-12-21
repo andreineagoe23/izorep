@@ -294,8 +294,8 @@ Nu se pot face fără voi. Aplicația merge și fără ele, cu varianta scrisă 
 
 Ce ne trebuie de la voi:
 
-57. ★ **Formatul situației de lucrări** (D16, D18): un model gol și unul completat, în Excel, cum îl trimiteți azi
-    (poza 2). Până vine, situația iese în formatul nostru, fără coloana „Aprobat”, cu locul pe fiecare poziție.
+57. ✅ **Formatul situației de lucrări** (D16, D18): am primit poza cu pagina 2 din 3. Situația și recepția ies acum
+    așa, în Excel și în PDF. Ce nu se vede în poză e la 65–69.
 
 58. ★ **Prețurile pentru rafinărie** (D24): lista sau fișierul, pe materiale și grosimi. Până vin, cererile de
     rafinărie nu au tip de ofertă în aplicație.
@@ -318,6 +318,34 @@ Ce am hotărât noi; bifați doar ce vreți altfel:
 
 64. **Șantierul redeschis** (D23): materialul mutat la închidere rămâne unde a plecat, iar șantierul pornește cu
     stocul gol. [ ] e bine  [ ] altfel: ……………
+
+Despre formatul situației (din poza primită):
+
+65. ★ **Paginile 1 și 3** ale aceleiași situații: ce scrie la început (titlul, beneficiarul, contractul) și la sfârșit
+    (totalurile, discountul, garanția, semnăturile). Trimiteți-ne o situație întreagă, cel mai bine în Excel. Până
+    atunci, titlul, totalurile și semnăturile sunt ca în ofertă.
+
+66. ★ **Prețurile pe situația pentru aprobare.** În poză sunt prețuri; la întâlnire ați spus că șeful de lucrări
+    primește situația fără bani. Aplicația scoate situația pentru aprobare fără prețuri și recepția cu prețuri.
+    [ ] e bine  [ ] prețuri pe amândouă
+
+67. **Antetul ISORAD.** Pentru RADOIA am luat adresa, CUI-ul, telefonul și emailul din poză. Pentru R&F ISORAD SYSTEM
+    ne trebuie aceleași date: adresa ……………  J ……………  CUI ……………  telefon ……………  email ……………
+
+68. **„Izolatii conducte inox cu vata minerala…”** Aplicația scrie „Izolatii conducte cu vata minerala…”, fără
+    materialul țevii. [ ] e bine  [ ] trebuie scris și „inox”, „oțel”, „cupru”
+
+69. **Executat înainte și cumulat.** În poză nu apar, deci în Excel sunt pe foaia a doua, „Cumulat”, iar în PDF nu
+    sunt (recepția are doar totalul cumulat, de la a doua situație). [ ] e bine  [ ] trebuie și în PDF
+
+Despre prețuri:
+
+70. ★ **Tabla de aluminiu la diametre mari** (de la ø600, industrial ø610, până la ø710): în lista voastră are prețuri,
+    dar aplicația nu le aplică azi, iar pozițiile rămân fără preț. Le pornim?
+    [ ] da, prețurile din listă sunt bune  [ ] nu, la diametrele astea punem noi prețul
+
+71. ★ **Manșeta pe vată cu tablă**: aplicația ia doar prețul vatei, fără tablă (exemplu: ø168, 8,84 €).
+    [ ] e bine  [ ] se adaugă și tabla  [ ] alt preț: ……………
 
 ## K. Pentru noi, nu pentru firmă
 

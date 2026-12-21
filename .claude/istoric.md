@@ -48,18 +48,21 @@ paralel, probat pe Render. Fazele 4, 5, 6–7 și 8 lucrate de patru agenți, fi
 | `bc783b8` | Faza 0: întrebările 57–64, testul lui `schimbatDeOm`, împărțirea fazelor 4–8 |
 | `c219b37` | două greșeli găsite pe Render: recitirea de model pierdea diametrul păstrat (D9); cererea doar deschisă se salva din nou și îi dădea 409 colegului |
 | `7ec6193` | Faza 4: Beneficiari, cu dosare (0021) |
-| `d8d9f77` | Faza 5: situațiile, fără formatul din poza 2 și PDF (0022) |
+| `d8d9f77` | Faza 5: situațiile (0022) |
 | `11a333d`, `7b7853f` | Fazele 6 și 7: factura fără comandă; „Nejustificat”, „Redeschide șantierul” (0023) |
 | `e076050`, `f76dfee` | Faza 8: listele de prețuri de mână, rafinăria |
 | unirile | snapshot-urile 0022 și 0023 refăcute în lanț; „Generată la” din ofertă are doar ziua: cu ora clicului, aceeași ofertă intra de două ori în dosar |
+| (ultimul) | situația și recepția în formatul firmei (poza 2, primită azi), Excel și PDF; întrebările 65–71 |
 
 ### Verificat
 
-- Typecheck, build, 947 de teste (115 sărite: baza și fișierele lipsă); `drizzle-kit check` și `generate`: nimic de migrat.
+- Typecheck, build, 953 de teste (115 sărite: baza și fișierele lipsă); `drizzle-kit check` și `generate`: nimic de migrat.
 - **Fazele 1–3 pe Render**, cu modelul real și două sesiuni, pe lucrarea „TEST FAZE 1-3”, ștearsă după (detaliile în
   `docs/plan-v2.md`).
 - Fazele 4–8 în browser, pe build, cu un API **simulat în memorie**: TRANSAVIA de la cerere la redeschidere; 15 ecrane la
   390 px (ambele teme), 768 px (deschis) și 1440 px (închis): zero erori, zero derulare laterală.
+- Formatul situației: PDF-ul privit lângă poza firmei, aceleași cifre; descărcate din browser pe TRANSAVIA, cu regulile de
+  securitate ale serverului (CSP); descărcate de două ori, o singură copie în dosar.
 
 ### Neverificat
 
@@ -72,7 +75,7 @@ paralel, probat pe Render. Fazele 4, 5, 6–7 și 8 lucrate de patru agenți, fi
 
 1. PR-ul spre `main`: CI verde, citit, apoi unit (publică pe Render).
 2. După publicare, o singură dată: `npm run dosare`, apoi `npm run dosare -- --scrie`, pentru ofertele vechi.
-3. Faza 9 (anularea), Faza 10 (proba finală). Faza 5, punctul 2, când vine poza 2.
+3. Faza 9 (anularea), Faza 10 (proba finală). Răspunsurile firmei la întrebările 65–71 din `intrebari-firma-3.md`.
 
 ### De hotărât de oameni
 

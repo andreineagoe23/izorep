@@ -229,14 +229,17 @@ describe("situațiile de lucrări", () => {
     const pus = [{ cheie: articol.cheie, articol, cantitate: 51.2 }];
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await registruSituatie({ ...p0, situatii: [s] }, s, "receptie", pus));
-    const ws = wb.worksheets[0]!;
-    expect(String(ws.getCell("A1").value)).toContain("SITUATIE DE LUCRARI NR. 1");
-    expect(String(ws.getCell("A1").value)).toContain("RECEPTIE");
-    expect(String(ws.getCell("A8").value)).toContain("03.10.2026");
-    expect(ws.getCell("E10").value).toBe(p0.pozitii[0]!.pretUnitar);
-    expect(ws.getCell("G10").value).toBe(50);
-    expect(ws.getCell("I10").value).toBe(1284);
-    expect([ws.getCell("K9").value, ws.getCell("K10").value]).toEqual(["Unde s-a executat", "etajul 1"]);
+    const texte: string[] = [];
+    wb.worksheets[0]!.eachRow((r) => r.eachCell((c) => { if (typeof c.value === "string") texte.push(c.value); }));
+    expect(texte).toContain("SITUATIE DE LUCRARI NR. 1 / 01.10.2026 - RECEPTIE");
+    expect(texte).toContain("Aprobată de beneficiar pe 03.10.2026");
+    expect(texte).toContain("etajul 1");
+    // Pozițiile ofertei una câte una, cu prețul, cumulatul și locul: foaia „Cumulat”.
+    const ws = wb.getWorksheet("Cumulat")!;
+    expect(ws.getCell("H4").value).toBe(p0.pozitii[0]!.pretUnitar);
+    expect(ws.getCell("F4").value).toBe(50);
+    expect(ws.getCell("I4").value).toBe(1284);
+    expect([ws.getCell("K3").value, ws.getCell("K4").value]).toEqual(["Unde s-a executat", "etajul 1"]);
     const wc = wb.getWorksheet("Consum")!;
     expect(String(wc.getCell("A4").value)).toContain("Vată minerală 50 mm");
     expect(wc.getCell("B4").value).toBe(51.2);
@@ -247,20 +250,23 @@ describe("situațiile de lucrări", () => {
     const s = { ...situatieNoua(p0, "a", "2026-10-01T12:00:00.000Z"), cantitati: { 1: 50 }, locuri: { 1: "centrală" } };
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await registruSituatie({ ...p0, situatii: [s] }, s, "aprobare"));
-    const ws = wb.worksheets[0]!;
-    expect(String(ws.getCell("A1").value)).toContain("SPRE APROBARE");
-    expect(ws.getRow(9).values).not.toContain("Aprobat");
-    expect(ws.getCell("H9").value).toBe("Unde s-a executat");
-    expect(ws.getCell("H10").value).toBe("centrală");
-    expect(ws.getCell("F10").value).toBe(50);
-    const pozitii = p0.pozitii.filter((x) => s.cantitati[x.nr as 1]);
-    expect(ws.rowCount).toBeGreaterThanOrEqual(10 + pozitii.length - 1);
-    // Nicio celulă cu prețul unitar sau cu valoarea, oriunde pe foaie.
+    const texte: string[] = [];
     const numere: number[] = [];
-    ws.eachRow((r) => r.eachCell((c) => { if (typeof c.value === "number") numere.push(c.value); }));
+    // Nicio celulă cu prețul unitar sau cu valoarea, pe nicio foaie.
+    for (const ws of wb.worksheets) ws.eachRow((r) => r.eachCell((c) => {
+      if (typeof c.value === "number") numere.push(c.value);
+      if (typeof c.value === "string") texte.push(c.value);
+    }));
+    expect(texte.some((t) => t.includes("SPRE APROBARE"))).toBe(true);
+    expect(texte.some((t) => /^Aprobat$|pret|preț|valoare|TOTAL|Euro/i.test(t))).toBe(false);
+    expect(texte).toContain("centrală");
+    expect(numere).toContain(50);
     expect(numere).not.toContain(p0.pozitii[0]!.pretUnitar);
     expect(numere).not.toContain(1284);
-    expect(wb.worksheets).toHaveLength(1);
+    const cumulat = wb.getWorksheet("Cumulat")!;
+    expect(cumulat.getCell("F4").value).toBe(50);
+    expect(cumulat.getCell("H4").value).toBe("centrală");
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Situatia 1", "Cumulat"]);
   });
 });
 

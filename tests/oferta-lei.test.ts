@@ -147,15 +147,18 @@ describe("TRANSAVIA în lei, la 4,9771", () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await registruSituatie(cuSituatie, toata, "receptie"));
     const ws = wb.worksheets[0]!;
-    const cap = ws.getRow(9).values as unknown[];
-    expect(cap).toContain("Preț unitar lei");
-    expect(cap).toContain("Valoare cumulată lei");
-    expect(String(ws.getCell("A6").value)).toContain("cursul ofertei de 4,9771 lei/euro din 21.12.2026");
-    // Prima poziție: prețul unitar în lei la cursul ofertei, ca în ofertă.
-    expect(ws.getCell("E10").value).toBe(bani(p.pozitii[0]!.pretUnitar * CURS));
+    const texte: string[] = [];
     let deFacturat: unknown = null;
-    ws.eachRow((r) => { if (r.getCell(1).value === "TOTAL DE FACTURAT (fara TVA)") deFacturat = r.getCell(10).value; });
+    ws.eachRow((r) => {
+      r.eachCell((c) => { if (typeof c.value === "string") texte.push(c.value); });
+      if (r.getCell(1).value === "TOTAL DE FACTURAT (fara TVA)") deFacturat = r.getCell(6).value;
+    });
+    expect(texte).toContain("Pret unitar Lei /elem");
+    expect(texte.some((t) => t.includes("Euro"))).toBe(false);
+    expect(texte.some((t) => t.includes("cursul ofertei de 4,9771 lei/euro din 21.12.2026"))).toBe(true);
     expect(deFacturat).toBe(456584.98);
+    // Prima poziție: prețul unitar în lei la cursul ofertei, ca în ofertă.
+    expect(wb.getWorksheet("Cumulat")!.getCell("H4").value).toBe(bani(p.pozitii[0]!.pretUnitar * CURS));
   });
 
   cuClienti("un plan fără monedă (de dinainte) rămâne în euro", async () => {
@@ -165,7 +168,7 @@ describe("TRANSAVIA în lei, la 4,9771", () => {
     const toata = { ...situatieNoua(p, "a", "x"), cantitati: Object.fromEntries(p.pozitii.map((x) => [x.nr, x.cantitate])) };
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await registruSituatie({ ...p, situatii: [toata] }, toata, "receptie"));
-    expect(wb.worksheets[0]!.getRow(9).values as unknown[]).toContain("Preț unitar €");
+    expect(wb.getWorksheet("Cumulat")!.getRow(3).values as unknown[]).toContain("Pret unitar Euro");
   });
 });
 

@@ -10,7 +10,7 @@ Pe `v2-fazele-4-8`, nepublicat. Migrările 0021, 0022, 0023. Hotărârile fiecă
 | Faza | Acum |
 |---|---|
 | 4 (D1–D4, D10) | meniul are „Beneficiari”: firmă › beneficiar › dosar pe lucrare, făcut la salvarea ofertei; oferta, situația, recepția și comanda descărcate intră în dosar cu aceiași octeți, o dată pe amprentă; fișierele omului, unirea a doi beneficiari |
-| 5 (D16–D21) | locul execuției pe poziție, materialul față de executat la tastă, piesele din poze pe tot tabelul de echivalență, prețul pe rând, „Anulează” la completările în masă. „Preț dublu” se citește și dublează, dar e notă, nu bifă. Lipsesc formatul din poza 2 și PDF-ul |
+| 5 (D16–D21) | locul execuției pe poziție, materialul față de executat la tastă, piesele din poze pe tot tabelul de echivalență, prețul pe rând, „Anulează” la completările în masă. „Preț dublu” se citește și dublează, dar e notă, nu bifă. Situația și recepția ies în formatul firmei (poza 2: loc › tipul izolației › diametru), în Excel și în PDF; foaia „Cumulat” ține ce nu e în formatul lor |
 | 6 (D15) | „Am primit o factură” pe Comenzi: comanda, recepția și documentul într-o tranzacție |
 | 7 (D22, D23) | „Nejustificat” doar la afișare (cheia rămâne `furat`); „⋯” › „Redeschide șantierul” |
 | 8 (D24, D25) | listele de prețuri se scriu în Setări, cu versiuni; rafinăria pornește din altă listă. Fișierele sunt lista de pornire până la prima schimbare a firmei; planul șantierului ia prețurile din oferta salvată |

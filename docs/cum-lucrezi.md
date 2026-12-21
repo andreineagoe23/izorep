@@ -94,11 +94,11 @@ Fila **Situații**:
 
 1. **Situație nouă**: scrii cât s-a executat în perioadă (**Tot restul** pune ce a mai rămas).
    **Salvează**.
-2. **Descarcă pentru aprobare**: situația **fără prețuri**, pentru șeful de lucrări al clientului.
+2. **Situația în Excel** sau **Situația în PDF**: situația **fără prețuri**, pentru șeful de lucrări al clientului.
    O trimiți și apeși **Am trimis-o**.
 3. Când o aprobă: **A aprobat-o**. Unde a tăiat din cantități, schimbi cifra, apoi **Aprobă**.
    Abia acum materialul pus se scade de pe șantier.
-4. **Descarcă recepția**: aceeași situație, **cu prețuri** și cu materialul pus.
+4. **Recepția în Excel** sau **Recepția în PDF**: aceeași situație, **cu prețuri** și cu materialul pus.
 
 Situația următoare se face după ce cea de dinainte e aprobată. Ce s-a cerut în plus pe
 șantier se adaugă în formular, la **Adaugă o lucrare care nu e în ofertă**.

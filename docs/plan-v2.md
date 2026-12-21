@@ -46,7 +46,7 @@
 
 | Ce | Pentru | Blochează |
 |---|---|---|
-| **Poza 2**: situația în formatul lor, ideal și un exemplu completat | D16, D18 (Faza 5, partea cu formatul) | doar formatul Excel / PDF; restul Fazei 5 merge |
+| ~~**Poza 2**: situația în formatul lor~~: primită pe 21 decembrie, pagina 2 din 3. Mai trebuie paginile 1 și 3 (întrebarea 65) | D16, D18 | nimic: titlul, totalurile și semnăturile sunt ale noastre |
 | Poza 1 (rândul de tubulatură rectangulară) | D7 | nu: reproducem din descriere; cu poza, mai sigur |
 | Prețurile rafinăriei (lista sau fișierul) | D24 | doar datele; ecranul de editare vine în Faza 8 |
 | Cardul pe Render, pentru Starter | D14 | prima deschidere din zi rămâne lentă până atunci |
@@ -299,7 +299,7 @@ depozitul central n-are lucrare, deci doar se descarcă; pe linkul demo rămâne
 2. **Formatul nou** (D16, D18): Excelul pentru aprobare fără coloana „Aprobat”, în formatul din poza 2, și același
    conținut în **PDF**. Aprobarea cu cantitățile tăiate rămâne în aplicație („A aprobat-o”), doar nu mai e în fișier.
    PDF-ul se face în browser, cu o bibliotecă încărcată doar la descărcare (ca ExcelJS) și cu un font cu diacritice.
-   Recepția: Excel și PDF, cu prețuri. **Așteaptă poza 2**; până vine, punctele 1, 3–5.
+   Recepția: Excel și PDF, cu prețuri. Poza 2 a venit pe 21 decembrie.
 3. **Materialul față de executat** (D17), sub caseta cantității, la tastă: din planul pozițiilor și din materialul
    venit pe șantier (`consumDinSituatie`, `stocSantier`):
    - executatul cere mai mult material decât a venit: „Pentru 60 m trebuie 60 m de vată ø60; pe șantier au venit 50 m.”;
@@ -317,14 +317,19 @@ depozitul central n-are lucrare, deci doar se descarcă; pe linkul demo rămâne
 5. **„Tot restul” se anulează** (D21): după el, „Anulează” pune la loc ce era scris în casete; la fel la orice
    completare în masă din formularul situației.
 
-Gata când: o situație cu locuri scrise iese în Excel și PDF ca poza 2 (după ce vine), avertismentele apar pe TRANSAVIA
+Gata când: o situație cu locuri scrise iese în Excel și PDF ca poza 2, avertismentele apar pe TRANSAVIA
 la 40 din 50 și la 60 din 50, o pagină de carnet cu manșete și vane ajunge în situație cu prețul pe rând.
 
 **Făcut (21 decembrie 2026, `v2-faza-5-situatii`), în cod și în teste:** punctele 1, 3, 4 și 5; din punctul 2, Excelul
 pentru aprobare fără „Aprobat”, cu „Unde s-a executat” (și la recepție). Migrarea 0022. Cazurile 40 din 50 și 60 din
 50 pe TRANSAVIA: `tests/material-situatie.test.ts`; pagina cu manșete și vane: `tests/poze-pret.test.ts`.
-**Rămâne:** formatul din poza 2 și PDF-ul (tot Excelul se scrie în `web/situatie.ts`, deci acolo se schimbă);
-`compara-poze` cu promptul nou, înainte de publicare; testele pe bază (scrise în `tests/server.test.ts`, nerulate pe
+**Formatul din poza 2 și PDF-ul (tot 21 decembrie, `v2-fazele-4-8`):** `src/lucrari/format-situatie.ts` grupează pe loc,
+tipul izolației și diametru (din amprentă), `web/document-situatie.ts` ține textele și coloanele, `web/situatie.ts`
+scrie Excelul, `web/situatie-pdf.ts` PDF-ul (pdfmake cu Roboto, încărcat doar la descărcare). Pagina din poză e test:
+`tests/format-situatie.test.ts`. Hotărâte de noi: aprobarea rămâne fără prețuri; poziția fără loc scris ia capitolul
+cererii, altfel „Fără loc precizat”; aceeași piesă la același preț e un singur rând; ce n-are diametru are tabel cu
+denumirea; executat înainte și cumulat stau pe foaia „Cumulat” (în PDF nu). Întrebările 65–69.
+**Rămâne:** `compara-poze` cu promptul nou, înainte de publicare; testele pe bază (scrise în `tests/server.test.ts`, nerulate pe
 laptopul fără Postgres); browserul, 390 / 1440 px, ambele teme; fișierele deschise în Excel.
 Hotărâte de noi: „preț dublu” scris pe foaie se citește în continuare și dublează prețul ofertei din poze, dar nu mai
 e coloană, ci o notă pe rând, cu „Nu e dublu”; coloana „Preț” e doar la pozele pentru situație, în euro; un rând din

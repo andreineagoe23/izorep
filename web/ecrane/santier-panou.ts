@@ -21,6 +21,8 @@ import { alegereNoua, aplicaComanda, ecranComanda, schimbaAlegerea, type Alegere
 import { cardNecesar, cifra } from "../stoc-vizual.js";
 import { descarcaInDosar } from "../pastrare.js";
 import { numeSituatie, registruSituatie, type FelSituatie } from "../situatie.js";
+import { MIME_PDF, pdfSituatie } from "../situatie-pdf.js";
+import { logoPentru } from "../logo.js";
 import { preiaSituatie } from "../predare.js";
 import { citesteInceputa, refaPePlan, tineSituatia, uitaSituatia } from "../situatie-local.js";
 import { pastreazaCursorul, numarScris } from "../celula.js";
@@ -256,23 +258,24 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       const ultima = i === p.situatii.length - 1;
       const st = stareSituatie(s);
       const id = esc(s.id);
-      const descarca = (fel: FelSituatie, text: string, cls = "secundar") =>
-        `<button type="button" class="${cls}" data-act="descarca" data-fel="${fel}" data-id="${id}">${text}</button>`;
+      // Același document, în două forme: Excel ca să se poată lucra pe el, PDF ca să plece la client.
+      const descarca = (fel: FelSituatie, text: string) => (["xlsx", "pdf"] as const).map((f) =>
+        `<button type="button" class="secundar" data-act="descarca" data-fel="${fel}" data-format="${f}" data-id="${id}">${text} în ${f === "pdf" ? "PDF" : "Excel"}</button>`).join("");
       const zile = s.trimisa ? Math.floor((azi - new Date(s.trimisa).getTime()) / 86_400_000) : 0;
       const starea = st === "aprobata"
         ? `${stare("aprobată", "ok")}${s.aprobata ? `<br><span class="hint" style="white-space:nowrap">pe ${esc(zi(s.aprobata))}</span>` : ""}`
         : st === "trimisa"
           ? `${stare("așteaptă aprobarea", "atentie")}<br><span class="hint" style="white-space:nowrap">trimisă pe ${esc(zi(s.trimisa!))}${zile >= 1 ? `, de ${zile === 1 ? "o zi" : `${zile} zile`}` : ""}</span>`
           : stare("de trimis la client", "atentie");
-      const pasi = p.inchis ? [descarca(st === "aprobata" ? "receptie" : "aprobare", "Descarcă")]
+      const pasi = p.inchis ? [descarca(st === "aprobata" ? "receptie" : "aprobare", st === "aprobata" ? "Recepția" : "Situația")]
         : st === "de_trimis" ? [
-          descarca("aprobare", "Descarcă pentru aprobare"),
+          descarca("aprobare", "Situația"),
           `<button type="button" class="primar" data-act="trimisa" data-id="${id}">Am trimis-o</button>`,
           `<button type="button" class="secundar" data-act="modifica" data-id="${id}">Modifică</button>`,
         ] : st === "trimisa" ? [
           `<button type="button" class="primar" data-act="aproba" data-id="${id}">A aprobat-o</button>`,
-          descarca("aprobare", "Descarcă pentru aprobare"),
-        ] : [descarca("receptie", "Descarcă recepția")];
+          descarca("aprobare", "Situația"),
+        ] : [descarca("receptie", "Recepția")];
       if (ultima && !p.inchis) pasi.push(`<button type="button" class="legatura pericol" data-act="scoate-situatie">Șterge</button>`);
       const pus = st === "aprobata" ? consumSituatie(miscari, s.id) : [];
       const material = pus.length === 0 ? "" : `<br><span class="hint">Material pus: ${pus.map((m) =>
@@ -680,8 +683,13 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         if (!p || !s) return;
         const fel: FelSituatie = b.dataset["fel"] === "aprobare" ? "aprobare" : "receptie";
         const pus = fel === "receptie" ? consumSituatie(citesteDepozit().miscari, s.id) : [];
-        void registruSituatie(p, s, fel, pus).then((buf) =>
-          descarcaInDosar(buf, numeSituatie(p, s, fel), { lucrare: { santier: p.id }, fel: fel === "aprobare" ? "situatie" : "receptie", document: s.id }));
+        const pdf = b.dataset["format"] === "pdf";
+        void (async () => {
+          const logo = await logoPentru(p.firma);
+          const buf = pdf ? await pdfSituatie(p, s, fel, logo) : await registruSituatie(p, s, fel, pus, logo);
+          await descarcaInDosar(buf, numeSituatie(p, s, fel, pdf ? "pdf" : "xlsx"),
+            { lucrare: { santier: p.id }, fel: fel === "aprobare" ? "situatie" : "receptie", document: s.id }, ...(pdf ? [MIME_PDF] : []));
+        })();
         return;
       }
       case "arata-gata": desfacut = !desfacut; break;
@@ -827,7 +835,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     } else {
       const r = salveazaSituatie(p.id, inLucru);
       if ("eroare" in r) { eroare = r.eroare; deseneaza(); return; }
-      info = `Situația nr. ${nr} e salvată. Descarc-o pentru aprobare, trimite-o clientului, apoi apasă „Am trimis-o”.`;
+      info = `Situația nr. ${nr} e salvată. Descarc-o, trimite-o clientului, apoi apasă „Am trimis-o”.`;
       uitaSituatia(p.id);
     }
     planuri = citestePlanuri();
