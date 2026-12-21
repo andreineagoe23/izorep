@@ -5,7 +5,7 @@
 
 ## 21 decembrie 2026: v1.1, constatările lui Adrian rămase deschise
 
-Pe `v1-1-constatari`, unită pe `main`. **882 de teste**, nimic sărit. Fără migrare. Starea fiecărei constatări:
+Pe `v1-1-constatari`, unită pe `main`. **883 de teste**, nimic sărit. Fără migrare. Starea fiecărei constatări:
 `docs/constatari.md` (multe erau deja reparate între 23 noiembrie și 1 decembrie; acum au commit-ul scris).
 
 | Ce (constatarea) | Acum |
@@ -18,6 +18,7 @@ Pe `v1-1-constatari`, unită pe `main`. **882 de teste**, nimic sărit. Fără m
 | C-30: ✓ pe Materiale și „Închide șantierul” cu materiale cu minus | `cuMinus` (din `stocSantier`): „Urmează” cere întâi recepția, fără ✓; „sold negativ” spus în cuvinte la Închidere |
 | C-32: valoarea situației fără să spună de discount | `eticheteSituatie`: „Valoarea situației, cu discountul de 3 % scăzut” |
 | C-12 / C-34 / C-13: prețurile de cumpărare | „Folie PVC” citită (Banda Tech, 15,96 lei/m²); inoxul pe foaie (BUC) trecut pe kg (21,53 lei/kg la 0,4 mm); facturile de peste 2,5 × mediana ultimilor doi ani lăsate deoparte (Ravago 19 mm: 330 → 39,90 lei/m²; Isoline 50×54: 286,74 → 20,43) |
+| C-19: rândul fără UM nu-și putea alege unitatea în verificare | pe o foaie cu coloană „UM”, lista UM a rândului cu „Alege” (`campuriRand`); aleasă, rândul se recitește |
 | Dependențele | `hono` 4.13.27, `@hono/node-server` 2.1.13, `drizzle-orm` 0.45.4, `jszip` 3.10.2, `postgres` 3.4.11, `vite` 6.4.6, `tsx` 4.23.16 |
 
 Decise de noi (se pot întoarce):
@@ -36,8 +37,8 @@ Decise de noi (se pot întoarce):
 - **`npm update` nu**: urca `traverse` (prin ExcelJS → unzipper), care aducea ~100 de pachete noi de polyfill.
   Doar dependențele directe, cu lockfile-ul altfel neatins. `npm audit`: tot 10 (zod 3, uuid prin ExcelJS), ca înainte.
 
-Rămân: C-19 (caseta UM pe rândul fără celulă de UM), C-14 (restul listelor din aplicație), Starter (C-15 / C-28),
-C-33 (lucrările de test de pe Render, de hotărât), C-34 la firmă.
+Rămân: C-14 (restul listelor din aplicație), Starter (C-15 / C-28),
+C-33 (pe Render a rămas doar „Campus Ailinei”, făcută și închisă pe 21 decembrie: probă sau lucru real, de hotărât), C-34 la firmă.
 
 ## 1 decembrie 2026 (seara): testul final pe toate etapele
 
@@ -569,7 +570,7 @@ schimba din interfață.
 ## Comenzi
 
 ```bash
-npm test                                       # 882 de teste (cu IZOREP_DB pe o bază de probă)
+npm test                                       # 883 de teste (cu IZOREP_DB pe o bază de probă)
 npm run typecheck
 npm run dev                                    # UI local, /izorep/
 npm run import -- ../attachments/clienti/cerere-de-oferta-spital.xlsx   # pipeline complet

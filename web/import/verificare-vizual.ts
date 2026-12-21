@@ -288,7 +288,7 @@ function randVerificare(p: PozitieOferta, o: OptiuniDocument, c: Coloane): strin
   const celUm = o.um?.(l);
   const um = celUm
     ? `<select data-um="1" data-idx="${i}" aria-label="${esc(`UM, ${cine}`)}">${
-      (UM.some(([v]) => v === celUm.v.trim()) ? UM : [...UM, [celUm.v.trim(), celUm.v.trim()] as [string, string]])
+      (UM.some(([v]) => v === celUm.v.trim()) ? UM : [...UM, [celUm.v.trim(), celUm.v.trim() || "Alege"] as [string, string]])
         .map(([v, t]) => `<option value="${esc(v)}"${v === celUm.v.trim() ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`
     : "";
   // Straturile tarifate, pe ordinea din extragere: primul, apoi cele în plus.

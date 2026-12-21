@@ -28,7 +28,7 @@
 | C-16 | 15 nov., Render | — | B | Render publică `main` din 23 octombrie: firma vede ecranele vechi până la unirea ramurii | **închis**: `main` e pe Render din 15 nov. noaptea |
 | C-17 | 15 nov., local, ramura | T2.2 | B | Fără AI, 9 rânduri rămân afară (7 sunt izolație), iar aplicația spune „Toate cele 25 au preț.” și trimite la ofertă: 41.006,21 € în loc de 57.957,85 €. Propoziția de sus și „Urmează” nu pomenesc de „Lăsate afară” | **reparat** (`b5103d3`): propoziția de sus spune și câte rânduri au rămas afară |
 | C-18 | 15 nov., local, ramura | T2.6 | B | Rândurile 8 și 9 fără AI (doar tabla, 20,92 €): motivul e „Citit automat, dar nesigur. Uită-te la ce scrie pe rând.”, fără ce s-a presupus și fără preț; „Toate cele 4 poziții sunt bine” le confirmă la prețul greșit | **reparat** (`74ca6d7`, `06b01cd`): fără AI, r8–r9 ies cu prețul întreg (vezi C-05) |
-| C-19 | 15 nov., local, ramura | T2.16 | C | Rând fără UM în cerere: celula UM arată „—” și nu se poate alege din verificare | pe jumătate (`74ca6d7`, `b5103d3`): rândul iese „De verificat” (`um_lipsa`), iar în ofertă UM-ul vine din „Piesă” (ml / buc), care se alege; caseta UM rămâne „—” când rândul n-are celulă de UM |
+| C-19 | 15 nov., local, ramura | T2.16 | C | Rând fără UM în cerere: celula UM arată „—” și nu se poate alege din verificare | reparat (21 dec.): pe o foaie cu coloană „UM”, rândul fără unitate are lista UM cu „Alege” (`campuriRand`, celula goală din coloana antetului); aleasă, rândul se recitește și iese din „De verificat”. Fără coloană de UM în antet rămâne „—”, iar unitatea vine din „Piesă” |
 | C-20 | 15 nov., local, ramura | T4.1 | C | Titlul lucrării și beneficiarul propus vin din numele fișierului („1 Fabrica Demo Abur”); dacă omul nu-l schimbă, așa apare în ofertă | **reparat** (`b5103d3`): numărul din fața numelui fișierului nu mai intră în titlu |
 | C-21 | 15 nov., local, ramura | T4.2 | Î | Oferta scrie „Nr. RAD901 / data”; ofertele firmei scriu „Nr. 284 / data”, fără serie | **nu se face** (`plan-v1.md`): seria rămâne, deosebește cele două firme |
 | C-22 | 15 nov., Render (`main`) | — | C | În „Oferte și cereri”, cererea încărcată ca industrială apare „Rezidențială” (în „Importuri recente” apare corect). De verificat pe lista nouă, după unire | deschis |
@@ -42,7 +42,7 @@
 | C-30 | 15 nov. noaptea, Render | T7.2 | B | Cu tot executat și 12 materiale necomandate: ✓ pe fila Materiale și „Totul e executat. Închide șantierul”, dar fila Închidere spune „12 materiale sunt în registru cu minus… trece întâi intrările lipsă”. Cele două se contrazic | **reparat** (`a6ea063`, 21 dec.): cu materiale puse fără să fi venit, fără ✓ pe Materiale, iar „Urmează” cere întâi recepția; „sold negativ” spus în cuvinte |
 | C-31 | 15 nov. noaptea, local | T4.2 | C | Oferta se descarcă și cu obiectivul gol; „Clientul a acceptat” îl cere abia după | **reparat** (`b5103d3`): obiectivul e obligatoriu la descărcare |
 | C-32 | 15 nov. noaptea, Render | T6.1 | C | „Valoarea situației” e cu discountul scăzut (22.625,17 €), fără să scrie asta pe ecran | **reparat** (`a6ea063`, 21 dec.): „Valoarea situației, cu discountul de 3 % scăzut” (și adaosul la foc, când e) |
-| C-33 | 15 nov. noaptea, Render | — | C | Date de curățat înainte de prezentare: lucrarea „test” (beneficiar „1 Fabrica Demo Abur”, trei comenzi trimise) și „Mătari”, care are ofertă dar cere „12 poziții cer să te uiți” | de hotărât: Adrian / Andrei |
+| C-33 | 15 nov. noaptea, Render | — | C | Date de curățat înainte de prezentare: lucrarea „test” (beneficiar „1 Fabrica Demo Abur”, trei comenzi trimise) și „Mătari”, care are ofertă dar cere „12 poziții cer să te uiți” | „test” și Mătari șterse pe 21 dec. dimineața de contul comun; rămâne „Campus Ailinei” (Nisal, ISORAD 6345, făcută și închisă tot pe 21 dec.): de hotărât dacă e probă |
 | C-34 | 15 nov. noaptea, Render | T5.4 | Î | Tabla de aluminiu și folia PVC ajung pe comanda Banda Tech; lista furnizorilor spune Color Metal / STEELMET la tablă | pe jumătate (`b3aad98`, 21 dec.): PVC are preț de la Banda Tech, de la care se cumpără; tabla rămâne la Banda Tech, cel mai des furnizor în evidență (47 de rânduri); la firmă (întrebarea 27) |
 | C-35 | 15 nov. noaptea, Render | T1.2 | C | `RENDER_PASSWORD` din `.env` e refuzată de server (o încercare); intrarea s-a făcut de mână | **nu e în repo**: `.env`-ul lui Adrian; al nostru folosește `IZOREP_RENDER_EMAIL` / `IZOREP_RENDER_PAROLA` |
 
@@ -112,12 +112,12 @@ T7.1, T7.3, T8.1–T8.3, T8.5, T8.6.
 
 **Local, `izorep_v1`, fără AI** (Andrei: „repară C-25 și tot ce a rămas”). Multe constatări erau deja
 reparate între 23 noiembrie și 1 decembrie: starea lor e scrisă mai sus, cu commit-ul. Reparate acum:
-C-12, C-13, C-24 – C-27, C-29, C-30, C-32. Rămân: C-19 (caseta UM pe rândul fără celulă), C-14 (restul listelor), C-15 / C-28 (Starter, după
+C-12, C-13, C-19, C-24 – C-27, C-29, C-30, C-32. Rămân: C-14 (restul listelor), C-15 / C-28 (Starter, după
 cardul firmei), C-22 (de văzut pe lista nouă), C-33 (datele de pe Render, de hotărât), C-34 (la firmă).
 
 | Test | Rezultat |
 |---|---|
-| Suita | ✅ 882 de teste, typecheck, `build:server` |
+| Suita | ✅ 883 de teste, typecheck, `build:server` |
 | A/B pe 4.082 de rânduri (toate fișierele, ambele tipuri) | ✅ s-a mișcat doar exemplul 1 r21 (piesa „flanșă”; rămâne „Fără preț” până se alege materialul) |
 | C-25 în browser | ✅ recepție parțială pe comanda Isoline → „Detalii”, „A venit factura”, „A venit marfa”; formularul facturii se deschide |
 | Comenzi, Situații, Materiale, Închidere la 1440 și 390 px | ✅ zero erori, zero derulare laterală |

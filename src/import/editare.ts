@@ -122,6 +122,9 @@ function litera(i: number): string {
   return s;
 }
 
+/** Capul coloanei de unitate: „UM”, „U.M.”, „Unitate de măsură”, „Unit”. */
+const ETICHETA_UM = /^(?:u\.?\s*m\.?|unit(?:ate)?(?:\s+de\s+m[aă]sur[aă])?|unit of measure)$/i;
+
 export function campuriRand(rand: RandBrut, antet?: RandBrut): CampuriRand {
   const linie = rand.linie;
   const eticheta = (cel: number, implicit: string): string => {
@@ -152,6 +155,14 @@ export function campuriRand(rand: RandBrut, antet?: RandBrut): CampuriRand {
       cuCantitatea.push(cel);
     }
   });
+
+  // Randul fara UM (C-19): celula goala din coloana „UM” a antetului, ca omul sa
+  // aleaga unitatea pe loc. Fara o asemenea coloana, campul lipseste, ca inainte.
+  if (!um && linie && !(linie.um ?? "").trim() && antet) {
+    const cel = rand.celule.findIndex((c, i) =>
+      (c.v === null || (typeof c.v === "string" && !c.v.trim())) && ETICHETA_UM.test(eticheta(i, "")));
+    if (cel >= 0) um = { cel, eticheta: eticheta(cel, "UM"), v: "" };
+  }
 
   // Aceeasi valoare poate sta in doua celule — „Nr. 1 | ... | ml | 1". Cantitatea
   // e cea mai apropiata de UM, iar la egalitate cea de dupa ea, ca in `rand.ts`.

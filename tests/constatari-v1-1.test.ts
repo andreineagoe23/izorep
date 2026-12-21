@@ -18,6 +18,7 @@ import { explicaRand } from "../web/import/explica.js";
 import { articolDin } from "../src/stoc/registru.js";
 import { pretPropus } from "../src/stoc/preturi-furnizori.js";
 import { eticheteSituatie } from "../web/ecrane/santier-panou.js";
+import { campuriRand } from "../src/import/editare.js";
 
 const EX1 = join(__dirname, "../exemple-AI/exemplu-1-abur-industrial/1-cerere-de-oferta-fabrica-demo-abur.xlsx");
 const stare = (l: LinieProcesata): string =>
@@ -105,3 +106,23 @@ describe("C-32: valoarea situației spune ce e în ea", () => {
       .toBe("Valoarea situației, cu adaosul de 20 % la foc, cu discountul de 2,5 % scăzut");
   });
 });
+
+describe("C-19: rândul fără UM își alege unitatea pe loc", () => {
+  it("celula goală din coloana „UM” e caseta rândului; scrisă „ml”, rândul se recitește", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Lista");
+    ws.addRow(["Nr. crt.", "Denumire articol", "UM", "Cantitate"]);
+    ws.addRow([1, "Izolatii cu vata minerala si protectie cu tabla de aluminiu Di76, g50", null, 16]);
+    ws.addRow([2, "Izolatii cu vata minerala si protectie cu tabla de aluminiu Di76, g50", "ml", 16]);
+    const cale = join(dir, "fara-um.xlsx");
+    await wb.xlsx.writeFile(cale);
+    const [foaie] = await parseFoi(cale);
+    const [fara, cu] = [2, 3].map((r) => foaie!.randuri.find((x) => x.rand === r)!);
+    expect(campuriRand(fara!, foaie!.antet).um).toEqual({ cel: 2, eticheta: "UM", v: "" });
+    expect(campuriRand(cu!, foaie!.antet).um).toMatchObject({ cel: 2, v: "ml" });
+    // Fără coloană de UM în antet, nimic de ales: editorul nu ghicește unde să scrie.
+    const fa = { ...foaie!.antet!, celule: foaie!.antet!.celule.map((c, i) => (i === 2 ? { ...c, v: "Obs." } : c)) };
+    expect(campuriRand(fara!, fa).um).toBeUndefined();
+  });
+});
+

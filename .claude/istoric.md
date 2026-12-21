@@ -48,11 +48,12 @@ scrisese Adrian (`constatari.md`, `plan-teste.md`, `ghid-prezentare.md`, întreb
 | `a6ea063` | C-24 (caseta de armături = flanșă), C-25, C-26, C-27, C-29, C-30, C-32; teste noi în `tests/constatari-v1-1.test.ts` |
 | `b3aad98` | prețurile de cumpărare: folia PVC, inoxul pe foaie, abaterile lăsate deoparte (C-12, C-13); `data/preturi-furnizori.json` refăcut |
 | `d404993` | dependențele directe, minore (`hono`, `@hono/node-server`, `drizzle-orm`, `jszip`, `postgres`, `vite`, `tsx`) |
-| (acesta) | `docs/constatari.md` cu starea tuturor (multe erau reparate de la 23 noiembrie), `stare.md`, `pricing.md` |
+| `509474c` | `docs/constatari.md` cu starea tuturor (multe erau reparate de la 23 noiembrie), `stare.md`, `pricing.md` |
+| (acesta) | C-19 (lista UM pe rândul fără unitate); `docs/intrebari-firma-3.md`: starea fiecărei întrebări, J (53–56, rămase după v1), K (ce e al nostru) |
 
 ### Verificat
 
-- Typecheck, **882 de teste**, nimic sărit (`izorep_v1`), `build:server`, după fiecare pas și după dependențe.
+- Typecheck, **882 de teste** (883 cu C-19), nimic sărit (`izorep_v1`), `build:server`, după fiecare pas și după dependențe.
 - A/B pe 4.082 de rânduri (toate fișierele de client, demo-ul din 16 noiembrie, cele două exemple, ambele tipuri):
   s-a mișcat doar exemplul 1 r21 (piesa „flanșă”, tot „Fără preț” până se alege materialul).
 - În browser, pe `build:server` + `izorep_v1`: recepție parțială pe comanda Isoline → „A venit factura” și „A venit
@@ -68,12 +69,14 @@ scrisese Adrian (`constatari.md`, `plan-teste.md`, `ghid-prezentare.md`, întreb
 
 1. Pe `izorep_v1` am lăsat o recepție de probă (aviz `TEST-C25`, 10 ml pe comanda Isoline) și am schimbat parola
    contului `test-v1@izorep.invalid`: `npm run om -- --reseteaza` dacă îți trebuie.
-2. C-19 (caseta UM pe rândul fără celulă de UM), apoi Etapa 7 (proba la firmă).
+2. Etapa 7 (proba la firmă). Întrebările rămase pentru firmă: `docs/intrebari-firma-3.md`, secțiunea J.
 3. Starter, după cardul firmei; Adrian: cheia de verificare după regulile noi.
 
 ### De hotărât de oameni
 
-- C-33: lucrările de test de pe Render (se șterg sau rămân).
+- C-33: pe Render a rămas o singură lucrare, „Campus Ailinei” (Nisal, ISORAD 6345), făcută și închisă pe 21
+  decembrie cu contul comun, după ce același cont ștersese dimineața celelalte trei. N-am șters-o: poate fi probă,
+  poate fi o lucrare reală trecută de firmă. Se șterge din aplicație (pagina lucrării, „⋯”, „Șterge lucrarea”).
 - C-34: tabla pe ciornă rămâne la Banda Tech (cel mai des în evidență); firma poate spune altfel (întrebarea 27).
 
 ## 1 decembrie 2026 (seara) · Andrei (neagoeandrei23) · `main`

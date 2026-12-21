@@ -8,6 +8,37 @@
 > Exemplele cu „Ex. 1” și „Ex. 2” sunt din cele două lucrări de probă pe care
 > vi le arătăm în aplicație.
 
+## Starea la 21 decembrie 2026 (pentru noi, nu pentru foaia firmei)
+
+Ce s-a răspuns la demo (16 noiembrie) e în `docs/plan-dupa-demo.md`; ce am hotărât noi în locul firmei, în
+`docs/plan-v1.md`. Fiecare hotărâre a noastră se întoarce dintr-un singur loc dacă firma spune altfel.
+
+| Întrebarea | Starea | Ce face aplicația acum |
+|---|---|---|
+| 1, 2, 3, 5, 7, 8, 9, 11, 12, 13, 16, 17, 19, 20 | ✅ răspunsă la demo, făcută | regulile din `plan-dupa-demo.md` (Etapele 1–6) |
+| 4 (cuvintele) | ✅ răspunsă, făcută | „cauciuc”, „MW”, „minrală”, „alumniu”, „tb. Al” etc. |
+| 6 („buc” fără piesă) | 🟡 hotărâtă de noi | întrebare pentru client |
+| 10 (distribuitorul × 2,47) | 🟡 hotărâtă de noi | „De verificat”, cu prețul propus |
+| 14 (tubulatura pe m² cu fitinguri) | 🟡 hotărâtă de noi | același preț pe m², „De verificat” |
+| 15 (peste listă, spiro ø250 / ø315) | 🟡 hotărâtă de noi | formula firmei, „De verificat” |
+| 17 (Conlit EI120 / EI180) | ⏳ **așteaptă prețurile** (53, mai jos) | EI60 = 48 €/m²; EI120 / EI180 „Fără preț” până le scrie firma în Setări |
+| 18 (PVC pe industrial) | 🟡 hotărâtă de noi (C4) | prețul rezidențial, „De verificat” |
+| 20 (listele) | 🟡 pe jumătate | Conlit se schimbă din Setări; restul listelor, după v1 (C-14) |
+| 21 (grosimi uzuale, +20 % foc, tabla fără grosime) | 🟡 hotărâtă de noi (C1, C2) | grosimea uzuală doar la clic; +20 % e o bifă oprită; tabla: inox 0,4, aluminiu 0,8 |
+| 22 – 26 (saltele, coturi din tub, pierderi, mărunțișuri, ambalaje) | ⏳ nerăspunse | presupunerile noastre: saltele peste 3 țoli, 3 coturi pe metru, pierderi 10 % / 0, mărunțișurile de mână |
+| 27 (furnizorii) | 🟡 din evidență (21 dec.) | cochilii Isoline; elastomer, saltele, PVC, tablă Banda Tech; inox Direct Line Inox (54, mai jos) |
+| 28 – 30 (marfa, returul, între firme) | ⏳ nerăspunse | marfa merge unde scrie pe comandă; returul și mutarea între firme se notează |
+| 31 – 33 (situația) | 🟡 hotărâtă de noi (30 nov.) | fără bani → aprobată → recepția cu bani; lucrarea în plus cu prețul scris de om; discountul la fiecare situație. **Garanția și avansul: nu** (55, mai jos) |
+| 34, 35 | ⏳ nerăspunse | situația se face când vrea omul; cantitățile din poze sau de mână |
+| 36 – 43 (documentele) | ⏳ niciunul primit | — |
+| 44 (cine folosește) | ⏳ | un cont comun, `tehnic@isorad.ro`; rolurile după răspuns |
+| 45, 46 („E bine”, proba) | ⏳ | proba = Etapa 7 din `plan-v1.md` |
+| 47, 48 (Saga, cursul) | ⏳ amânate | cursul BNR doar informativ |
+| 49 (De cumpărat se modifică?) | 🟡 hotărâtă de noi | se modifică („Schimbă lista”) |
+| 50 (numărul ofertei) | 🟡 hotărâtă de noi | rămâne cu serie (RAD284, ISO501): deosebește firmele |
+| 51 (factura pe aviz) | ✅ făcută pe ambele variante (21 dec.) | factură pe fiecare aviz, și pe comanda primită pe jumătate; o factură pe mai multe avize, cu transportul o singură dată |
+| 52 (caseta de armături) | 🟡 făcută ca flanșă, „De verificat” (21 dec.) | piesa „flanșă” (78,52 € pe exemplul 1); se confirmă la întrebare |
+
 ## A. Când cererea clientului e scrisă incomplet
 
 Am încărcat două cereri de probă din care lipsesc cuvinte. Aplicația completează
@@ -239,4 +270,33 @@ singură multe, dar la cele de mai jos trebuie să știm cum faceți voi.
 
 52. **„Casetă armături DN80”, fără „cu flanșe”:** se ofertează ca o casetă de
     robinet / flanșă (prețul pe metru × 2)? [ ] da  [ ] altfel: ……………
+
+## J. Rămase după v1 (21 decembrie 2026)
+
+Nu se pot face fără voi. Aplicația merge și fără ele, cu varianta scrisă dedesubt.
+
+53. ★ **Prețurile Conlit pe EI120 și EI180** (€/m², protecția la foc a tubulaturii). Azi aplicația are doar
+    EI60 = 48 €/m², din Oferta 27.04.2026; rândurile EI120 / EI180 ies fără preț până le scrieți în
+    Setări › Liste de prețuri. EI120: ………… €/m²   EI180: ………… €/m²
+    Aceeași grosime (60 mm) la toate clasele? [ ] da  [ ] nu: ……………
+
+54. **Tabla de aluminiu, pe comandă.** În evidența din 2025–2026 o cumpărați de la Banda Tech, STEELMET și Color
+    Metal; aplicația propune Banda Tech. [ ] e bine  [ ] STEELMET  [ ] Color Metal  [ ] după lucrare
+    Folia de PVC tot de la Banda Tech? [ ] da  [ ] nu: ……………
+
+55. ★ **Garanția și avansul** pe situații. Aplicația nu scade nimic din situație în afară de discount.
+    [ ] e bine  [ ] garanție ………… %  [ ] avans, scăzut din situații
+
+56. **Rândul fără unitate de măsură în cerere.** Aplicația îl pune „De verificat”, iar unitatea vine din piesă
+    (ml la țeavă, buc la cot, robinet, flanșă); omul o poate alege și din lista UM a rândului. [ ] e bine  [ ] altfel: ……………
+
+## K. Pentru noi, nu pentru firmă
+
+- **Starter pe Render** (7 $ pe lună): serverul gratuit adoarme, prima deschidere durează ~40 s (C-15, C-28). Cere
+  cardul firmei pe Render (Andrei).
+- **Cheia de verificare** (`exemple-AI/cheie-de-verificare.xlsx`) refăcută după regulile de după demo (Adrian).
+- **Proba la firmă** (Etapa 7 din `plan-v1.md`): un om care n-a mai văzut aplicația duce o cerere reală (46).
+- **Datele de test de pe Render** (C-33): pe 21 decembrie, dimineața, contul comun a șters trei lucrări și a dus
+  cap-coadă „Campus Ailinei” (Nisal, ISORAD nr. 6345). De hotărât dacă e probă (se șterge) sau lucru real.
+- **Restul listelor de prețuri din aplicație** (20, C-14): după răspunsul la 20, pe mecanismul listei Conlit.
 
