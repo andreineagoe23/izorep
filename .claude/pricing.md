@@ -30,6 +30,9 @@ intră în ofertă până răspunde. Unde secțiunile de mai jos spun altfel, e 
 - **Casetă de armături** fără „cu flanșe” (21 decembrie 2026, C-24): piesa e flanșa (`RE_CASETA_ARMATURI`);
   citită din text, „De verificat” (`caseta_armaturi`), aleasă de om, „Gata” (exemplul 1 r21: 78,52 €).
 
+**Manșeta** (22 decembrie 2026, întrebarea 71): „Preț / manșetă” e doar în subsolul listei de elastomer (X*0,25 /
+X*0,5). Vata și tabla n-o au, deci pe vată (cu sau fără tablă) manșeta e „Fără preț” (`fara_coeficient_de_forma`).
+
 Din 26 noiembrie 2026 (Etapa 4): **± % pe rând** (`procentRand`) bate ajustarea pe toată oferta, ca
 prețul pus de mână; **adaosul de 20 % la foc pe industrial** e o bifă (`AntetOferta.adaosFoc`; lipsă =
 pornită, o cerere nouă o pune oprită), până lămurește firma C2.

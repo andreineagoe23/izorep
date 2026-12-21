@@ -135,7 +135,6 @@
         60
       ],
       "ml": 1,
-      "manseta": 0.25,
       "cot_teu_reductie": null,
       "robinet_vana_flansa_contor": 1.5,
       "pompa_filtru_distribuitor": 2
@@ -146,7 +145,6 @@
         114
       ],
       "ml": 1,
-      "manseta": 0.5,
       "cot_teu_reductie": 1,
       "robinet_vana_flansa_contor": 2,
       "pompa_filtru_distribuitor": 2.5
@@ -157,7 +155,6 @@
         273
       ],
       "ml": 1,
-      "manseta": 0.5,
       "cot_teu_reductie": 2,
       "robinet_vana_flansa_contor": 2.5,
       "pompa_filtru_distribuitor": 3.5
@@ -168,7 +165,6 @@
         9999
       ],
       "ml": 1,
-      "manseta": 0.5,
       "cot_teu_reductie": 3,
       "robinet_vana_flansa_contor": 3,
       "pompa_filtru_distribuitor": 4.5

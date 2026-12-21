@@ -35,6 +35,35 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 · Adrian (popescuadi15) · `v2-fazele-4-8` → `main`
+
+Calculatorul: ca în intrarea de dedesubt. Cerut: răspunsurile la 66, 70, 71 și push direct pe `main`, fără PR.
+
+### Făcut
+
+- 66: aprobarea fără prețuri, recepția cu prețuri; poza e din recepție. Codul făcea deja așa.
+- 70: tabla de 1,0 mm la ø600–710 cu prețul din listă (cheile „600|1” în fișiere și în `extract_price_lists.py`).
+- 71: manșeta are coeficient doar la elastomer (subsolul listelor firmei). Vata îl primise din greșeală la extragere:
+  manșeta pe vată, cu sau fără tablă, e acum „Fără preț” (era ø168: 8,84 €). `tests/echivalenta-firma.test.ts`.
+
+### Verificat
+
+- Typecheck, build, toată suita (ofertele semnate, golden, oracolul) verde.
+
+### Neverificat
+
+- Ca în intrarea de dedesubt: testele pe bază și migrările 0021–0023 rulează abia în CI, pe `main`; Render publică
+  doar după CI verde (`checksPass`).
+
+### Pentru cine urmează
+
+1. CI-ul de pe `main` verde, apoi publicarea pe Render; `npm run dosare`, apoi `npm run dosare -- --scrie`.
+2. Proba Fazelor 4–8 pe Render; Faza 9, Faza 10.
+
+### De hotărât de oameni
+
+- Manșeta pe vată: dacă firma are totuși un preț pentru ea, se pune în listă (întrebarea 71).
+
 ## 21 decembrie 2026 (noaptea, spre 22) · Adrian (popescuadi15) · `v2-fazele-4-8`
 
 Calculatorul: laptop de firmă, **fără Docker și fără Postgres**; fișierele clienților (fără `demo-16-nov`), Microsoft

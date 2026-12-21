@@ -79,7 +79,7 @@ def matrix(rows, *, first_row, last_row, thicknesses, cols, mp_row):
         for th, c in zip(thicknesses, cols):
             p = num(rows[r][c])
             if p is not None:
-                cells[f"{int(d)}|{th}"] = round(p, 6)
+                cells[f"{int(d)}|{th:g}"] = round(p, 6)
     per_mp = {}
     for th, c in zip(thicknesses, cols):
         p = num(rows[mp_row][c])
@@ -95,6 +95,14 @@ BANDS_PIPE = [
     {"band": [76, 114],  "ml": 1, "manseta": 0.5,  "cot_teu_reductie": 1,    "robinet_vana_flansa_contor": 2,   "pompa_filtru_distribuitor": 2.5},
     {"band": [140, 273], "ml": 1, "manseta": 0.5,  "cot_teu_reductie": 2,    "robinet_vana_flansa_contor": 2.5, "pompa_filtru_distribuitor": 3.5},
     {"band": [324, 9999],"ml": 1, "manseta": 0.5,  "cot_teu_reductie": 3,    "robinet_vana_flansa_contor": 3,   "pompa_filtru_distribuitor": 4.5},
+]
+# Vata n-are coloana „Pret / manseta” in subsolul listei (doar elastomerul o are,
+# X*0,25 / X*0,5), iar pe banda 18-60 nici cot, teu, reductie: manseta pe vata
+# nu are pret in tabelul firmei. Pana pe 22 decembrie 2026 vata primea manseta
+# elastomerului, deci manseta pe vata + tabla iesea cu pretul vatei × 0,5.
+BANDS_VATA = [
+    {k: v for k, v in dict(b, cot_teu_reductie=(None if b["band"] == [18, 60] else b["cot_teu_reductie"])).items() if k != "manseta"}
+    for b in BANDS_PIPE
 ]
 BANDS_SHEET = [  # tabla si PVC au benzi proprii (vezi subsolul listelor)
     {"band": [80, 200],  "ml": 1, "cot_teu_reductie": 1, "flansa_robinet_contor_distribuitor": 2, "pompa_filtru_vana23": 2.5},
@@ -125,7 +133,7 @@ out["vata_minerala"] = {
     "moneda": "EUR",
     "grosimi_mm": [20, 30, 40, 50, 60, 80, 100],
     **matrix(r, first_row=10, last_row=29, thicknesses=[20, 30, 40, 50, 60, 80, 100], cols=[1, 2, 3, 4, 5, 6, 7], mp_row=30),
-    "multiplicatori": [dict(b, cot_teu_reductie=(None if b["band"] == [18, 60] else b["cot_teu_reductie"])) for b in BANDS_PIPE],
+    "multiplicatori": BANDS_VATA,
 }
 
 # --- tabla (doua blocuri pe aceeasi foaie: A-C si D-F) --------------------
@@ -140,7 +148,7 @@ for i in range(10, 42):
         for th, c in price_cols:
             p = num(row[c])
             if p is not None:
-                cells[f"{int(d)}|{th}"] = round(p, 6)
+                cells[f"{int(d)}|{th:g}"] = round(p, 6)
 out["tabla"] = {
     "sistem": "tabla",
     "denumire": "Protectie izolatii cu tabla de aluminiu (jachetare)",
@@ -259,7 +267,7 @@ ind["vata_minerala"] = {
     "moneda": "EUR",
     "grosimi_mm": [20, 30, 40, 50, 60, 80, 100],
     **matrix(r, first_row=12, last_row=32, thicknesses=[20, 30, 40, 50, 60, 80, 100], cols=[1, 2, 3, 4, 5, 6, 7], mp_row=33),
-    "multiplicatori": [dict(b, cot_teu_reductie=(None if b["band"] == [18, 60] else b["cot_teu_reductie"])) for b in BANDS_PIPE],
+    "multiplicatori": BANDS_VATA,
 }
 
 # Tabla industriala are ALTE coloane decat cea rezidentiala: 0,8 mm din primul
@@ -276,7 +284,7 @@ for i in range(11, 43):
         for th, c in price_cols:
             p = num(row[c])
             if p is not None:
-                cells[f"{int(d)}|{th}"] = round(p, 6)
+                cells[f"{int(d)}|{th:g}"] = round(p, 6)
 ind["tabla"] = {
     "sistem": "tabla",
     "denumire": "Protectie izolatii cu tabla de aluminiu (jachetare, industrial)",
@@ -302,7 +310,7 @@ for i in range(8, 40):
         for th, c in price_cols:
             p = num(row[c])
             if p is not None:
-                cells[f"{int(d)}|{th}"] = round(p, 6)
+                cells[f"{int(d)}|{th:g}"] = round(p, 6)
 ind["tabla_inox"] = {
     "sistem": "tabla_inox",
     "denumire": "Protectie izolatii cu tabla de inox (jachetare, industrial)",

@@ -38,7 +38,9 @@ describe("verificarea unei liste", () => {
 
   it("cheia grosimii se scrie cum o caută motorul: „600|1”, nu „600|1.0”", () => {
     const t = structuredClone(listaDePornire("tabla", "rezidential")) as ListaPreturi;
-    expect(Object.keys(t.cells).some((x) => x.endsWith("|1.0"))).toBe(true);
+    // Fișierele o au „600|1” din 22 decembrie 2026; o listă venită altfel se normalizează tot.
+    t.cells["600|1.0"] = t.cells["600|1"]!;
+    delete t.cells["600|1"];
     const r = verificaLista("tabla", "rezidential", t);
     expect("lista" in r && Object.keys((r.lista as ListaPreturi).cells).some((x) => x.endsWith("|1.0"))).toBe(false);
   });

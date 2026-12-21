@@ -15,8 +15,12 @@ Pe `v2-fazele-4-8`, nepublicat. Migrările 0021, 0022, 0023. Hotărârile fiecă
 | 7 (D22, D23) | „Nejustificat” doar la afișare (cheia rămâne `furat`); „⋯” › „Redeschide șantierul” |
 | 8 (D24, D25) | listele de prețuri se scriu în Setări, cu versiuni; rafinăria pornește din altă listă. Fișierele sunt lista de pornire până la prima schimbare a firmei; planul șantierului ia prețurile din oferta salvată |
 
-Rămân: testele pe bază (CI), `compara-poze`, deschiderea în Excel, proba pe Render, prețurile tablei ø600–710 (cheia
-„600|1.0” din fișier nu se găsește).
+Rămân: testele pe bază (CI), `compara-poze`, deschiderea în Excel, proba pe Render.
+
+22 decembrie (răspunsurile la 66, 70, 71): aprobarea fără prețuri, recepția cu prețuri (cum era). Tabla de 1,0 mm la
+ø600–710 are acum prețul din listă (cheile „600|1”, și în `extract_price_lists.py`). Manșeta are coeficient doar în lista
+de elastomer: vata îl primise din greșeală (`BANDS_VATA`), deci manșeta pe vată, cu sau fără tablă, e „Fără preț”.
+Teste: `tests/echivalenta-firma.test.ts`; ofertele semnate neatinse.
 
 ## 21 decembrie 2026 (noaptea, mai târziu): planul v2, Faza 3 (oferta în lei și în fișierul clientului)
 

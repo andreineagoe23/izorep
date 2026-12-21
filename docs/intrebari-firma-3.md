@@ -325,9 +325,8 @@ Despre formatul situației (din poza primită):
     (totalurile, discountul, garanția, semnăturile). Trimiteți-ne o situație întreagă, cel mai bine în Excel. Până
     atunci, titlul, totalurile și semnăturile sunt ca în ofertă.
 
-66. ★ **Prețurile pe situația pentru aprobare.** În poză sunt prețuri; la întâlnire ați spus că șeful de lucrări
-    primește situația fără bani. Aplicația scoate situația pentru aprobare fără prețuri și recepția cu prețuri.
-    [ ] e bine  [ ] prețuri pe amândouă
+66. ✅ **Prețurile pe situația pentru aprobare.** Răspuns (22 dec., prin Adrian): situația pentru aprobare rămâne
+    fără prețuri, doar recepția are prețuri; poza primită e, cel mai probabil, din recepție. Aplicația face deja așa.
 
 67. **Antetul ISORAD.** Pentru RADOIA am luat adresa, CUI-ul, telefonul și emailul din poză. Pentru R&F ISORAD SYSTEM
     ne trebuie aceleași date: adresa ……………  J ……………  CUI ……………  telefon ……………  email ……………
@@ -340,12 +339,13 @@ Despre formatul situației (din poza primită):
 
 Despre prețuri:
 
-70. ★ **Tabla de aluminiu la diametre mari** (de la ø600, industrial ø610, până la ø710): în lista voastră are prețuri,
-    dar aplicația nu le aplică azi, iar pozițiile rămân fără preț. Le pornim?
-    [ ] da, prețurile din listă sunt bune  [ ] nu, la diametrele astea punem noi prețul
+70. ✅ **Tabla de aluminiu la diametre mari** (de la ø600, industrial ø610, până la ø710). Răspuns (22 dec.):
+    prețurile sunt cele din listă. Pornite.
 
-71. ★ **Manșeta pe vată cu tablă**: aplicația ia doar prețul vatei, fără tablă (exemplu: ø168, 8,84 €).
-    [ ] e bine  [ ] se adaugă și tabla  [ ] alt preț: ……………
+71. ✅ **Manșeta pe vată cu tablă.** Răspuns (22 dec.): prețul piesei e cel din tabelul de echivalență al fiecărei
+    liste. „Preț / manșetă” (X*0,25 până la ø60, X*0,5 de la ø76) e doar în lista de elastomer; vata și tabla n-au
+    coloana. Deci manșeta pe vată (cu sau fără tablă) iese acum „Fără preț”, cu preț de mână; înainte lua din greșeală
+    coeficientul elastomerului (ø168: 8,84 €). Dacă manșeta pe vată are totuși un preț, spuneți-ni-l.
 
 ## K. Pentru noi, nu pentru firmă
 
