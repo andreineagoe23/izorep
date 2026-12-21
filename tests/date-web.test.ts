@@ -155,3 +155,54 @@ describe("comenzile pleacă la server ca operații, nu ca diferență", () => {
     expect(d.stergeComanda("C1")).toBe("Comanda a fost trimisă: nu se șterge, se anulează.");
   });
 });
+
+describe("listele de prețuri în pagină (plan v2, Faza 8)", () => {
+  const pregateste = async () => {
+    const { listeDePornire } = await import("../src/pricing/liste-firma.js");
+    const { listaPe } = await import("../src/pricing/lists.js");
+    const d = await import("../web/date.js");
+    const stare = { semn: "v1", pret: 50, refuz: false, aduceri: 0 };
+    const liste = () => ({
+      semn: stare.semn,
+      liste: listeDePornire().map((l) => (l.sistem === "pvc"
+        ? { ...l, versiune: stare.semn, cand: "2026-12-21T10:00:00Z", cine: "Ana",
+          continut: { ...l.continut, cells: { "22|-": stare.pret } } } : l)),
+    });
+    const vechi = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/liste") { stare.aduceri++; return raspuns(200, liste()); }
+      if (url === "/api/date") return raspuns(200, { ...(date as object), liste: stare.semn });
+      if (url.startsWith("/api/liste/") && init?.method === "PUT") {
+        cereri.push(`PUT ${url}`);
+        return stare.refuz ? raspuns(409, { eroare: "Ana a schimbat lista asta între timp." }) : raspuns(200, {});
+      }
+      return vechi(url, init);
+    }));
+    return { d, stare, pretul: () => listaPe("pvc", "rezidential")!.cells["22|-"] };
+  };
+
+  it("la pornire se instalează listele firmei; se aduc din nou doar când se schimbă semnul lor", async () => {
+    const { d, stare, pretul } = await pregateste();
+    expect(await d.porneste()).toBe("server");
+    expect(pretul()).toBe(50);
+    await d.reimprospateaza();
+    expect(stare.aduceri).toBe(1);
+    // Un coleg a salvat o listă: mesajul lui duce la `reimprospateaza`.
+    Object.assign(stare, { semn: "v2", pret: 60 });
+    await d.reimprospateaza();
+    expect(pretul()).toBe(60);
+    expect(d.listeFirmei().find((l) => l.sistem === "pvc")!.versiune).toBe("v2");
+  });
+
+  it("salvarea refuzată (409) întoarce mesajul și aduce lista colegului", async () => {
+    const { d, stare, pretul } = await pregateste();
+    await d.porneste();
+    Object.assign(stare, { semn: "v2", pret: 61, refuz: true });
+    const l = d.listeFirmei().find((x) => x.sistem === "pvc")!;
+    expect(await d.scrieLista("pvc", "rezidential", { id: "x", baza: l.versiune, continut: l.continut })).toContain("Ana a schimbat");
+    expect(pretul()).toBe(61);
+    stare.refuz = false;
+    expect(await d.scrieLista("pvc", "rezidential", { id: "x", baza: "v2", continut: l.continut })).toBeNull();
+    expect(cereri).toEqual(["PUT /api/liste/pvc/rezidential", "PUT /api/liste/pvc/rezidential"]);
+  });
+});
