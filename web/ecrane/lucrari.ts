@@ -17,7 +17,7 @@
  * Filele paginii sunt butoane, nu linkuri: o situație sau o ofertă începută
  * nu se pierde la schimbarea filei; adresa se scrie cu `replaceState`.
  */
-import { esc, eur, stare, tabel, titluEcran, type Ecran } from "./tip.js";
+import { esc, eur, stare, tabel, titluEcran, type Ecran, suma } from "./tip.js";
 import { vedeCosturi } from "../nav.js";
 import {
   ceSeVaSterge, citesteDepozit, citesteOferte, citestePlanuri, listeaza, stergeDeTot, type IntrareIstoric,
@@ -43,6 +43,13 @@ const adresaLucrare = (id: string, fila?: string): string =>
   `#/lucrari/${encodeURIComponent(id)}${fila ? `/${fila}` : ""}`;
 
 /**
+ * Valoarea ofertei, în moneda ei (plan v2, Faza 3): o ofertă trimisă în lei se
+ * vede în lei, cât scrie pe ea; altfel euro, valoarea din bază.
+ */
+const valoareOfertei = (o: { valoare: number; moneda?: "RON"; valoareMoneda?: number }): string =>
+  o.moneda === "RON" && o.valoareMoneda !== undefined ? suma(o.valoareMoneda, "lei") : eur(o.valoare);
+
+/**
  * Sub titlu: clientul, oferta (număr și dată) și valoarea. Doar ce nu e deja
  * în titlu: o lucrare fără ofertă își ia titlul din client sau din fișier, iar
  * rândul ar fi repetat titlul paginii.
@@ -54,7 +61,7 @@ function detaliiLucrare(l: Lucrare): string {
     firmaDupa(firmaLucrare(l))?.scurt ?? "",
     client !== titluLucrare(l) ? client : "",
     o ? [o.numar ? `oferta ${o.numar}` : "oferta fără număr", o.data].filter(Boolean).join(" din ") : l.plan?.oferta ? `oferta ${l.plan.oferta}` : "",
-    o && vedeCosturi() ? eur(o.valoare) : "",
+    o && vedeCosturi() ? valoareOfertei(o) : "",
   ].filter(Boolean);
   return parti.join(" · ");
 }
@@ -87,7 +94,7 @@ async function deseneazaLista(root: HTMLElement): Promise<void> {
         l.plan?.inchis ? ` ${stare("închisă", "ok")}` : ""}${clientLucrare(l) && clientLucrare(l) !== titluLucrare(l)
         ? `<br><span class="hint">${esc(clientLucrare(l))}</span>` : ""}</td>
       <td>${o ? `${esc(o.numar || "fără număr")}${o.data ? `<br><span class="hint">${esc(o.data)}</span>` : ""}` : "—"}</td>
-      ${vedeCosturi() ? `<td class="n">${o ? eur(o.valoare) : "—"}</td>` : ""}
+      ${vedeCosturi() ? `<td class="n">${o ? valoareOfertei(o) : "—"}</td>` : ""}
       <td>${esc(u.text)}</td>
       <td class="fix"><a class="secundar" href="${adresaLucrare(l.id)}">Deschide</a></td>
     </tr>`;

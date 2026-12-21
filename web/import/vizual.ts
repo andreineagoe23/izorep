@@ -1,6 +1,6 @@
 import type { LinieProcesata } from "../../src/import/nucleu.js";
 import type { Destinatie } from "../../src/pricing/lists.js";
-import { cate, dataScurta, esc, eur } from "../ecrane/tip.js";
+import { cate, dataScurta, esc, eur, suma } from "../ecrane/tip.js";
 import type { CampuriRand } from "../../src/import/editare.js";
 import type { LinieExtrasa } from "../../src/import/schema.js";
 import {
@@ -436,6 +436,7 @@ export interface OptiuniOferta {
   antet: {
     firma: string; numar: string; data: string; client: string; obiectiv: string;
     persoana: string; localitate: string; discount: number; adaosFoc?: boolean;
+    moneda?: "EUR" | "RON"; curs?: number; dataCurs?: string;
   };
   /** Ofertă industrială cu închideri la foc: bifa adaosului de 20 % (Etapa 4, C2). */
   areFoc?: boolean;
@@ -447,17 +448,40 @@ export interface OptiuniOferta {
    */
   descarcata?: boolean;
   /**
-   * Cererea a venit într-un .xlsx al clientului (Etapa 5): oferta se poate
-   * descărca și în fișierul lui, cu prețurile în două coloane la sfârșit.
+   * Cererea a venit într-un .xlsx al clientului (Etapa 5; plan v2, Faza 3,
+   * D12–D13): descărcarea principală e fișierul lui, cu prețurile în coloanele
+   * lui și foaia „Calcul”; oferta în formatul nostru e a doua.
    */
   inFisierulClientului?: boolean;
 }
 
+/** „lei” când oferta e în lei cu un curs bun; altfel „€” (fără curs, sumele sunt încă în euro). */
+export const simbolAntet = (a: { moneda?: string; curs?: number }): string =>
+  a.moneda === "RON" && typeof a.curs === "number" && a.curs > 0 ? "lei" : "€";
+
+/** „4,9771”: cursul cum îl scrie omul, cu virgulă. */
+export const cursScris = (curs: number | undefined): string =>
+  typeof curs === "number" && curs > 0 ? String(curs).replace(".", ",") : "";
+
+/**
+ * Sub caseta cursului: de unde e cursul. Ziua se scrie doar pentru cursul BNR
+ * neschimbat; scris de om, nu mai e „cursul din ziua X”, iar nota ofertei
+ * spune doar cursul.
+ */
+export function ajutorCurs(a: { curs?: number; dataCurs?: string }): string {
+  if (!(typeof a.curs === "number" && a.curs > 0)) {
+    return "Scrie câți lei face un euro. Fără curs, oferta nu se poate descărca în lei.";
+  }
+  return a.dataCurs
+    ? `Cursul BNR din ${esc(a.dataCurs)}. Îl poți schimba: prețurile se refac pe loc.`
+    : "Curs scris de tine. Fiecare preț în lei = prețul în euro × curs.";
+}
+
 /** Sub valoarea ofertei: ce e inclus în ea, dincolo de prețurile din liste. */
-export function detaliuValoare(adaosFoc: number, ajustare: number, discount = 0): string {
+export function detaliuValoare(adaosFoc: number, ajustare: number, discount = 0, simbol = "€"): string {
   const parti = [
     ajustare ? `prețuri ajustate cu ${ajustare > 0 ? "+" : ""}${String(ajustare).replace(".", ",")} %` : "",
-    adaosFoc > 0 ? `include ${eur(adaosFoc)}: +20 % pe totalul închiderilor la foc (ofertă industrială)` : "",
+    adaosFoc > 0 ? `include ${suma(adaosFoc, simbol)}: +20 % pe totalul închiderilor la foc (ofertă industrială)` : "",
     discount > 0 ? `după discountul de ${String(discount).replace(".", ",")} %` : "",
   ].filter(Boolean);
   return parti.length ? esc(parti.join(" · ")) : "Prețurile din liste, neajustate.";
@@ -473,6 +497,9 @@ export function ecranOferta(o: OptiuniOferta): string {
   const camp = (nume: string, eticheta: string, valoare: string, extra = ""): string =>
     `<label>${eticheta}<input name="${nume}" value="${esc(valoare)}" ${extra} /></label>`;
   const afara = o.deVerificat + o.faraPret;
+  const lei = o.antet.moneda === "RON";
+  const simbol = simbolAntet(o.antet);
+  const principal = o.descarcata ? "secundar" : "primar";
   return `<form class="imp-oferta imp-formular" id="antet-oferta">
     <section class="imp-card" aria-labelledby="titlu-cui">
       <h2 id="titlu-cui">Cui trimitem</h2>
@@ -492,9 +519,22 @@ export function ecranOferta(o: OptiuniOferta): string {
     </section>
     <section class="imp-card imp-oferta-rezumat" aria-labelledby="titlu-pret">
       <h2 id="titlu-pret">Prețul</h2>
-      <p class="imp-oferta-suma"><span>Intră în ofertă</span><strong id="valoare-oferta">${eur(o.valoare)}</strong>
+      <p class="imp-oferta-suma"><span>Intră în ofertă</span><strong id="valoare-oferta">${suma(o.valoare, simbol)}</strong>
         <span>${pozitii(o.gata)} · ofertă ${SEGMENT[o.destinatie]}</span></p>
-      <p class="hint" id="detaliu-valoare">${detaliuValoare(o.adaosFoc, o.ajustare, o.antet.discount)}</p>
+      <p class="hint" id="detaliu-valoare">${detaliuValoare(o.adaosFoc, o.ajustare, o.antet.discount, simbol)}</p>
+      ${/* Euro · Lei ca file (Andrei: file, nu liste); moneda și ziua cursului pleacă cu formularul. */ ""}
+      <div class="imp-oferta-moneda">
+        <span class="hint" id="eticheta-moneda">Moneda ofertei</span>
+        <div class="file" role="group" aria-labelledby="eticheta-moneda">
+          <button type="button" class="fila" data-act="moneda" data-moneda="EUR"${lei ? "" : ' aria-current="page"'}>Euro</button>
+          <button type="button" class="fila" data-act="moneda" data-moneda="RON"${lei ? ' aria-current="page"' : ""}>Lei</button>
+        </div>
+        <input type="hidden" name="moneda" value="${lei ? "RON" : "EUR"}" />
+        <input type="hidden" name="dataCurs" value="${esc(o.antet.dataCurs ?? "")}" />
+        ${lei ? `<div class="imp-campuri">${camp("curs", "Cursul (lei pentru un euro)", cursScris(o.antet.curs),
+          'type="text" inputmode="decimal" autocomplete="off" placeholder="de ex. 4,9771" aria-describedby="ajutor-curs"')}</div>
+        <p class="imp-ajutor" id="ajutor-curs">${ajutorCurs(o.antet)}</p>` : ""}
+      </div>
       <div class="imp-campuri imp-oferta-procente">
         ${camp("ajustare", "Ajustare prețuri (%)", String(o.ajustare),
           'type="text" inputmode="decimal" min="-50" max="100" step="any" aria-describedby="ajutor-ajustare"')}
@@ -508,12 +548,15 @@ export function ecranOferta(o: OptiuniOferta): string {
         și ${o.faraPret} fără preț. Dacă trebuie să fie în ofertă, rezolvă-le întâi la verificare.
         <button type="button" class="legatura" data-act="la-verificare">Înapoi la verificare</button></p>` : ""}
       ${o.eroare ? `<p class="alerta" role="alert">${esc(o.eroare)}</p>` : ""}
+      ${/* Albastru doar cât lucrarea n-are ofertă; după, albastrul e răspunsul clientului, din „Urmează”. */ ""}
       <div class="imp-formular-butoane">
-        <button type="submit" class="${o.descarcata ? "secundar" : "primar"}">Descarcă oferta</button>
-        ${o.inFisierulClientului ? `<button type="button" class="secundar" data-act="descarca-client">Descarcă în fișierul clientului</button>` : ""}
+        ${o.inFisierulClientului
+          ? `<button type="submit" name="fel" value="client" class="${principal}">Descarcă oferta în fișierul clientului</button>
+            <button type="submit" name="fel" value="noi" class="secundar">Descarcă oferta în formatul nostru</button>`
+          : `<button type="submit" name="fel" value="noi" class="${principal}">Descarcă oferta</button>`}
       </div>
-      ${o.inFisierulClientului ? `<p class="hint" style="margin:0">În fișierul clientului: foile lui neschimbate, cu „Preț
-        unitar (€)” și „Valoare (€)” adăugate după ultima coloană, pe pozițiile din ofertă, și totalul sub ele.</p>` : ""}
+      ${o.inFisierulClientului ? `<p class="hint" style="margin:0">În fișierul clientului: foile lui, neschimbate. Prețurile intră
+        în coloanele lui de preț; totalul și calculul sunt pe foaia nouă „Calcul”.</p>` : ""}
     </section>
   </form>`;
 }

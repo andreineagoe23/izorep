@@ -73,6 +73,10 @@ export interface AntetCerere {
   refuzat?: string;
   /** +20 % pe închiderile la foc pe industrial; lipsă = da (vezi `AntetScris.adaosFoc`). */
   adaosFoc?: boolean;
+  /** Moneda ofertei, cursul și ziua lui (plan v2, Faza 3); lipsă = euro (vezi `AntetScris.moneda`). */
+  moneda?: "EUR" | "RON";
+  curs?: number;
+  dataCurs?: string;
 }
 
 /** O corectie facuta de om intr-o celula a fisierului. */

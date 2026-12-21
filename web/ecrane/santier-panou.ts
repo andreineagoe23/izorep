@@ -7,7 +7,7 @@
  * Logica e în `src/lucrari/situatii.ts`, `src/lucrari/inchidere.ts` și
  * `src/stoc/`; datele prin `web/date.ts`.
  */
-import { esc, eur, stare, tabel } from "./tip.js";
+import { esc, stare, suma, tabel } from "./tip.js";
 import {
   adaugaPozitiePeste, aprobaSituatiaPe, citesteDepozit, citestePlanuri, idNou, inchideSantier, puneComanda, salveazaSituatie, schimbaSituatia,
   scrieDepozit, stergeUltimaSituatie, trimiteSituatia,
@@ -28,7 +28,8 @@ import type { Potrivire } from "../../src/lucrari/potrivire.js";
 import { cifreInchidere, materialSantier, valideazaInchidere } from "../../src/lucrari/inchidere.js";
 import { cardInchis, cardMaterial, formularInchidere, randuriInchidere, restulPeSantier } from "../inchidere-vizual.js";
 import {
-  opresteSituatiaNoua, progresPlan, randuriSituatie, situatieNoua, stareSituatie, totalSituatie, valideazaSituatie, vedereSituatie,
+  inMonedaPlanului, opresteSituatiaNoua, progresPlan, randuriSituatie, simbolPlan, situatieNoua, stareSituatie, totalSituatie,
+  valideazaSituatie, vedereSituatie,
   type PlanSantier, type Situatie,
 } from "../../src/lucrari/situatii.js";
 import { PIERDERI_IMPLICITE, PRAG_TUB_MM, type Pierderi } from "../../src/stoc/necesar.js";
@@ -52,6 +53,13 @@ export interface ControlSantier {
 }
 
 const zi = (iso: string): string => new Date(iso).toLocaleDateString("ro-RO");
+/**
+ * Banii planului în moneda ofertei (plan v2, Faza 3): la o ofertă în lei, prețurile
+ * unitare în lei la cursul din ofertă (`inMonedaPlanului`), același la fiecare
+ * situație; altfel euro. Planul rămâne în euro, doar ce se arată se trece.
+ */
+const bani = (p: PlanSantier) => (n: number): string => suma(n, simbolPlan(p));
+
 const cant = (n: number, um: string): string => `${cifra(n)}${um ? ` ${esc(um)}` : ""}`;
 
 /**
@@ -207,12 +215,13 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   function panouPlan(p: PlanSantier): string {
     const ultima = p.situatii.at(-1);
     const cumulat = ultima ? randuriSituatie(p, ultima) : null;
-    const randuriPlan = p.pozitii.map((poz, i) => {
+    const b = bani(p);
+    const randuriPlan = inMonedaPlanului(p).pozitii.map((poz, i) => {
       const c = cumulat?.[i];
       return `<tr>
         <td>${poz.nr}. ${esc(poz.denumire)}</td>
         <td class="n">${cant(poz.cantitate, poz.um)}</td>
-        <td class="n">${eur(poz.pretUnitar)}</td>
+        <td class="n">${b(poz.pretUnitar)}</td>
         <td class="n">${c ? cant(c.cumulat, poz.um) : "—"}${c?.pesteOferta ? ` ${stare("peste ofertă", "atentie")}` : ""}</td>
       </tr>`;
     });
@@ -233,8 +242,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   function istoric(p: PlanSantier): string {
     const miscari = citesteDepozit().miscari;
     const azi = Date.now();
+    const b = bani(p);
     const randuri = p.situatii.map((s, i) => {
-      const t = totalSituatie(p, s);
+      const t = totalSituatie(inMonedaPlanului(p), s);
       const ultima = i === p.situatii.length - 1;
       const st = stareSituatie(s);
       const id = esc(s.id);
@@ -262,8 +272,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       return `<tr>
         <td><b>Situația ${s.nr}</b> · ${esc(zi(s.data))}${s.nota ? `<br><span class="hint">${esc(s.nota)}</span>` : ""}${material}</td>
         <td>${starea}</td>
-        <td class="n">${eur(t.curent.total)}</td>
-        <td class="n">${eur(t.cumulat.total)}</td>
+        <td class="n">${b(t.curent.total)}</td>
+        <td class="n">${b(t.cumulat.total)}</td>
         <td class="fix"><div class="imp-formular-butoane" style="margin:0">${pasi.join("")}</div></td>
       </tr>`;
     });
@@ -321,7 +331,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   function randuriFormular(p: PlanSantier, s: Situatie): string {
     // La aprobare, doar pozițiile trimise clientului, cu ce s-a scris pe ele: clientul taie, nu adaugă.
     const trimisa = mod === "aproba" ? p.situatii.find((x) => x.id === s.id) : undefined;
-    const v0 = vedereSituatie(p, s, { cauta, terminate: arataTerminate || !!trimisa });
+    // Prețurile din rânduri, în moneda ofertei; cantitățile și numerele pozițiilor sunt aceleași.
+    const v0 = vedereSituatie(inMonedaPlanului(p), s, { cauta, terminate: arataTerminate || !!trimisa });
+    const b = bani(p);
     const v = trimisa ? {
       ...v0, terminate: 0,
       grupuri: v0.grupuri.map((g) => ({ ...g, randuri: g.randuri.filter((r) => (trimisa.cantitati[r.poz.nr] ?? 0) > 0) }))
@@ -331,7 +343,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     const cuTitluri = v.grupuri.some((g) => g.titlu !== null);
     const tabele = v.grupuri.map((g) => {
       const randuri = g.randuri.map((x) => `<tr>
-        <td>${x.poz.nr}. ${esc(x.poz.denumire)}<br><span class="hint">${eur(x.poz.pretUnitar)}${x.poz.um ? ` / ${esc(x.poz.um)}` : ""}</span>${
+        <td>${x.poz.nr}. ${esc(x.poz.denumire)}<br><span class="hint">${b(x.poz.pretUnitar)}${x.poz.um ? ` / ${esc(x.poz.um)}` : ""}</span>${
           x.poz.peste ? ` ${stare("în plus față de ofertă")}` : ""}</td>
         <td class="n">${x.poz.peste ? cant(x.anterior, x.poz.um) : `${cant(x.anterior, x.poz.um)} din ${cant(x.poz.cantitate, x.poz.um)}`}</td>
         <td class="n"><input name="cant-${x.poz.nr}" type="text" inputmode="decimal" min="0" step="any"
@@ -353,7 +365,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   }
 
   function formularSituatie(p: PlanSantier, s: Situatie): string {
-    const t = totalSituatie(p, s);
+    const t = totalSituatie(inMonedaPlanului(p), s);
+    const b = bani(p);
     const titlu = mod === "aproba" ? `Aprobarea situației nr. ${s.nr}` : `Situația nr. ${s.nr}`;
     const explica = mod === "aproba"
       ? `Scrie cantitățile aprobate de client. Unde a tăiat, schimbă cifra; unde a aprobat tot, las-o așa. După „Aprobă”
@@ -379,13 +392,15 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         <div class="imp-campuri">
           <label>Ce lucrare e<input id="poz-denumire" autocomplete="off" placeholder="de ex. Izolație vată 50 mm DN65, ml" /></label>
           <label>UM<select id="poz-um"><option>ml</option><option>buc</option><option>m²</option></select></label>
-          <label>Preț unitar (€)<input id="poz-pret" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label>${p.moneda === "RON" && p.curs
+            // Pozițiile planului stau în euro; în situație și recepție se trec în lei la cursul ofertei.
+            ? "Preț unitar (€; în situație se trece în lei la cursul ofertei)" : "Preț unitar (€)"}<input id="poz-pret" type="text" inputmode="decimal" autocomplete="off" /></label>
         </div>
         ${eroarePozitie ? `<p class="alerta" role="alert">${esc(eroarePozitie)}</p>` : ""}
         <button type="button" class="secundar" data-act="adauga-pozitie">Adaugă poziția</button>
       </details>`}
-      <p class="imp-oferta-suma"><span>${esc(eticheteSituatie(p))}</span><strong id="total-situatie">${eur(t.curent.total)}</strong>
-        <span>cumulat ${eur(t.cumulat.total)}</span></p>
+      <p class="imp-oferta-suma"><span>${esc(eticheteSituatie(p))}</span><strong id="total-situatie">${b(t.curent.total)}</strong>
+        <span>cumulat ${b(t.cumulat.total)}</span></p>
       ${eroare ? `<p class="alerta" role="alert">${esc(eroare)}</p>` : ""}
       <div class="imp-formular-butoane">
         <button type="submit" class="primar">${salveaza}</button>
@@ -655,9 +670,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       f.querySelector("#situatie-randuri")!.innerHTML = randuriFormular(p, inLucru);
       return;
     }
-    const t = totalSituatie(p, inLucru);
-    f.querySelector("#total-situatie")!.textContent = eur(t.curent.total);
-    f.querySelector("#total-situatie + span")!.textContent = `cumulat ${eur(t.cumulat.total)}`;
+    const t = totalSituatie(inMonedaPlanului(p), inLucru);
+    f.querySelector("#total-situatie")!.textContent = bani(p)(t.curent.total);
+    f.querySelector("#total-situatie + span")!.textContent = `cumulat ${bani(p)(t.cumulat.total)}`;
   });
 
   // Enter în căutare nu salvează situația.

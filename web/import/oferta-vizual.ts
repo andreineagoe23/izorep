@@ -1,7 +1,8 @@
 import type { LinieProcesata } from "../../src/import/nucleu.js";
 import type { CampuriRand } from "../../src/import/editare.js";
 import type { FoaieBruta } from "../../src/import/parse-workbook.js";
-import { cate, esc, eur, tabel } from "../ecrane/tip.js";
+import { cate, esc, suma, tabel } from "../ecrane/tip.js";
+import { numeMoneda, simbolMoneda } from "../oferta.js";
 import type { DocumentOferta, PozitieOferta } from "../document-oferta.js";
 import { STARE } from "./text.js";
 import type { FiltruStare } from "./vizual.js";
@@ -37,6 +38,14 @@ export interface AntetScris {
    * la fel; o cerere nouă o pune oprită.
    */
   adaosFoc?: boolean;
+  /**
+   * Oferta în lei (plan v2, Faza 3, D11), ca `AntetOferta`: lipsă = euro, ca
+   * cererile de dinainte. Cursul și ziua lui se țin cu cererea, ca la
+   * redeschidere oferta să iasă la același curs, nu la cel de azi.
+   */
+  moneda?: "EUR" | "RON";
+  curs?: number;
+  dataCurs?: string;
 }
 
 /* ------------------------------------------------- antetul din fișier */
@@ -237,8 +246,8 @@ function capete(d: DocumentOferta): [string, string][] {
     ["UM", "um"],
     ["Cantitate", "n"],
     ...(d.coloaneGol ? [["Dimensiune gol", "gol"], ["Suprafata (mp)", "n"]] as [string, string][] : []),
-    ["Pret unitar Euro", "n"],
-    ["Pret total Euro", "n"],
+    [`Pret unitar ${numeMoneda(d.antet)}`, "n"],
+    [`Pret total ${numeMoneda(d.antet)}`, "n"],
   ];
 }
 
@@ -252,6 +261,9 @@ function capete(d: DocumentOferta): [string, string][] {
 export function exportPeEcran(d: DocumentOferta): string {
   const a = d.antet;
   const col = capete(d);
+  // În moneda ofertei (plan v2, Faza 3): pe o ofertă în lei, documentul e tot în lei.
+  const sumaM = (n: number): string => suma(n, simbolMoneda(d.antet));
+  const m = numeMoneda(d.antet);
   const n = col.length;
   const cuNumar = d.capitole.filter((c) => c.pozitii.some((p) => p.nr !== null));
   const corp = cuNumar.map((cap) => {
@@ -261,14 +273,14 @@ export function exportPeEcran(d: DocumentOferta): string {
       <td data-eticheta="UM">${esc(p.um)}</td><td class="n" data-eticheta="Cantitate">${numar(p.cantitate)}</td>
       ${d.coloaneGol ? `<td data-eticheta="Dimensiune gol">${p.gol ? esc(p.gol.dimensiune) : ""}</td>`
         + `<td class="n" data-eticheta="Suprafata (mp)">${p.gol ? numar(p.gol.suprafata) : ""}</td>` : ""}
-      <td class="n" data-eticheta="Pret unitar Euro">${eur(p.pretUnitar!)}</td><td class="n" data-eticheta="Pret total Euro">${eur(p.valoare!)}</td></tr>`).join("");
+      <td class="n" data-eticheta="Pret unitar ${m}">${sumaM(p.pretUnitar!)}</td><td class="n" data-eticheta="Pret total ${m}">${sumaM(p.valoare!)}</td></tr>`).join("");
     const titlu = cap.titlu ? `<tr class="ex-capitol"><th colspan="${n}" scope="colgroup">${esc(cap.titlu)}</th></tr>` : "";
     const subtotal = cap.titlu && cuNumar.length > 1
-      ? `<tr class="ex-total"><td colspan="${n - 1}">Total ${esc(cap.titlu)}</td><td class="n">${eur(cap.subtotal)}</td></tr>` : "";
+      ? `<tr class="ex-total"><td colspan="${n - 1}">Total ${esc(cap.titlu)}</td><td class="n">${sumaM(cap.subtotal)}</td></tr>` : "";
     return `<tbody>${titlu}${randuri}${subtotal}</tbody>`;
   }).join("");
   const total = (eticheta: string, valoare: number): string =>
-    `<div class="ex-suma"><span>${eticheta}</span><strong>${eur(valoare)}</strong></div>`;
+    `<div class="ex-suma"><span>${eticheta}</span><strong>${sumaM(valoare)}</strong></div>`;
   const afara = d.numarate.de_validat + d.numarate.netarifate;
   const camp = (v: string): string => (v.trim() ? esc(v) : `<span class="of-gol">de completat</span>`);
   return `<section class="imp-card ex" aria-label="Cum iese oferta">

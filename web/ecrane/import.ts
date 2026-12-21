@@ -18,11 +18,11 @@ import { ceriSpatiu } from "../meniu-stare.js";
 import { inlocuiesteSchimbat } from "../inlocuire.js";
 import { anuleaza, confirma, potrivit, vazute } from "../validare.js";
 import { cardIntrebari, excelIntrebari, intrebariClient, type DateEmail } from "../import/intrebari.js";
-import { cate, esc, eur } from "./tip.js";
+import { cate, esc, eur, suma } from "./tip.js";
 import { FIRME, firmaDupa, logoFirmei, tineFirma, ultimaFirma } from "../date/firme.js";
 import {
-  adaosFocIndustrial, clientPropus, cuAjustare, cuDenumiri, cuProcente, dataAzi, imparte, totalCuAdaos, valoareOferta,
-  type AntetOferta, type CerereOferta,
+  adaosFocIndustrial, clientPropus, cuAjustare, cuDenumiri, cuMoneda, cuProcente, dataAzi, imparte, inLei, totalCuAdaos,
+  valoareInMoneda, valoareOferta, type AntetOferta, type CerereOferta,
 } from "../oferta.js";
 
 import { descarca, numeOferta } from "../descarca.js";
@@ -32,11 +32,11 @@ import {
 } from "../santier-din.js";
 import {
   incarca, puneCurent, salveaza, salveazaOferta, citesteOferte, urmatorulNumar,
-  citesteConlit,
+  citesteConlit, cursBnr,
 } from "../date.js";
 import type { EditareCelula, SesiuneImport } from "../istoric.js";
 import {
-  actiuniLista, alertaNecitite, antetVerificare, detaliuValoare, ecranOferta, ecranProgres, ecranStart, editorPozitie, fileSursa,
+  actiuniLista, ajutorCurs, alertaNecitite, antetVerificare, cursScris, detaliuValoare, ecranOferta, simbolAntet, ecranProgres, ecranStart, editorPozitie, fileSursa,
   filtreMotiv, numaraMotive, patchDinFormular, randStrat, toast,
   type FiltruStare, type Pas,
 } from "../import/vizual.js";
@@ -154,6 +154,19 @@ interface CerereDeschisa {
 }
 
 /**
+ * Moneda din antetul cererii, pentru `AntetOferta` (plan v2, Faza 3): doar în
+ * lei, și doar cu un curs bun; altfel nimic, adică euro, ca ofertele de dinainte.
+ * De aici o iau oferta, „Cum iese oferta” și planul șantierului (`planDinOferta`).
+ */
+function monedaDin(a: { moneda?: string | undefined; curs?: number | undefined; dataCurs?: string | undefined }): Pick<AntetOferta, "moneda" | "curs" | "dataCurs"> {
+  if (a.moneda !== "RON" || !inLei({ moneda: "RON", ...(a.curs !== undefined ? { curs: a.curs } : {}) })) return {};
+  return { moneda: "RON", curs: a.curs!, ...(a.dataCurs ? { dataCurs: a.dataCurs } : {}) };
+}
+
+/** Ziua din `/api/curs` („2026-12-21”) cum se scrie pe ofertă: „21.12.2026”. */
+const ziCurs = (iso: string): string => iso.split("-").reverse().join(".");
+
+/**
  * Cererea ofertei din antetul ținut în sesiune: aceleași câmpuri pe care le
  * citea „Creează șantierul” din formularul pasului „Oferta” (antetul se
  * scrie în sesiune la fiecare tastă, deci e același).
@@ -171,6 +184,7 @@ function cerereDinAntet(c: CerereDeschisa): CerereOferta {
     antet.discountConditie = "PENTRU PLATA FACTURII FISCALE IN TERMEN DE 5-7 ZILE CALENDARISTICE DE LA DATA EMITERII";
   }
   if (c.ajustare) antet.ajustareProcent = c.ajustare;
+  Object.assign(antet, monedaDin(a));
   return {
     linii: cuProcente(cuDenumiri(c.rez.linii, c.denumiri), c.procente ?? new Map()), antet,
     provenienta: {
@@ -580,11 +594,13 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       inlocuiesteSchimbat(pagina, paginaVerificare(sesiune));
     } else {
       const { oferta, deValidat, netarifate } = imparte(cuAjustare(cuProcente(sesiune.rez.linii, procente), ajustare));
+      // Cursul BNR al zilei, la prima trecere pe lei a cererii (după, rămâne cel ținut).
+      if (antet.moneda === "RON" && antet.curs === undefined) void puneCursulZilei();
       // „Materiale de comandat” și „Creează șantierul” au plecat de aici: șantierul pornește
       // la „Clientul a acceptat”, cu regulile firmei, iar regulile se schimbă pe fila Materiale.
       pagina.innerHTML = ecranOferta({
         gata: oferta.length, valoare: documentul(sesiune).totalGeneral,
-        adaosFoc: adaosFocIndustrial(oferta, destinatie, antet.adaosFoc !== false), ajustare,
+        adaosFoc: adaosFocIndustrial(cuMoneda(oferta, antet), destinatie, antet.adaosFoc !== false), ajustare,
         areFoc: destinatie === "industrial" && oferta.some((l) => l.extras.sistem === "goluri_foc"),
         deVerificat: deValidat.length, faraPret: netarifate.length,
         destinatie, antet, firme: FIRME, eroare: "", descarcata: opt.areOferta?.() ?? false,
@@ -631,15 +647,38 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
 
   /** Suma de sus a pasului „Oferta”, la fiecare tastă: ce plătește clientul, ca în document. */
   function arataValoarea(s: Sesiune): void {
-    const { oferta } = imparte(cuAjustare(cuProcente(s.rez.linii, procente), ajustare));
+    const { oferta } = imparte(cuMoneda(cuAjustare(cuProcente(s.rez.linii, procente), ajustare), antet));
     const v = pagina.querySelector("#valoare-oferta");
     const det = pagina.querySelector("#detaliu-valoare");
-    if (v) v.textContent = eur(documentul(s).totalGeneral);
-    if (det) det.innerHTML = detaliuValoare(adaosFocIndustrial(oferta, destinatie, antet.adaosFoc !== false), ajustare, antet.discount);
+    const ajutor = pagina.querySelector("#ajutor-curs");
+    if (v) v.textContent = suma(documentul(s).totalGeneral, simbolAntet(antet));
+    if (det) det.innerHTML = detaliuValoare(adaosFocIndustrial(oferta, destinatie, antet.adaosFoc !== false), ajustare, antet.discount, simbolAntet(antet));
+    if (ajutor) ajutor.innerHTML = ajutorCurs(antet);
+  }
+
+  /** Cursul BNR de azi, ținut ca să se știe dacă omul l-a schimbat (atunci nu mai e „cursul din ziua X”). */
+  let cursZilei: { eur: number; data: string } | null = null;
+
+  /**
+   * La trecerea pe lei, caseta cursului vine cu cursul BNR al zilei. Pe linkul
+   * demo sau cu BNR căzut rămâne goală: omul îl scrie.
+   */
+  async function puneCursulZilei(): Promise<void> {
+    const c = cursZilei ?? await cursBnr();
+    if (!c || !sesiune || antet.moneda !== "RON" || antet.curs !== undefined) return;
+    cursZilei = { eur: c.eur, data: ziCurs(c.data) };
+    antet = { ...antet, curs: c.eur, dataCurs: cursZilei.data };
+    salveazaSesiune();
+    const camp = pagina.querySelector<HTMLInputElement>('#antet-oferta [name="curs"]');
+    const zi = pagina.querySelector<HTMLInputElement>('#antet-oferta [name="dataCurs"]');
+    if (camp && !camp.value) camp.value = cursScris(c.eur);
+    if (zi) zi.value = cursZilei.data;
+    arataValoarea(sesiune);
+    actualizeazaCumIese(sesiune);
   }
 
   /** Documentul ofertei din sesiune, cu antetul si ajustarea de acum: acelasi din care se scrie Excelul. */
-  function documentul(s: Sesiune, pastreaza: number | null = null): ReturnType<typeof documentOferta> {
+  function documentul(s: Sesiune, pastreaza: number | null = null, inMoneda = true): ReturnType<typeof documentOferta> {
     const firma = FIRME.find((f) => f.id === antet.firma) ?? FIRME[0];
     return documentOferta({
       linii: cuProcente(cuDenumiri(s.rez.linii, denumiri), procente),
@@ -648,6 +687,8 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
         obiectiv: antet.obiectiv, firma: firma.denumire, localitate: antet.localitate,
         ...(antet.discount > 0 ? { discountProcent: antet.discount } : {}), ...(ajustare ? { ajustareProcent: ajustare } : {}),
         adaosFoc: antet.adaosFoc !== false,
+        // Verificarea rămâne în euro (prețurile din liste); oferta și „Cum iese oferta”, în moneda aleasă.
+        ...(inMoneda ? monedaDin(antet) : {}),
       },
       provenienta: { generatLa: "", destinatie, model: s.meta.model, sesiune: s.meta.id, fisierSursa: s.meta.nume },
     }, pastreaza);
@@ -690,7 +731,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
     for (const i of [...deschise]) if (!atinse.has(i) && String(i) !== activ) deschise.delete(i);
 
     const afara = lasateAfara(s.rez, necitite);
-    const corp = vedereAfara ? listaAfara(afara, cuFoaie) : verificarePeEcran(documentul(s, randInLucru), {
+    const corp = vedereAfara ? listaAfara(afara, cuFoaie) : verificarePeEcran(documentul(s, randInLucru, false), {
       linii: harta, vizibile: filtrat, editIdx, propunere, cuFoaie, schimbari: schimbariPozitie(s), deschise: new Set([...deschise, ...atinse]),
       doarText: !!santier,
       descriere: (l) => celulaDescriere(s, l),
@@ -1173,6 +1214,10 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       antet.discountConditie = "PENTRU PLATA FACTURII FISCALE IN TERMEN DE 5-7 ZILE CALENDARISTICE DE LA DATA EMITERII";
     }
     if (ajustare) antet.ajustareProcent = ajustare;
+    // Moneda e în formular (o casetă ascunsă, după filele Euro · Lei), cursul doar la lei.
+    if (val("moneda") === "RON") {
+      Object.assign(antet, monedaDin({ moneda: "RON", curs: numarScris(val("curs")) ?? undefined, dataCurs: val("dataCurs") || undefined }));
+    }
     return {
       linii: cuProcente(cuDenumiri(s.rez.linii, denumiri), procente), antet,
       provenienta: {
@@ -1182,23 +1227,40 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
     };
   }
 
+  /** Sigla firmei emitente, cum o primesc ambele descărcări. */
+  async function logoPentru(firma: string): Promise<(NonNullable<ReturnType<typeof logoFirmei>> & { base64: string }) | null> {
+    const logo = logoFirmei(firma);
+    const base64 = logo ? await logoBase64(logo.fisier) : null;
+    return logo && base64 ? { ...logo, base64 } : null;
+  }
+
   /**
-   * Fișierul clientului cu prețurile ofertei (Etapa 5): aceleași linii și sume
-   * ca oferta noastră, scrise după ultima coloană a fiecărei foi.
+   * Fișierul clientului cu prețurile ofertei (Etapa 5; plan v2, Faza 3, D12–D13):
+   * prețurile în coloanele lui de preț (cele citite la import, sau după antet),
+   * totalul și calculul pe foaia nouă „Calcul”. Aceleași linii și sume ca oferta
+   * noastră, în moneda ei.
    */
   async function inFisierulClientului(s: Sesiune, cerere: CerereOferta): Promise<ArrayBuffer> {
-    const { ofertaInFisierulClientului } = await import("../oferta-client.js");
+    const [{ ofertaInFisierulClientului, coloanePretRegistru }, logo] = await Promise.all([
+      import("../oferta-client.js"), logoPentru(cerere.antet.firma),
+    ]);
     const ultimulRand = new Map<string, number>();
     for (const l of s.rez.linii) {
       if (l.extras.sistem !== null) ultimulRand.set(l.bruta.foaie, Math.max(ultimulRand.get(l.bruta.foaie) ?? 0, l.bruta.rand));
     }
+    const { oferta, deValidat, netarifate } = imparte(cuMoneda(cuAjustare(cerere.linii, cerere.antet.ajustareProcent ?? 0), cerere.antet));
     const r = await ofertaInFisierulClientului(s.meta.fisier, {
-      oferta: imparte(cuAjustare(cerere.linii, cerere.antet.ajustareProcent ?? 0)).oferta,
+      oferta,
       destinatie: cerere.provenienta.destinatie,
       ...(cerere.antet.discountProcent ? { discountProcent: cerere.antet.discountProcent } : {}),
       adaosFoc: cerere.antet.adaosFoc !== false,
       randAntet: new Map(s.foi.flatMap((f) => (f.antet ? [[f.nume, f.antet.rand] as const] : []))),
       ultimulRand,
+      coloane: coloanePretRegistru(s.foi, new Map(mapariFolosite(s.foi, mi.mapari))),
+      antet: cerere.antet,
+      ...(logo ? { logo } : {}),
+      note: documentOferta(cerere).note,
+      lasateAfara: deValidat.length + netarifate.length,
     });
     return r.fisier;
   }
@@ -1208,35 +1270,44 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
     if (!s) return;
     const cerere = cerereDinFormular(s, form);
     const { antet } = cerere;
-    const buton = form.querySelector<HTMLButtonElement>(inClient ? '[data-act="descarca-client"]' : 'button[type="submit"]')!;
+    const buton = form.querySelector<HTMLButtonElement>(`button[name="fel"][value="${inClient ? "client" : "noi"}"]`)!;
+    form.querySelector(".alerta")?.remove();
+    // Lei fără curs: oferta ar ieși în euro sub eticheta de lei. Nu pleacă nimic până nu e scris cursul.
+    if (new FormData(form).get("moneda") === "RON" && !inLei(antet)) {
+      form.querySelector(".imp-formular-butoane")!.insertAdjacentHTML("beforebegin",
+        `<p class="alerta" role="alert">Scrie cursul (câți lei face un euro) ca să descarci oferta în lei.</p>`);
+      form.querySelector<HTMLInputElement>('[name="curs"]')?.focus();
+      return;
+    }
     const eticheta = buton.textContent;
     buton.disabled = true;
     buton.textContent = "Se pregătește…";
-    form.querySelector(".alerta")?.remove();
     try {
       let buf: ArrayBuffer;
       if (inClient) {
         buf = await inFisierulClientului(s, cerere);
       } else {
         const { registruOferta } = await import("../registru-oferta.js");
-        const logo = logoFirmei(antet.firma);
-        const base64 = logo ? await logoBase64(logo.fisier) : null;
-        buf = await registruOferta(cerere, logo && base64 ? { logo: { ...logo, base64 } } : {});
+        const logo = await logoPentru(antet.firma);
+        buf = await registruOferta(cerere, logo ? { logo } : {});
       }
       // Salvata INAINTE de descarcare: ce pleaca la client e exact ce s-a
       // salvat. Pe server e o versiune noua; in browser, doar sumarul.
+      // Valoarea din bază rămâne în euro (o verifică serverul); cea în lei merge doar în sumar, pentru ecran.
       const { valoare, pozitii } = valoareOferta(cerere);
+      const inMoneda = valoareInMoneda(cerere);
       const firma = String(new FormData(form).get("firma") ?? FIRME[0].id);
       await salveazaAcum();
       await salveazaOferta(s.meta.id, firma, cerere, {
         numar: antet.numar ? `${antet.serie}${antet.numar}` : "", data: antet.data, client: antet.client,
         obiectiv: antet.obiectiv, valoare, pozitii, cand: new Date().toISOString(),
+        ...(inMoneda.moneda === "RON" ? { moneda: "RON" as const, valoareMoneda: inMoneda.valoare } : {}),
       });
       const nume = numeOferta(antet.serie, antet.numar, antet.data);
       descarca(buf, inClient ? nume.replace(/\.xlsx$/, " - in fisierul clientului.xlsx") : nume);
       arataMesaj(inClient ? "Oferta a fost salvată și descărcată în fișierul clientului." : "Oferta a fost salvată și descărcată.");
       // Albastrul trece pe răspunsul clientului, din „Urmează”; fără redesenare, ca formularul să rămână cum e.
-      form.querySelector<HTMLButtonElement>('button[type="submit"]')!.className = "secundar";
+      for (const b of form.querySelectorAll<HTMLButtonElement>('button[name="fel"]')) b.className = "secundar";
       opt.laOferta?.();
     } catch (err) {
       form.querySelector(".imp-formular-butoane")!.insertAdjacentHTML("beforebegin",
@@ -1551,9 +1622,15 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
           descarca(buf, `Intrebari - ${dateEmail(s).despre}.xlsx`.replace(/[/\\?%*:|"<>]/g, "-")));
         return;
       }
-      case "descarca-client": {
-        const form = b.closest<HTMLFormElement>("#antet-oferta");
-        if (form?.reportValidity()) void genereazaOferta(form, true);
+      case "moneda": {
+        // Euro · Lei: redesenat din antetul ținut (ce era scris e deja acolo, la tastă).
+        if (!sesiune) return;
+        const m = b.dataset["moneda"] === "RON" ? "RON" : "EUR";
+        if (m === (antet.moneda ?? "EUR")) return;
+        antet = { ...antet, moneda: m };
+        salveazaSesiune();
+        deseneaza();
+        pagina.querySelector<HTMLElement>(m === "RON" ? '#antet-oferta [name="curs"]' : `[data-act="moneda"][data-moneda="${m}"]`)?.focus();
         return;
       }
       case "meniu-rand": {
@@ -1787,7 +1864,13 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   gazda.addEventListener("submit", (e) => {
     const form = e.target as HTMLFormElement;
     e.preventDefault();
-    if (form.id === "antet-oferta") { void genereazaOferta(form); return; }
+    if (form.id === "antet-oferta") {
+      // Enter într-o casetă trimite cu primul buton: descărcarea principală (fișierul clientului, la un .xlsx).
+      const fel = ((e as SubmitEvent).submitter as HTMLButtonElement | null)?.value
+        ?? form.querySelector<HTMLButtonElement>('button[name="fel"]')?.value;
+      void genereazaOferta(form, fel === "client");
+      return;
+    }
     if (form.id === "izolatie-foaie") { void faListaDeIzolatii(form); return; }
     if (!form.classList.contains("imp-editor")) return;
     const idx = Number(form.dataset["idx"]);
@@ -1826,8 +1909,11 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
         // Bifa apare doar pe industrial, cu închideri la foc; fără ea, rămâne cum era.
         ...(formAntet.querySelector('[name="adaosFoc"]') ? { adaosFoc: d.get("adaosFoc") === "da" }
           : antet.adaosFoc !== undefined ? { adaosFoc: antet.adaosFoc } : {}),
+        ...monedaScrisa(formAntet, v("curs")),
       };
-      if (["discount", "adaosFoc"].includes((camp as HTMLInputElement).name)) arataValoarea(sesiune);
+      const zi = formAntet.querySelector<HTMLInputElement>('[name="dataCurs"]');
+      if (zi) zi.value = antet.dataCurs ?? "";
+      if (["discount", "adaosFoc", "curs"].includes((camp as HTMLInputElement).name)) arataValoarea(sesiune);
       actualizeazaCumIese(sesiune);
       salveazaSesiune();
     }
@@ -1837,6 +1923,25 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       return;
     }
   });
+
+  /**
+   * Moneda și cursul, din formular, la tastă. Cursul pe jumătate („4,”) sau
+   * șters nu e curs: oferta arată euro până e scris întreg. Ziua rămâne doar
+   * cât cursul e cel al BNR (sau cel ținut, neatins); schimbat de om, nu mai e
+   * „cursul din ziua X”.
+   */
+  function monedaScrisa(form: HTMLFormElement, scris: string): Pick<AntetScris, "moneda" | "curs" | "dataCurs"> {
+    const moneda = antet.moneda === "RON" ? "RON" as const : undefined;
+    if (!form.querySelector('[name="curs"]')) {
+      return { ...(moneda ? { moneda } : {}), ...(antet.curs !== undefined ? { curs: antet.curs } : {}), ...(antet.dataCurs ? { dataCurs: antet.dataCurs } : {}) };
+    }
+    const n = numarScris(scris);
+    const curs = n !== null && n > 0 && n < 1000 ? n : undefined;
+    const dataCurs = curs === undefined ? undefined
+      : cursZilei && curs === cursZilei.eur ? cursZilei.data
+        : curs === antet.curs ? antet.dataCurs : undefined;
+    return { ...(moneda ? { moneda } : {}), ...(curs !== undefined ? { curs } : {}), ...(dataCurs ? { dataCurs } : {}) };
+  }
 
   /** Descrierea la care scrie omul acum și cum era rândul înainte de prima tastă, pentru „Anulează”. */
   let descriereInLucru: string | null = null;

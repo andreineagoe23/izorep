@@ -17,6 +17,12 @@ export interface OfertaEmisa {
   obiectiv: string;
   /** Ce plateste clientul: dupa ajustare, adaosul de foc si discount (EUR). */
   valoare: number;
+  /**
+   * Oferta în lei (plan v2, Faza 3): ce plătește clientul, în lei, ca în
+   * documentul trimis. Doar pentru ecran; `valoare` rămâne în euro (listele, Acasă).
+   */
+  moneda?: "RON";
+  valoareMoneda?: number;
   pozitii: number;
   /** Cand s-a descarcat, ISO. */
   cand: string;

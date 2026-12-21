@@ -15,7 +15,7 @@
  * Formatul exact al firmei nu l-am primit; e al nostru, după ce au spus la demo.
  * Când vine al lor, se schimbă doar aici.
  */
-import { randuriSituatie, totalSituatie, type PlanSantier, type Situatie, type Totaluri } from "../src/lucrari/situatii.js";
+import { inMonedaPlanului, randuriSituatie, simbolPlan, totalSituatie, type PlanSantier, type Situatie, type Totaluri } from "../src/lucrari/situatii.js";
 import type { PusInSituatie } from "../src/stoc/consum.js";
 import { numeArticol } from "./stoc-vizual.js";
 
@@ -36,7 +36,10 @@ function antet(ws: Foaie, plan: PlanSantier, s: Situatie, titlu: string, coloane
   ws.getCell("A3").value = `Beneficiar : ${plan.client}`;
   ws.getCell("A4").value = `Obiectiv : ${plan.denumire}`;
   ws.getCell("A5").value = plan.oferta ? `Conform ofertei ${plan.oferta}` : `Conform ofertei din ${plan.fisier}`;
-  ws.getCell("A6").value = `Executant : ${plan.firma}`;
+  ws.getCell("A6").value = `Executant : ${plan.firma}`
+    // Oferta în lei: cursul e cel din ofertă, același la fiecare situație (plan v2, Faza 3).
+    + (plan.moneda === "RON" && plan.curs ? ` · Prețuri în lei, la cursul ofertei de ${String(plan.curs).replace(".", ",")} lei/euro`
+      + (plan.dataCurs ? ` din ${plan.dataCurs}` : "") : "");
   if (s.nota) ws.getCell("A7").value = s.nota;
   return 9;
 }
@@ -48,8 +51,11 @@ const denumire = (poz: PlanSantier["pozitii"][number]): string =>
   poz.peste ? `${poz.denumire} (lucrare în plus față de ofertă)` : poz.denumire;
 
 export async function registruSituatie(
-  plan: PlanSantier, s: Situatie, fel: FelSituatie = "receptie", consum: readonly PusInSituatie[] = [],
+  planOferta: PlanSantier, s: Situatie, fel: FelSituatie = "receptie", consum: readonly PusInSituatie[] = [],
 ): Promise<ArrayBuffer> {
+  // În moneda ofertei: la o ofertă în lei, prețurile unitare în lei la cursul ei, ca în oferta trimisă.
+  const plan = inMonedaPlanului(planOferta);
+  const m = simbolPlan(plan);
   const { default: ExcelJS } = await import("exceljs");
   const wb = new ExcelJS.Workbook();
   wb.creator = plan.firma;
@@ -85,8 +91,8 @@ export async function registruSituatie(
   let r = antet(ws, plan, s, `SITUATIE DE LUCRARI NR. ${s.nr} / ${data} - RECEPTIE`, 10);
   if (s.aprobata) ws.getCell("A8").value = `Aprobată de beneficiar pe ${ziRo(s.aprobata)}`;
   ws.getRow(r).values = [
-    "Nr.", "Denumire", "UM", "Cant. ofertă", "Preț unitar €",
-    "Cant. anterioară", "Cant. în perioadă", "Cant. cumulată", "Valoare perioadă €", "Valoare cumulată €",
+    "Nr.", "Denumire", "UM", "Cant. ofertă", `Preț unitar ${m}`,
+    "Cant. anterioară", "Cant. în perioadă", "Cant. cumulată", `Valoare perioadă ${m}`, `Valoare cumulată ${m}`,
   ];
   ws.getRow(r).font = { bold: true };
   r++;

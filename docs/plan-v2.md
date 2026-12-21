@@ -200,6 +200,20 @@ Gata când: pe toate cele 13 fișiere de client și pe exemple, celulele lor nea
 noiembrie), prețurile stau în coloanele lor, totalul din „Calcul” = totalul ofertei salvate, în euro și în lei;
 deschise în Excel, cu formulele lor recalculate la aceeași sumă.
 
+**Făcut (21 decembrie 2026, `v2-faza-3-oferta`), local:** toate patru. Lei: „Moneda ofertei” Euro · Lei în cardul
+„Prețul”, cursul BNR propus, schimbabil, suma la tastă; situațiile și recepția în lei la cursul ofertei. Fișierul
+clientului: prețurile în coloanele lui pe Book15, Flower City, Matari, NISAL, Oferta 284, anexa de manoperă; coloane noi
+pe restul (spital, SRU, TRANSAVIA, exemplele, Sun Plaza, LISTA BOQ); foaia „Calcul” cu sigla, sumele pe foi, totalurile,
+moneda, notele și tabelele de echivalență. TRANSAVIA: 94.575,06 € / 91.737,81 € cu 3 %; la 4,9771 lei/euro 470.706,16 /
+456.584,98 lei, aceleași pe ecran, în „Calcul” și în formatul nostru. Deschise în Excel (Book15, Flower City, TRANSAVIA
+în lei): fără reparare, formulele recalculate.
+**Rămâne:** Book15 iese în foaia clientului cu 32,15 peste total: `SUBTOTAL(9,I4:I415)` al lor numără și `I153`, o sumă
+simplă, deci rândul 164 de două ori. Formulele lor nu le schimbăm; „Calcul” are totalul corect (319.994,25).
+Hotărâte de noi: o foaie cu manoperă separată (LISTA BOQ) sau cu două coloane de preț unitar primește coloane noi
+(prețul nostru le cuprinde pe amândouă); o formulă de valoare rămâne doar dacă e preț × cantitatea noastră (Book15
+`E*H` rămâne, Flower City `E*H` pe „cantitate / unitate” nu); un curs scris de mână nu mai poartă data BNR; lucrarea în
+plus pe un șantier în lei se scrie tot în €, iar lista Clienți rămâne în €.
+
 ## Faza 4: Beneficiari, cu dosare (D1–D4, D10)
 
 **Meniul:** Acasă · Lucrări · **Beneficiari** · Materiale · Setări. Lucrări nu se atinge. Setări › Clienți pleacă

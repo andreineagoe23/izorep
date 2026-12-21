@@ -225,10 +225,21 @@ textul” și „Descarcă Excel”. Nu apare pe o cerere cu șantier.
 
 ## Oferta în fișierul clientului (26 noiembrie 2026, Etapa 5)
 
+> **Istoric** pentru butoane și coloane: din 21 decembrie 2026 prețurile intră în coloanele clientului, cu foaia „Calcul” (mai sus).
+
 Pe fila Ofertă, sub „Descarcă oferta”: „Descarcă în fișierul clientului” (`data-act="descarca-client"`,
 alb), doar când cererea e un `.xlsx`, cu o propoziție dedesubt despre ce iese. Același drum ca
 „Descarcă oferta” (`genereazaOferta(form, true)`): salvează oferta, apoi descarcă „Oferta RAD284
 26.11.2026 - in fisierul clientului.xlsx”. Scrierea e în `web/oferta-client.ts` (fără DOM).
+
+## Oferta în lei și cele două descărcări (21 decembrie 2026, plan v2, Faza 3)
+
+În cardul „Prețul”, „Moneda ofertei” cu filele Euro · Lei (`data-act="moneda"`); la Lei, „Cursul (lei pentru un euro)”,
+propus din `/api/curs` (`puneCursulZilei`), scris de om oricând, cu ziua BNR sub el doar cât e cursul BNR. Suma și „Cum
+iese oferta” se schimbă la tastă, în moneda ofertei; Verificarea rămâne în €. Fără curs, „Scrie cursul …” deasupra
+butoanelor și cursorul în casetă. La o cerere `.xlsx`: „Descarcă oferta în fișierul clientului” (albastru cât n-are
+ofertă) și „Descarcă oferta în formatul nostru” (alb), cu propoziția despre foaia „Calcul”; altfel un singur „Descarcă
+oferta”. Situațiile și recepția arată moneda planului (`simbolPlan`).
 
 ## Lucrările pe firme (26 noiembrie 2026, Etapa 2)
 

@@ -906,6 +906,11 @@ a.legatura { display: inline-flex; align-items: center; }
 .imp-oferta { display: grid; gap: var(--imp-gap); margin: 0; }
 .imp-oferta-rezumat .imp-oferta-suma { margin-bottom: 4px; }
 .imp-oferta-procente { margin-top: var(--imp-gap); }
+/* Euro · Lei (plan v2, Faza 3): filele, apoi cursul doar la lei, pe toată lățimea cardului. */
+.imp-oferta-moneda { display: grid; gap: 6px; margin-top: var(--imp-gap); }
+.imp-oferta-moneda > .hint { font-size: 14px; }
+.imp-oferta-moneda .imp-campuri { grid-template-columns: 1fr; margin-top: 4px; }
+.imp-oferta-moneda .imp-ajutor { margin: 0; }
 @container imp (min-width: 900px) {
   .imp-oferta { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; }
   .imp-oferta-rezumat { position: sticky; top: calc(var(--inaltime-antet) + 16px); }

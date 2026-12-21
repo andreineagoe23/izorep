@@ -3,6 +3,34 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 21 decembrie 2026.
 
+## 21 decembrie 2026 (noaptea, mai târziu): planul v2, Faza 3 (oferta în lei și în fișierul clientului)
+
+Pe `v2-faza-3-oferta`. Fără migrare. **919 teste**, nimic sărit. Teste noi: `tests/oferta-lei.test.ts`,
+`tests/oferta-client.test.ts` refăcut.
+
+| Ce | Acum |
+|---|---|
+| D11: oferta doar în euro | „Moneda ofertei” Euro · Lei în cardul „Prețul”; la Lei cursul BNR al zilei (`/api/curs`), schimbabil, citit cu `numarScris`. Prețul unitar în lei = bani(€ × curs), valoarea = unitar × cantitate, totalul rotunjit o dată (`cuMoneda`, `valoareInMoneda` în `web/oferta.ts`). Fără curs, oferta în lei nu se descarcă. Valoarea din bază rămâne în € (`valoareOferta`); lista Lucrări și rândul de sub titlu arată lei când oferta salvată e în lei (`ultimeleOferte`). Planul ține moneda și cursul (`planDinOferta`), situațiile și recepția ies în lei (`inMonedaPlanului`) |
+| D12: prețurile în coloane noi | în coloanele lui (`coloanePretFoaie`: coloanele citite la import, apoi antetul); coloane noi doar unde nu sunt. Formula de valoare preț × cantitatea noastră rămâne, cu rezultatul nostru; restul se înlocuiește cu valoarea; grupurile de formule partajate atinse se desfac (`mutaFormula`); `calcChain` scos, `fullCalcOnLoad` |
+| D13: totalurile sub pozițiile lor | foaia „Calcul”: sigla, firma, oferta, beneficiarul, obiectivul, suma pe fiecare foaie cu coloanele, totalul, adaosul de foc, discountul, totalul general, moneda, câte poziții nu sunt în ofertă, notele, tabelele de echivalență. Nicio sumă în foile lor |
+| Descărcarea | la o cerere `.xlsx`: „Descarcă oferta în fișierul clientului” (principal) și „… în formatul nostru”; altfel doar formatul nostru |
+
+Coloanele găsite: Book15 H, I; Flower City H, I (ambele foi); Matari G, H; NISAL G, H (ambele foi); Oferta 284 E, F;
+anexa de manoperă C, F. Coloane noi: spital, SRU, TRANSAVIA abur și inox, specificația CET, exemplele, Sun Plaza
+(„TOTAL” e cantitatea), LISTA BOQ (material și manoperă separate).
+
+Verificat: pe toate fișierele de client, exemple și demo-ul din 16 noiembrie, arhiva neatinsă octet cu octet și
+fiecare celulă a lor identică (sau cu formula ei explicită, doar în grupurile desfăcute); deschise cu ExcelJS și
+openpyxl; în Microsoft Excel (Book15, Flower City, TRANSAVIA în lei cu sigla și 3 %) fără reparare, formulele
+recalculate. În browser (`build:server`, 390 și 1440 px, ambele teme), TRANSAVIA: 94.575,06 € → Lei, cursul tastat
+cifră cu cifră (4 → 378.300,25 … 4,9771 → 470.706,16 lei), ținut la reîncărcare; fișierul clientului și formatul
+nostru cu același total; acceptată, situația „Tot restul” 470.706,16 lei, aprobată, recepția în lei. Zero erori,
+zero derulare laterală.
+
+Rămâne: Book15 iese în foaia lor cu 32,15 peste total (formula lor `SUBTOTAL` numără și o sumă simplă, `I153`); nu le
+schimbăm formulele. Nevăzute în browser: discountul în lei (doar test), cererea din poze cu un singur buton (doar
+testul marcajului). Nimic pe Render. Hotărârile, în `docs/plan-v2.md`, Faza 3, „Făcut”.
+
 ## 21 decembrie 2026 (noaptea, târziu): testarea după Fazele 1 și 2
 
 Cerut de Andrei înainte de fazele următoare: „testează tot”. Pe `v2-testare`, local (`build:server`, `izorep_v1`).
@@ -646,7 +674,7 @@ schimba din interfață.
 ## Comenzi
 
 ```bash
-npm test                                       # 883 de teste (cu IZOREP_DB pe o bază de probă)
+npm test                                       # 919 de teste (cu IZOREP_DB pe o bază de probă)
 npm run typecheck
 npm run dev                                    # UI local, /izorep/
 npm run import -- ../attachments/clienti/cerere-de-oferta-spital.xlsx   # pipeline complet

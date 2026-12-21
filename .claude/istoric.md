@@ -35,6 +35,47 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 21 decembrie 2026 (noaptea, mai târziu) · Andrei (neagoeandrei23) · `v2-faza-3-oferta`
+
+Calculatorul: Docker (`izorep_v1`, plus `izorep_f3a` / `izorep_f3b` pentru doi agenți, șterse după), fișierele
+clienților, Microsoft Excel, cheia Render. Cerut: auditul, apoi „continuă cu fazele următoare și readu în producție pe
+Render ce s-a șters”; Faza 3 lucrată cu doi agenți (fișierul clientului; ecranul și situațiile).
+
+### Făcut
+
+| Commit | Ce |
+|---|---|
+| `402b790` | modelul monedei: `cuMoneda`, `valoareInMoneda`, nota în lei, planul cu moneda și cursul |
+| (acesta) | Faza 3: Euro · Lei în cardul „Prețul”, prețurile în coloanele clientului, foaia „Calcul”, cele două descărcări, situațiile în lei; `stare.md`, `plan-v2.md`, `ui.md` |
+
+Pe Render (cu acordul lui Andrei): cele 4 lucrări șterse pe 21 decembrie aduse înapoi (Campus Ailinei ISO6345, Sun
+Plaza ISO1, Fabrica Demo Abur, LISTA BOQ). Două copii ale bazei la 09:41 și 18:26 (refacere la un moment), doar rândurile
+lipsă (33) puse în producție într-o tranzacție, cu trigger-ele oprite cât au intrat; în jurnal „a adus înapoi
+lucrările șterse pe 21 decembrie”. Copiile șterse, lista de IP-uri golită.
+
+### Verificat
+
+- Typecheck, **919 teste**, nimic sărit, `build:server`. Detaliile Fazei 3 (Excel, browser, cifrele TRANSAVIA în lei):
+  `stare.md`.
+- Render: după restaurare, niciun rând șters lipsă; aplicația listează cele 4 lucrări.
+
+### Neverificat
+
+- Faza 3 pe Render (nepublicată). Discountul în lei văzut doar în teste.
+- Faza 2 pe Render (proba cu două calculatoare), ca în intrarea de dedesubt.
+
+### Pentru cine urmează
+
+1. Andrei: unirea `v2-faza-3-oferta` pe `main` și push (cu cele 2 commit-uri ale testării, nepublicate), apoi proba pe
+   Render a Fazelor 1–3.
+2. `docs/plan-v2.md`, Faza 4 (Beneficiari, migrarea 0021).
+
+### De hotărât de oameni
+
+- Campus Ailinei a fost ștearsă la cererea lui Andrei și a revenit odată cu restul: dacă trebuie să rămână ștearsă, se
+  șterge din aplicație.
+- Book15: totalul din foaia clientului iese cu 32,15 peste, din formula lor; nu le schimbăm formulele.
+
 ## 21 decembrie 2026 (noaptea, târziu) · Andrei (neagoeandrei23) · `v2-testare`
 
 Calculatorul: ca în intrarea de dedesubt. Cerut: push pe `main` (făcut, `d2fcb60`, CI verde, Render servește

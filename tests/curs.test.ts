@@ -80,7 +80,9 @@ describe("cursul BNR", () => {
       .filter((f) => /from\s+["'][^"']*\/curs\.js["']|\bcursBnr\(/.test(readFileSync(f, "utf8")))
       .map((f) => f.slice(radacina.length))
       .sort();
-    // app.ts monteaza ruta, date.ts o cheama, main.ts o arata in antet.
-    expect(folosesc).toEqual(["src/server/app.ts", "web/date.ts", "web/main.ts"]);
+    // app.ts monteaza ruta, date.ts o cheama, main.ts o arata in antet. Din plan v2, Faza 3,
+    // si import.ts: doar ca propunere in caseta cursului unei oferte in lei, pe care omul o
+    // vede si o poate schimba; oferta tine apoi cursul ei, nu il mai ia de aici.
+    expect(folosesc).toEqual(["src/server/app.ts", "web/date.ts", "web/ecrane/import.ts", "web/main.ts"]);
   });
 });

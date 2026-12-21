@@ -136,7 +136,8 @@ export async function porneste(): Promise<Mod> {
 }
 
 /**
- * Cursul BNR al zilei, doar de aratat in antet (`src/server/curs.ts`). Pe
+ * Cursul BNR al zilei, de aratat in antet (`src/server/curs.ts`) si, din plan
+ * v2 Faza 3, ca propunere in caseta cursului unei oferte in lei. Pe
  * linkul demo sau cand BNR nu raspunde, null: antetul ramane fara curs.
  */
 export async function cursBnr(): Promise<CursBnr | null> {

@@ -27,6 +27,10 @@ export function titluEcran(titlu: string, subtitlu = ""): void {
 export const eur = (n: number): string =>
   n.toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 
+/** Suma în moneda ofertei (plan v2, Faza 3): „94.575,06 €” sau „470.709,31 lei”. */
+export const suma = (n: number, simbol: string): string =>
+  n.toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ` ${simbol}`;
+
 export const nr = (n: number, zecimale = 0): string =>
   n.toLocaleString("ro-RO", { minimumFractionDigits: zecimale, maximumFractionDigits: zecimale });
 

@@ -28,7 +28,7 @@ import {
   inlocuiesteCuFactura, intrariDinReceptie, returLaFurnizor, valideazaReceptie, valideazaRetur,
   type Comanda, type DocumentAtasat, type Factura, type Receptie, type Retur,
 } from "../stoc/comenzi.js";
-import { valoareOferta } from "../../web/oferta.js";
+import { valoareInMoneda, valoareOferta, type CerereOferta } from "../../web/oferta.js";
 import type { NecesarLucrare, StareDepozit } from "../../web/depozit-local.js";
 import type { OfertaEmisa } from "../../web/oferte-local.js";
 import type { IntrareIstoric } from "../../web/istoric.js";
@@ -144,16 +144,28 @@ async function comenzi(tx: Baza): Promise<Comanda[]> {
 
 async function ultimeleOferte(tx: Baza): Promise<Record<string, OfertaEmisa>> {
   // Fara `continut`: se cere la fiecare schimbare de ecran, iar liniile tuturor
-  // versiunilor n-au ce cauta acolo (le da `versiuniOferta`).
+  // versiunilor n-au ce cauta acolo (le da `versiuniOferta`). Din antet doar moneda.
   const rows = await tx.select({
-    cerereId: oferta.cerereId, numar: oferta.numar, data: oferta.data, client: oferta.client,
+    cerereId: oferta.cerereId, versiune: oferta.versiune, numar: oferta.numar, data: oferta.data, client: oferta.client,
     obiectiv: oferta.obiectiv, valoare: oferta.valoare, pozitii: oferta.pozitii, creatLa: oferta.creatLa,
+    moneda: sql<string | null>`${oferta.continut} -> 'antet' ->> 'moneda'`,
   }).from(oferta).orderBy(asc(oferta.versiune));
   // In ordinea versiunilor: ultima o inlocuieste pe cea dinainte, ca `noteazaOferta`.
-  return Object.fromEntries(rows.map((o) => [o.cerereId, {
+  const ultime = new Map(rows.map((o) => [o.cerereId, o]));
+  const out: Record<string, OfertaEmisa> = Object.fromEntries([...ultime].map(([id, o]) => [id, {
     numar: o.numar, data: o.data, client: o.client, obiectiv: o.obiectiv, valoare: Number(o.valoare),
     pozitii: o.pozitii, cand: iso(o.creatLa),
   }]));
+  // Oferta în lei (plan v2, Faza 3): lucrarea arată ce plătește clientul în lei, socotit din oferta salvată,
+  // ca în documentul trimis. Puține (doar cele în lei), deci conținutul se citește doar pentru ele.
+  for (const [id, o] of ultime) {
+    if (o.moneda !== "RON") continue;
+    const [r] = await tx.select({ continut: oferta.continut }).from(oferta)
+      .where(and(eq(oferta.cerereId, id), eq(oferta.versiune, o.versiune)));
+    const v = r ? valoareInMoneda(r.continut as CerereOferta) : null;
+    if (v?.moneda === "RON") out[id] = { ...out[id]!, moneda: "RON", valoareMoneda: v.valoare };
+  }
+  return out;
 }
 
 /* -------------------------------------------------------- cererile */
