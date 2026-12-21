@@ -8,7 +8,7 @@ import type { MapareSalvata } from "./cache-mapari.js";
 import { adaugaSectiuni, type LinieCuSectiune } from "./sectiuni.js";
 import { aplicaContinuare } from "./continuare.js";
 import {
-  areIntervalDeGrosime, esteProtectieLaFocTubulatura, esteTeavaDeInox, extrageDeterminist, formaElementDinText,
+  areIntervalDeGrosime, esteProtectieLaFocTubulatura, esteTeavaDeInox, extrageDeterminist, formaElementDinText, RE_CASETA_ARMATURI,
   formaExplicitaDinText, grosimeProtectieFoc, materialNumit, tablaFaraMaterial, LIPSESTE_MATERIALUL, TABLA_DE_ALES, DEMONTARE, areMotiv, cuMotiv, faraMotiv, grosimeScrisa, scrieGrosime, sistemScris,
 } from "./extract-regex.js";
 import {
@@ -1413,6 +1413,14 @@ function construiesteLinii(
       t.pret.note = [...(t.pret.note ?? []), n];
       t.pret.noteDeVerificat = [...(t.pret.noteDeVerificat ?? []), n];
       t.pret.motiveDeVerificat = [...(t.pret.motiveDeVerificat ?? []), "pat_cabluri"];
+    }
+    // Caseta de armaturi fara „cu flanse” (C-24): forma e flansa, ca in Oferta
+    // 284, dar firma n-a confirmat ca e aceeasi piesa (intrebarea 52).
+    if (t.pret && sursa !== "om" && deTarifat.forma === "flansa" && RE_CASETA_ARMATURI.test(b.text) && !/flan[sșş]/i.test(b.text)) {
+      const n = "caseta de armaturi fara „cu flanse”: tarifata ca flansa";
+      t.pret.note = [...(t.pret.note ?? []), n];
+      t.pret.noteDeVerificat = [...(t.pret.noteDeVerificat ?? []), n];
+      t.pret.motiveDeVerificat = [...(t.pret.motiveDeVerificat ?? []), "caseta_armaturi"];
     }
     if (t.pret) proc.pret = t.pret;
     // Doar notele care CER ochi opresc linia la validare: pretul venit din

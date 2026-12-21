@@ -210,12 +210,15 @@ export const ecran: Ecran = {
       const ce = c.linii.length <= 3
         ? c.linii.map((l) => `${denumireComanda(l.articol)} · ${cantitateComanda(l)}`).join("; ")
         : `${c.linii.length} materiale`;
+      // Venită parțial, comanda are două drumuri deodată: restul mărfii și factura
+      // avizului venit (C-25: furnizorii facturează fiecare aviz, nu la sfârșit).
+      // Albastru rămâne „A venit marfa”; factura e alb lângă el.
+      const marfa = (s === "trimisa" || s === "partial") && !receptie.has(c.id) && !citite.has(c.id);
+      const deFactura = avize.length > 0 && !factura.has(c.id);
       const actiune = s === "ciorna"
         ? `<button type="button" class="primar" data-act="trimite-acum" data-id="${esc(c.id)}">Trimite comanda</button>`
-        : (s === "trimisa" || s === "partial") && !receptie.has(c.id) && !citite.has(c.id)
-          ? `<button type="button" class="primar" data-act="receptie" data-id="${esc(c.id)}">A venit marfa</button>`
-          : avize.length > 0 && !factura.has(c.id)
-            ? `<button type="button" class="primar" data-act="factura" data-id="${esc(c.id)}">A venit factura</button>` : "";
+        : `${deFactura ? `<button type="button" class="${marfa ? "secundar" : "primar"}" data-act="factura" data-id="${esc(c.id)}">A venit factura</button>` : ""}${
+          marfa ? `<button type="button" class="primar" data-act="receptie" data-id="${esc(c.id)}">A venit marfa</button>` : ""}`;
       const vede = detalii.has(c.id);
       const rand = `<div class="mat-antet">
           <div>
@@ -331,10 +334,13 @@ export const ecran: Ecran = {
       if (c?.stare === "eroare") mesaj = `<p class="alerta" role="alert">${esc(c.eroare ?? "Documentul nu s-a putut citi.")} Completează de mână; fișierul se atașează oricum.</p>`;
       if (c?.stare === "fara-model") mesaj = `<p class="hint">${esc(c.fisier.nume)} se atașează la înregistrare.</p>`;
       if (c?.stare === "gata" && c.r) {
-        const nepot = [...c.r.nepotrivite, ...c.r.umGresit];
+        const rand = (r: { denumire: string; cantitate: number; um: string | null }): string =>
+          `${esc(r.denumire)} · ${cifra(r.cantitate)}${r.um ? ` ${esc(r.um)}` : ""}`;
+        const { nepotrivite, umGresit, faraUm = [] } = c.r;
         mesaj = `<p class="hint" role="status">Am completat din ${esc(c.fisier.nume)}: verifică cifrele cu documentul înainte să înregistrezi.</p>${
-          nepot.length > 0 ? `<p class="alerta" role="alert">Nu sunt pe comandă (sau au altă unitate): ${nepot.map((r) =>
-            `${esc(r.denumire)} · ${cifra(r.cantitate)} ${esc(r.um ?? "")}`).join("; ")}. Dacă au venit, fă o comandă suplimentară și recepționează-le pe ea.</p>` : ""}`;
+          faraUm.length > 0 ? `<p class="hint">Fără unitate pe document, puse în unitatea de pe comandă: ${faraUm.map(rand).join("; ")}. Verifică-le.</p>` : ""}${
+          umGresit.length > 0 ? `<p class="alerta" role="alert">Altă unitate decât pe comandă, necompletate: ${umGresit.map(rand).join("; ")}. Scrie cantitatea de mână, în unitatea de pe comandă.</p>` : ""}${
+          nepotrivite.length > 0 ? `<p class="alerta" role="alert">Nu sunt pe comandă: ${nepotrivite.map(rand).join("; ")}. Dacă au venit, fă o comandă suplimentară și recepționează-le pe ea.</p>` : ""}`;
       }
       return `<label class="imp-drop" style="min-height:0;padding:16px">
           <span class="imp-drop-buton">${titlu}</span>
@@ -421,6 +427,8 @@ export const ecran: Ecran = {
             <label>Cursul de pe factură (lei pentru 1 €)<input name="curs" type="text" inputmode="decimal" step="any" min="0" value="${r?.curs ?? ""}" /></label>
             <label>Transport pe factură (opțional)<input name="transport" type="text" inputmode="decimal" step="any" min="0" value="${r?.transport ?? ""}" /></label>
           </div>
+          ${avizeFaraFactura(c).length > 1 || (st.miscari.some((m) => m.comanda?.id === c.id && m.document?.tip === "factura"))
+              ? `<p class="hint" >Dacă factura e aceeași cu cea de pe alt aviz al comenzii, transportul se socotește o singură dată.</p>` : ""}
           ${tabel(["Material", "Pe aviz", "Preț unitar fără TVA"], linii, ["", "n", "n"], true)}
           <p class="hint">Cantitățile rămân cele de pe aviz. În jurnal, intrarea de pe aviz apare anulată și înlocuită de cea de pe factură, cu preț.</p>
           <div class="imp-formular-butoane">

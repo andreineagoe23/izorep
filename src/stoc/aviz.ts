@@ -85,6 +85,11 @@ export interface ReceptieCitita {
   nepotrivite: LinieCitita[];
   /** UM-ul de pe document nu e al articolului (ML la o placa): linia nu se completeaza. */
   umGresit: LinieCitita[];
+  /**
+   * Randul n-are UM pe document, dar cade pe o linie a comenzii: cantitatea se
+   * pune in unitatea articolului si omul o vede (C-27, „COCHILTECH AL. 35 X 40 · 22”).
+   */
+  faraUm: LinieCitita[];
 }
 
 /** UM-ul documentului, pe unitatea articolului: ML la tub, MP la placa si saltea, KG la tabla. */
@@ -110,14 +115,19 @@ export function receptieDinCitire(c: Pick<Comanda, "linii">, citire: CitireAviz)
     ...(citire.curs && citire.curs > 0 ? { curs: citire.curs } : {}),
     ...(citire.moneda ? { moneda: citire.moneda } : {}),
     ...(citire.transport && citire.transport > 0 ? { transport: citire.transport } : {}),
-    linii: {}, nepotrivite: [], umGresit: [],
+    linii: {}, nepotrivite: [], umGresit: [], faraUm: [],
   };
   for (const r of citire.linii) {
     const a = articolDinDenumire(r.denumire) ?? (r.cod ? articolDinDenumire(r.cod) : null);
     const cheie = a ? cheieBaza(articolDin(a)) : null;
     const lc = cheie ? c.linii.find((l) => cheieBaza(l.articol) === cheie) : undefined;
     if (!a || !lc) { out.nepotrivite.push(r); continue; }
-    if (!umPotrivita(r.um, a.forma, kgPeMp(lc.articol) !== null)) { out.umGresit.push(r); continue; }
+    const laKg = kgPeMp(lc.articol) !== null;
+    // Fara UM scris: tubul si placa au o singura unitate pe comanda, deci cantitatea
+    // e a ei. La tabla nu: pe aviz poate fi kg sau m², iar diferenta e de zeci de ori.
+    const faraUm = !(r.um ?? "").trim() && !laKg;
+    if (faraUm) out.faraUm.push(r);
+    else if (!umPotrivita(r.um, a.forma, laKg)) { out.umGresit.push(r); continue; }
     const v = out.linii[lc.id] ?? { cantitate: 0 };
     v.cantitate = Math.round((v.cantitate + r.cantitate) * 1000) / 1000;
     if (r.pret_unitar !== null && r.pret_unitar > 0) v.pret = { valoare: r.pret_unitar, moneda: citire.moneda ?? "RON" };

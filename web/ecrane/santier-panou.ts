@@ -54,6 +54,19 @@ export interface ControlSantier {
 const zi = (iso: string): string => new Date(iso).toLocaleDateString("ro-RO");
 const cant = (n: number, um: string): string => `${cifra(n)}${um ? ` ${esc(um)}` : ""}`;
 
+/**
+ * Ce e în valoarea situației: cu discountul ofertei scăzut și cu adaosul de foc,
+ * ca oferta (C-32: suma ieșea mai mică decât lucrările, fără să spună de ce).
+ */
+export function eticheteSituatie(p: Pick<PlanSantier, "discountProcent" | "adaosFocProcent">): string {
+  const pr = (n: number): string => String(n).replace(".", ",");
+  const parti = [
+    p.adaosFocProcent > 0 ? `cu adaosul de ${pr(p.adaosFocProcent)} % la foc` : "",
+    p.discountProcent > 0 ? `cu discountul de ${pr(p.discountProcent)} % scăzut` : "",
+  ].filter(Boolean);
+  return parti.length ? `Valoarea situației, ${parti.join(", ")}` : "Valoarea situației";
+}
+
 export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlSantier {
   let planuri = citestePlanuri();
   let fila: FilaSantier = opt.fila;
@@ -371,7 +384,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         ${eroarePozitie ? `<p class="alerta" role="alert">${esc(eroarePozitie)}</p>` : ""}
         <button type="button" class="secundar" data-act="adauga-pozitie">Adaugă poziția</button>
       </details>`}
-      <p class="imp-oferta-suma"><span>Valoarea situației</span><strong id="total-situatie">${eur(t.curent.total)}</strong>
+      <p class="imp-oferta-suma"><span>${esc(eticheteSituatie(p))}</span><strong id="total-situatie">${eur(t.curent.total)}</strong>
         <span>cumulat ${eur(t.cumulat.total)}</span></p>
       ${eroare ? `<p class="alerta" role="alert">${esc(eroare)}</p>` : ""}
       <div class="imp-formular-butoane">

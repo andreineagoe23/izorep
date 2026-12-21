@@ -366,9 +366,17 @@ const ESTE_DIAMETRU = /[øØ]\s*$|diametr\w*\s*:?\s*$|diameter\s*:?\s*$/i;
 
 const GROSIMI_PLAUZIBILE = new Set([9, 13, 19, 25, 32, 20, 30, 40, 50, 60, 80, 100]);
 
+/** Caseta de armaturi fara piesa numita: „Casetă armături DN80”, „caseta izolatie armaturi”. */
+export const RE_CASETA_ARMATURI = /caset[\wă]*[^|]{0,40}?\barm[aă]tur/i;
+
 const FORMA: [LinieExtrasa["forma"], RegExp][] = [
   ["cot", /\bCOT\b|\bcot\b|coturi/], ["teu", /\bTEU\b|\bteu\b/],
   ["manseta", /manset/i], ["reductie", /reductie/i], ["flansa", /flans/i],
+  // „Casetă armături DN80”, fără „cu flanșe” (exemplul 1, r21; C-24): aceeași
+  // piesă ca „Caseta izolatie armaturi cu flanse” din Oferta 284, tarifată ca
+  // flanșă. Fără regula asta forma cădea pe metru (39,26 în loc de 78,52 €).
+  // Nedovedit pe o ofertă semnată: `nucleu.ts` o trimite la om (`caseta_armaturi`).
+  ["flansa", RE_CASETA_ARMATURI],
   ["contor", /contor/i], ["filtru", /filtru\s*Y|filtru/i], ["pompa", /pomp[aă]/i],
   ["robinet", /robinet|van[aă]/i],
   // `mp` NU se citeste dupa un slash: "275 g/m2" e densitatea zincului din

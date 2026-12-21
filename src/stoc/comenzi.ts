@@ -484,6 +484,14 @@ export function dataSosirii(m: Miscare, miscari: readonly Miscare[]): string {
   return vechi?.data ?? m.data;
 }
 
+/** Aceeasi factura (serie si numar) e deja trecuta pe alt aviz al comenzii. */
+export function facturaTrecuta(c: Comanda, miscari: readonly Miscare[], d: Pick<DocumentIntrare, "serie" | "numar">): boolean {
+  const cheie = (x: Pick<DocumentIntrare, "serie" | "numar">): string =>
+    `${(x.serie ?? "").trim().toUpperCase()}|${x.numar.trim().replace(/^0+/, "")}`;
+  return miscari.some((m) => m.tip === "intrare" && !m.anuleaza && !esteAnulata(m, miscari) && m.comanda?.id === c.id
+    && m.document?.tip === "factura" && cheie(m.document) === cheie(d));
+}
+
 /**
  * Factura venita dupa marfa (ISOLINE: avizul CS 20261262 pe 17 iulie, „urmeaza
  * factura", factura CS 202627295 pe 20 iulie). Intrarile avizului se anuleaza
@@ -509,9 +517,12 @@ export function inlocuiesteCuFactura(
     };
   });
   const spre = vechi[0]?.spre;
+  // O factură pe două avize (C-26): transportul ei s-a împărțit deja pe primul aviz
+  // trecut. Pe al doilea nu se mai adaugă, altfel costul îl numără de două ori.
+  const transport = f.transport && !facturaTrecuta(c, miscari, f.document) ? f.transport : 0;
   const noi = intrariDinReceptie({
     comanda: c, document: f.document, linii,
-    ...(f.curs ? { curs: f.curs } : {}), ...(f.transport ? { transport: f.transport } : {}), ...(spre ? { spre } : {}),
+    ...(f.curs ? { curs: f.curs } : {}), ...(transport ? { transport } : {}), ...(spre ? { spre } : {}),
   }, id, data).map((m) => ({ ...m, nota: `${m.nota} (aviz ${aviz})` }));
   return [...stornouri, ...noi];
 }

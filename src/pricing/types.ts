@@ -179,6 +179,8 @@ export type MotivVerificare =
   | "um_lipsa"
   /** Inchidere de gol pe un pat de cabluri: dimensiunea scrisa poate fi a patului, nu a golului. */
   | "pat_cabluri"
+  /** Caseta de armaturi fara „cu flanse”: tarifata ca flansa, ca in Oferta 284 (C-24, intrebarea 52). */
+  | "caseta_armaturi"
   /** Celula lipsa din lista industriala: rezidential × raportul celor doua liste pe grosime. */
   | "celula_din_rezidential";
 

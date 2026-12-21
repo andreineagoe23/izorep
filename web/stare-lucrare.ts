@@ -6,6 +6,7 @@
  * stătea în `ecrane/lucrari.ts`).
  */
 import { ramasPeNecesar } from "./materiale.js";
+import { stocSantier } from "../src/lucrari/inchidere.js";
 import { deVerificatCerere, refuzata, ziRo, type Lucrare, type StareLucrare } from "./lucrare.js";
 import { progresPlan, situatieInAsteptare, type PlanSantier } from "../src/lucrari/situatii.js";
 import type { StareDepozit } from "./depozit-local.js";
@@ -16,12 +17,17 @@ import { situatiiIncepute, type SituatieInceputa } from "./situatie-local.js";
  * sunt încă toate pe șantier (lipsesc, în ciornă, comandate și nevenite) și
  * câte așteaptă doar trimiterea ciornei; pe unul închis, nimic.
  */
-export function materialePlan(p: PlanSantier, dep: StareDepozit): { deComandat: number; neadus: number; deTrimis: number } {
-  if (p.inchis) return { deComandat: 0, neadus: 0, deTrimis: 0 };
+export function materialePlan(
+  p: PlanSantier, dep: StareDepozit,
+): { deComandat: number; neadus: number; deTrimis: number; cuMinus: number } {
+  if (p.inchis) return { deComandat: 0, neadus: 0, deTrimis: 0, cuMinus: 0 };
+  // Pus pe șantier mai mult decât a venit (C-30): închiderea cere întâi intrările lipsă.
+  const cuMinus = stocSantier(dep.miscari, p.id).filter((x) => x.cantitate < -1e-9).length;
   const n = dep.necesare.find((x) => x.santier === p.id);
-  if (!n) return { deComandat: 0, neadus: 0, deTrimis: 0 };
+  if (!n) return { deComandat: 0, neadus: 0, deTrimis: 0, cuMinus };
   const r = ramasPeNecesar(dep, n);
   return {
+    cuMinus,
     deComandat: r.filter((d) => d.ramas > 0).length,
     neadus: r.filter((d) => !d.material.alClientului && (d.ramas > 0 || d.comandat > 0 || d.inCiorna > 0)).length,
     deTrimis: r.filter((d) => !d.material.alClientului && d.ramas <= 0 && d.inCiorna > 0).length,

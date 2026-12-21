@@ -163,6 +163,8 @@ function propozitie(l: LinieProcesata, m: CodMotiv): Explicatie {
       return { text: `Rândul n-are unitate de măsură: am socotit în metri, ${pret}.`, camp: "um" };
     case "pat_cabluri":
       return { text: `Pe rând e un pat de cabluri: ${e.gol_latime_mm}/${e.gol_inaltime_mm} poate fi patul, nu golul. Întreabă clientul cât e golul.`, camp: "gros" };
+    case "caseta_armaturi":
+      return { text: `Casetă de armături fără „cu flanșe”: am socotit-o ca la flanșă (prețul pe metru × coeficientul piesei), ${pret}.`, camp: "piesa" };
     case "echipament_suprafata":
       return { text: `Echipament: prețul e din suprafața lui × 2,47, ca la distribuitorul din Oferta 284: ${pret}.`, camp: "pret" };
     case "um_bucata":

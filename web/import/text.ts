@@ -183,6 +183,7 @@ export const MOTIV: Record<CodMotiv, string> = {
   um_lipsa: "Fără unitate de măsură: socotit în metri",
   rectangular_pe_ml: "Tubulatură rectangulară în metri: m² pe metru după regula firmei",
   pat_cabluri: "Pat de cabluri: dimensiunea golului de verificat",
+  caseta_armaturi: "Casetă de armături: socotită ca la flanșă",
   echipament: "Izolare de echipament fără D și L: preț de pus manual",
   fara_coeficient_de_forma: "Piesa nu are preț în listă",
   banda_inexistenta: "Diametrul nu e în lista de prețuri",

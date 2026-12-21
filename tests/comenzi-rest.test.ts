@@ -133,6 +133,17 @@ describe("avizul citit din PDF: modelul citește, codul pune pe linii", () => {
     expect(r.umGresit).toHaveLength(1);
   });
 
+  it("C-27: rândul fără UM se pune pe linie în unitatea comenzii, cu atenționare; tabla fără UM nu (kg sau m²?)", () => {
+    const r = receptieDinCitire(comanda(), { ...aviz, linii: [{ ...aviz.linii[0]!, um: null }] });
+    expect(r.linii).toEqual({ L1: { cantitate: 350 } });
+    expect(r.faraUm).toHaveLength(1);
+    expect(r.umGresit).toEqual([]);
+    const c = comanda({ linii: [{ id: "T", articol: tabla, cantitate: 463.89 }] });
+    const t = receptieDinCitire(c, { ...aviz, linii: [{ cod: null, denumire: "TABLA AL. 0,8*1000", cantitate: 1002, um: "", pret_unitar: null }] });
+    expect(t.linii).toEqual({});
+    expect(t.umGresit).toHaveLength(1);
+  });
+
   it("tabla vine la kg: cantitatea de pe aviz rămâne în kg, ca în formular", () => {
     const c = comanda({ linii: [{ id: "T", articol: tabla, cantitate: 463.89 }] });
     const r = receptieDinCitire(c, { ...aviz, linii: [{ cod: null, denumire: "TABLA AL. 0,8*1000", cantitate: 1002, um: "KG", pret_unitar: null }] });

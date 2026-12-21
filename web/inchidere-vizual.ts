@@ -69,7 +69,7 @@ function intamplat(r: RandMaterial | undefined, c: ConsumMaterial | undefined): 
     if (r.ramas > 0) parti.push(`pe șantier ${cantitate(r.ramas, um)}`);
     if (r.pus > 0 && r.maiTrebuie > 0) parti.push(`mai trebuie ${cantitate(r.maiTrebuie, um)}`);
     if (r.inPlus > 0) parti.push(`în plus ${cantitate(r.inPlus, um)}`);
-    if (r.ramas < 0) parti.push(`sold negativ −${cantitate(-r.ramas, um)}`);
+    if (r.ramas < 0) parti.push(`pus mai mult decât a venit cu ${cantitate(-r.ramas, um)}: lipsește recepția sau mutarea`);
   }
   let pestePrag = false;
   if (c && c.pierdereProcent !== null && Math.abs(c.pierdere) >= 0.005) {
@@ -103,7 +103,9 @@ export function randuriLucrare(x: MaterialeLucrare): { vazute: RandLucrare[]; st
     const i = prima ? intamplat(peCheie.get(cheie), consum.get(cheie)) : { parti: [], pestePrag: false };
     const plus = prima ? peCheie.get(cheie)?.inPlus ?? 0 : 0;
     const rand: RandLucrare = { articol, material: m, ...(d ? { d } : {}), intamplat: i.parti, pestePrag: i.pestePrag, ...(plus ? { inPlus: plus } : {}) };
-    (felMaterial(m, d) === "gata" && !i.pestePrag && !plus ? strinse : vazute).push(rand);
+    // Cu minus pe șantier (C-30) rândul nu se strânge: e motivul pentru care nu se poate închide.
+    const minus = prima && (peCheie.get(cheie)?.ramas ?? 0) < 0;
+    (felMaterial(m, d) === "gata" && !i.pestePrag && !plus && !minus ? strinse : vazute).push(rand);
   }
   for (const r of x.santier.randuri) {
     const cheie = cheieBaza(r.articol);

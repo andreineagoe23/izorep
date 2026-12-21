@@ -136,6 +136,11 @@ export interface StareLucrare {
     deTrimis?: number | undefined;
     /** ISO: ultima situație; fără situații, pornirea șantierului (pentru „Fă situația”). */
     ultimaSituatie?: string | undefined;
+    /**
+     * Câte materiale sunt în registrul șantierului cu minus: s-au pus mai mult
+     * decât a venit, iar închiderea cere întâi recepția sau mutarea lipsă (C-30).
+     */
+    cuMinus?: number | undefined;
     /** Cât s-a executat, în procente din ofertă. */
     progres: number;
     /** O situație începută și nesalvată (în acest browser): numărul ei și ultima schimbare, ISO. */
@@ -196,6 +201,14 @@ export function urmeaza(s: StareLucrare): Urmeaza {
     // Totul executat: ce n-a fost comandat nu mai e de comandat, iar pasul e
     // inventarul de la închidere (Andrei, 14 noiembrie 2026). Înainte lucrarea
     // spunea „12 materiale de comandat”, iar Acasă că se poate închide.
+    if (st.progres >= 100 && (st.cuMinus ?? 0) > 0) {
+      // C-30: „Închide șantierul” ducea la o închidere care cerea întâi intrările lipsă.
+      return {
+        text: `Totul e executat, dar ${st.cuMinus === 1 ? "un material e pus" : `${st.cuMinus} materiale sunt puse`} fără să fi venit pe șantier. `
+          + "Trece întâi recepția sau mutarea lipsă, apoi închide.",
+        fila: "materiale", primar: { eticheta: "Vezi materialele", act: "fila", fila: "materiale" },
+      };
+    }
     if (st.progres >= 100) {
       return { text: "Totul e executat.", fila: "inchidere", primar: { eticheta: "Închide șantierul", act: "fila", fila: "inchidere" } };
     }
@@ -281,7 +294,7 @@ export function stareFile(s: StareLucrare): Record<FilaLucrare, { gata: boolean;
     // ✓ când tot materialul e pe șantier, sau când totul e executat: atunci
     // „Urmează” zice „Închide șantierul”, iar ce n-a venit nu mai e de adus
     // (15 noiembrie 2026; înainte fila rămânea fără ✓, cu materiale necomandate).
-    materiale: st ? { gata: (st.neadus ?? st.deComandat) === 0 || st.progres >= 100 } : { gata: false, inchisa: faraSantier },
+    materiale: st ? { gata: (st.cuMinus ?? 0) === 0 && ((st.neadus ?? st.deComandat) === 0 || st.progres >= 100) } : { gata: false, inchisa: faraSantier },
     situatii: st ? { gata: st.progres >= 100 } : { gata: false, inchisa: faraSantier },
     inchidere: st ? { gata: !!st.inchis } : { gata: false, inchisa: faraSantier },
   };
@@ -371,6 +384,7 @@ export function deFacutLucrare(s: StareLucrare, azi: string): LucruDeFacut | nul
         ...(zile >= ZILE_APROBARE ? { intarziat: "Întreabă clientul" } : {}),
       };
     }
+    if (st.progres >= 100 && (st.cuMinus ?? 0) > 0) return { fel: "comanda", grup: g, text: u.text, buton: "Vezi materialele", fila: "materiale" };
     if (st.progres >= 100) return { fel: "inchide", grup: g, text: u.text, buton: "Închide șantierul", fila: "inchidere" };
     if (st.deComandat > 0) return { fel: "comanda", grup: g, text: u.text, buton: "Comandă ce lipsește", fila: "materiale" };
     if ((st.deTrimis ?? 0) > 0) return { fel: "trimite", grup: g, text: u.text, buton: "Trimite comenzile", fila: "materiale", href: "#/comenzi" };

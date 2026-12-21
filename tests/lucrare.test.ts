@@ -93,6 +93,22 @@ describe("„Urmează”: un pas, în ordinea fluxului", () => {
     expect(inchis).toEqual({ text: "Lucrare închisă pe 12.11.2026.", fila: "inchidere" });
   });
 
+  it("C-30: tot executat, dar materiale puse fără să fi venit: întâi recepția, nu închiderea; ✓ pe Materiale abia fără minus", () => {
+    const of = { numar: "RAD284", data: "27.05.2026" };
+    const s: StareLucrare = { ...baza, oferta: of, santier: { deComandat: 0, progres: 100, cuMinus: 12 } };
+    expect(urmeaza(s)).toMatchObject({
+      text: "Totul e executat, dar 12 materiale sunt puse fără să fi venit pe șantier. Trece întâi recepția sau mutarea lipsă, apoi închide.",
+      fila: "materiale", primar: { eticheta: "Vezi materialele", fila: "materiale" },
+    });
+    expect(stareFile(s).materiale.gata).toBe(false);
+    expect(deFacutLucrare(s, "2026-12-21")).toMatchObject({ fel: "comanda", buton: "Vezi materialele", fila: "materiale" });
+    const unul: StareLucrare = { ...s, santier: { ...s.santier!, cuMinus: 1 } };
+    expect(urmeaza(unul).text).toContain("un material e pus fără");
+    const fara: StareLucrare = { ...s, santier: { ...s.santier!, cuMinus: 0 } };
+    expect(urmeaza(fara)).toMatchObject({ text: "Totul e executat.", fila: "inchidere" });
+    expect(stareFile(fara).materiale.gata).toBe(true);
+  });
+
   it("situația neaprobată e pasul (0020): de trimis, apoi așteaptă aprobarea; pe Acasă, marcată după o săptămână", () => {
     const of = { numar: "RAD284", data: "27.05.2026" };
     // Bate și „Totul e executat”: șantierul nu se închide cu o situație neaprobată.

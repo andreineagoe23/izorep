@@ -96,8 +96,13 @@ function puneCursorul(el: HTMLElement, [start, sfarsit]: [number, number]): void
     try { el.setSelectionRange(start, sfarsit); } catch { /* type=number nu are selecție */ }
     return;
   }
-  const text = el.firstChild ?? el;
-  const n = text.textContent?.length ?? 0;
+  // Cursorul de text are sens doar într-o celulă care se scrie. Pe un rând
+  // focusabil (rândul „Gata” deschis cu clic) primul copil e o celulă, nu text,
+  // iar offset-ul în caractere scotea „Failed to execute 'setStart' on 'Range'” (C-29).
+  if (!el.isContentEditable) return;
+  const text = el.firstChild;
+  if (!(text instanceof Text)) return;
+  const n = text.length;
   const r = document.createRange();
   r.setStart(text, Math.min(start, n));
   r.setEnd(text, Math.min(sfarsit, n));
