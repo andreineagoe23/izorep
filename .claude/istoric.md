@@ -35,6 +35,41 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 21 decembrie 2026 (noaptea, târziu) · Andrei (neagoeandrei23) · `v2-testare`
+
+Calculatorul: ca în intrarea de dedesubt. Cerut: push pe `main` (făcut, `d2fcb60`, CI verde, Render servește
+build-ul), apoi „testează tot înainte de a începe următoarele faze”.
+
+### Făcut
+
+| Commit | Ce |
+|---|---|
+| `0a58252` | banda colegului pleacă la navigare; listele neatinse și locul pus de cod nu mai fac ecranul „în lucru” (Comenzi, „Trecut de mână”) |
+| (acesta) | `stare.md` (tabelul testării), `ui.md`, aici |
+
+### Verificat
+
+- 901 de teste, typecheck, build; CI verde pe `main`.
+- Local, în browser: toate ecranele pe 8 combinații de lățime și temă (1.630 de vizite), apoi pe 4 după reparații (860),
+  curate; cap-coadă TRANSAVIA la 1440 deschis și 390 închis (94.575,06 € → închisă); Faza 1 și Faza 2 din nou.
+  Detaliile în `stare.md`.
+
+### Neverificat
+
+- **Render**: Faza 1 cu modelul real (D9 retrimis la model) și două browsere pe contul firmei. Cere o lucrare de probă
+  scrisă și ștearsă în baza firmei; n-a primit permisiunea în sesiune.
+- Reparațiile din `0a58252`: doar local, nepublicate.
+
+### Pentru cine urmează
+
+1. Andrei: unirea `v2-testare` pe `main` și push; apoi proba pe Render (lucrare de probă, ștearsă după).
+2. `docs/plan-v2.md`: Faza 3 (oferta în lei și în fișierul clientului), apoi Faza 4.
+3. Pe `izorep_v1` au rămas lucrările de probă „TEST CAP-COADA” și „TEST TELEFON” (închise) și importurile spitalului.
+
+### De hotărât de oameni
+
+- Ca înainte: „E bine” trece la rândul următor; „de pe celălalt calculator” doar în bandă.
+
 ## 21 decembrie 2026 (noaptea) · Andrei (neagoeandrei23) · `v2-faza-1-verificare`, `v2-faza-2-la-zi`
 
 Calculatorul: Docker (`izorep_v1`), fișierele clienților, cheia de model nefolosită (serverul pornit fără ea).

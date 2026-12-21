@@ -60,7 +60,10 @@ după 150 ms fără el, scheletul (`.schelet`, `SCHELET` în `main.ts`). Meniul 
 ultimul titlu din `#ecran` (al ecranului nou). Mesajele de pe `/api/evenimente` (`ascultaSchimbari`): ale paginii
 se ignoră; ecranul liber se redesenează fără să urce sus (`navigheaza(false, true)`); ecranul în lucru (`inLucru`:
 cursor într-o casetă, valoare scrisă nesalvată, meniu sau fereastră deschisă, pagina unei lucrări) primește banda
-„X a … .” / „X, de pe celălalt calculator, a … .” cu „Vezi schimbarea” (`#banda-coleg`, în `#mesaje`). Pe
+„X a … .” / „X, de pe celălalt calculator, a … .” cu „Vezi schimbarea” (`#banda-coleg`, în `#mesaje`). Banda pleacă la orice navigare (ecranul nou e
+din datele noi). „Schimbat” înseamnă `schimbatDeOm` (`web/inlocuire.ts`): o listă fără opțiune `selected` are prima
+aleasă singură și nu e schimbată; o valoare pusă de cod, nu de om, se pune ca implicită (`implicit` în `depozit.ts`),
+altfel ecranul pare mereu în lucru. Pe
 verificare, la tastă, `inlocuiesteSchimbat` (`web/inlocuire.ts`) pune din nou doar nodurile care diferă; se poate
 folosi doar unde ascultările sunt delegate pe un părinte care rămâne.
 

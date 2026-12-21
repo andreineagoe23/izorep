@@ -3,6 +3,34 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 21 decembrie 2026.
 
+## 21 decembrie 2026 (noaptea, târziu): testarea după Fazele 1 și 2
+
+Cerut de Andrei înainte de fazele următoare: „testează tot”. Pe `v2-testare`, local (`build:server`, `izorep_v1`).
+
+| Ce | Rezultat |
+|---|---|
+| Suita, typecheck, build | 901 de teste, nimic sărit; CI verde pe `main` după push |
+| Toate ecranele (30 de adrese + fiecare lucrare × 5 file), navigate prin adresă, plus reîncărcare | 1.630 de vizite pe 8 combinații (390 / 768 / 1440 / 1920 px × ambele teme) înainte de reparații, 860 după (4 combinații): zero erori, zero derulare laterală, niciun ecran gol, niciun schelet rămas |
+| Cap-coadă pe TRANSAVIA, la 1440 px deschis și 390 px închis | cerere → „E bine” → ofertă 94.575,06 € (ca Oferta 284) → acceptare → „Comandă ce lipsește” → trimise → marfa ca factură → situație trimisă și aprobată → recepție → închisă, în „Închise”; zero erori |
+| Faza 1 (D5–D9), Faza 2 (navigare, schelet, colegul), cursorul la tastă | ca la prima verificare, și după reparații |
+
+Găsite și reparate (`0a58252`):
+
+- **Banda colegului rămânea după plecarea de pe lucrare**: ecranul nou e desenat din datele noi, banda nu mai spunea
+  nimic. Acum `navigheaza` o scoate.
+- **Comenzi și „Trecut de mână” erau mereu „în lucru”**: o listă fără opțiune `selected` are prima aleasă singură,
+  iar comparația opțiune cu opțiune o lua drept schimbată de om; pe „Trecut de mână”, locul pus de cod
+  (`spre = central`) la fel. O scriere a colegului aducea banda în loc să redeseneze. Acum `schimbatDeOm`
+  (`web/inlocuire.ts`, folosit și de `inLucru`) și `implicit` în `depozit.ts`. Verificat: 19 ecrane fără lucrare,
+  neatinse, se redesenează și rămân la aceeași derulare; cu ceva scris, ales sau cu cursorul într-o casetă, banda
+  apare și ce era scris rămâne.
+
+De știut la testare: serverul primește cel mult 20 de intrări în 15 minute de pe aceeași adresă (`limitaIncercari`):
+scripturile care intră de multe ori iau 429 și văd ecrane goale.
+
+Nefăcut: proba pe Render (Faza 1 cu modelul real, două browsere pe contul firmei, cifrele de acolo). Cere o lucrare
+de probă scrisă și ștearsă în baza firmei; n-a primit permisiunea în sesiunea asta.
+
 ## 21 decembrie 2026 (noaptea): planul v2, Faza 2 (repede și la zi)
 
 Pe `v2-faza-2-la-zi` (pornită din Faza 1). Fără migrare. Teste: `tests/evenimente.test.ts` (două sesiuni ale
