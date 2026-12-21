@@ -372,12 +372,20 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   /** „schimbă” de lângă tipul ofertei, la verificare: cele două tipuri, până se alege unul. */
   let tipDeschis = false;
   let eroareStart = "";
-  /** Ultima actiune care se poate anula din mesajul de jos. */
-  let deAnulat: (() => void) | null = null;
   /**
-   * Tiparul de invatat din ultima corectura, pastrat cat timp se mai poate
-   * anula. Invatat pe loc, anularea nu mai avea efect: la recalcul, memoria
-   * rezolva randul inapoi exact cum il corectase omul.
+   * Actiunile care se pot anula, cea mai noua la coada (Faza 9). Pana atunci era
+   * una singura, 7 secunde. Acum raman pe sesiune (fisierul deschis), pana la
+   * `PASI_MAXIM`, si se anuleaza pe rand din „Anulează” sau cu Ctrl+Z / Cmd+Z.
+   * Fiecare pas tine sesiunea lui: alt fisier deschis, stiva se goleste.
+   */
+  const pasiAnulare: { text: string; anulare: () => void; sesiune: Sesiune | null }[] = [];
+  const PASI_MAXIM = 50;
+  /**
+   * Tiparul de invatat din corectura din varful stivei, pastrat cat timp ea e
+   * ultima. Invatat pe loc, anularea nu mai avea efect: la recalcul, memoria
+   * rezolva randul inapoi exact cum il corectase omul. Se invata cand alt pas
+   * ajunge deasupra (anularea lui de atunci nu mai sterge tiparul: pretul
+   * ramane cel pus inapoi, doar memoria il stie) si se arunca la anularea varfului.
    */
   let deInvatat: { text: string; extras: LinieExtrasa } | null = null;
   const invataAmanat = (): void => {
@@ -471,13 +479,61 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
     return { pozitiile, peStare, lista };
   }
 
+  /** Stiva e a altui fisier: se goleste (si se invata ce era de invatat). */
+  function stivaPeSesiune(): void {
+    if (pasiAnulare.length > 0 && pasiAnulare.at(-1)!.sesiune !== sesiune) {
+      invataAmanat();
+      pasiAnulare.length = 0;
+    }
+  }
+
+  /**
+   * Mesajul de jos. Cu `anulare`, actiunea intra in stiva, iar mesajul ramane pana
+   * la urmatorul (Faza 9: nu mai pleaca singur dupa 7 secunde). Fara, pleaca dupa
+   * 7 secunde, ca inainte; stiva ramane, cu Ctrl+Z.
+   */
   function arataMesaj(text: string, anulare: (() => void) | null = null): void {
     clearTimeout(ceasMesaj);
-    invataAmanat();
-    deAnulat = anulare;
-    elMesaj.innerHTML = toast(text, anulare !== null);
-    ceasMesaj = setTimeout(() => { elMesaj.innerHTML = ""; deAnulat = null; invataAmanat(); }, 7000);
+    stivaPeSesiune();
+    if (anulare) {
+      invataAmanat();
+      pasiAnulare.push({ text, anulare, sesiune });
+      if (pasiAnulare.length > PASI_MAXIM) pasiAnulare.shift();
+      elMesaj.innerHTML = toast(text, true);
+      return;
+    }
+    elMesaj.innerHTML = toast(text, false);
+    ceasMesaj = setTimeout(() => { elMesaj.innerHTML = ""; }, 7000);
   }
+
+  /** Anuleaza ultimul pas din stiva; mesajul spune ce s-a pus la loc. */
+  function anuleazaUltimul(): void {
+    clearTimeout(ceasMesaj);
+    stivaPeSesiune();
+    const pas$ = pasiAnulare.pop();
+    if (!pas$) { elMesaj.innerHTML = ""; return; }
+    deInvatat = null;
+    pas$.anulare();
+    const ce = pas$.text.replace(/[.:]$/, "");
+    elMesaj.innerHTML = toast(`Am pus la loc ce era înainte de „${ce}”.`, pasiAnulare.length > 0);
+    if (pasiAnulare.length === 0) ceasMesaj = setTimeout(() => { elMesaj.innerHTML = ""; }, 7000);
+    if (pas !== 1) deseneaza();
+  }
+
+  // Ctrl+Z / Cmd+Z: anuleaza ultimul pas al importului. Nu cand cursorul e intr-o
+  // caseta (acolo Ctrl+Z e al casetei) si nu cand importul e ascuns pe alta fila a
+  // lucrarii. Ascultatorul pleaca singur cand importul nu mai e pe pagina.
+  const laTasta = (e: KeyboardEvent): void => {
+    if (!gazda.isConnected) { document.removeEventListener("keydown", laTasta); return; }
+    if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
+    if (gazda.getClientRects().length === 0 || gazda.closest("[hidden]")) return;
+    if (pasiAnulare.length === 0) return;
+    e.preventDefault();
+    anuleazaUltimul();
+  };
+  document.addEventListener("keydown", laTasta);
 
   /** Scrie sesiunea in istoric, amanat: la editarea unei celule vine un eveniment per tasta. */
   function salveazaSesiune(): void {
@@ -1767,12 +1823,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
         return;
       }
       case "anuleaza":
-        clearTimeout(ceasMesaj);
-        elMesaj.innerHTML = "";
-        deInvatat = null;
-        deAnulat?.();
-        deAnulat = null;
-        if (pas !== 1) deseneaza();
+        anuleazaUltimul();
         return;
     }
   });

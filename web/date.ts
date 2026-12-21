@@ -32,12 +32,12 @@ import {
 } from "../src/pricing/liste-firma.js";
 import type { Sistem } from "../src/pricing/types.js";
 import {
-  aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PlanSantier, type PozitieNoua, type Situatie,
+  aprobaSituatia, cuPozitiePeste, eAprobata, faraAprobare, inapoiLaDeTrimis, opresteSituatiaNoua, valideazaSituatie, type PlanSantier, type PozitieNoua, type Situatie,
 } from "../src/lucrari/situatii.js";
 import type { Miscare } from "../src/stoc/registru.js";
 import {
-  inlocuiesteCuFactura, intrariDinReceptie, returLaFurnizor, valideazaReceptie, valideazaRetur,
-  type Comanda, type DocumentAtasat, type Factura, type Receptie, type Retur,
+  anulareReceptie, inlocuiesteCuFactura, intrariDinReceptie, returLaFurnizor, valideazaReceptie, valideazaRetur,
+  type Comanda, type DocumentAtasat, type Factura, type NumeAnulare, type Receptie, type ReceptiePeComanda, type Retur,
 } from "../src/stoc/comenzi.js";
 import { cuLocuriCurate } from "../src/lucrari/locuri.js";
 import { receptieDinFactura, valideazaFactura, type FacturaDirecta } from "../src/stoc/factura-directa.js";
@@ -470,6 +470,41 @@ export function aprobaSituatiaPe(planId: string, id: string, cantitati: Record<n
   return { consum: consum.length };
 }
 
+/** „Nu am trimis-o încă” (Faza 9): situația trimisă revine la „de trimis”. */
+export function nuAmTrimisSituatia(planId: string, id: string): string | null {
+  if (mod === "server" && refuzaInvechit()) return null;
+  const p = citestePlanuri().find((x) => x.id === planId);
+  if (!p) return "Situația nu mai există.";
+  const s = inapoiLaDeTrimis(p, id);
+  if (typeof s === "string") return s;
+  return inlocuiesteSituatia(planId, s, () => api(`/api/santiere/${enc(planId)}/situatii/${s.nr}/netrimisa`, "POST", { id }));
+}
+
+/**
+ * „Anulează aprobarea” (Faza 9): situația revine la „trimisă”, cu cantitățile
+ * aprobate, iar consumul scris la aprobare se stornează. Serverul face același
+ * calcul, în aceeași tranzacție, cu aceleași id-uri.
+ */
+export function anuleazaAprobarea(planId: string, id: string): string | null {
+  if (mod === "server" && refuzaInvechit()) return null;
+  const p = citestePlanuri().find((x) => x.id === planId);
+  if (!p) return "Situația nu mai există.";
+  const s = faraAprobare(p, id);
+  if (typeof s === "string") return s;
+  const toate = citestePlanuri().map((x) => (x.id === planId ? { ...x, situatii: x.situatii.map((y) => (y.id === id ? s : y)) } : x));
+  const cand = new Date().toISOString();
+  const st = citesteDepozit();
+  const anulari = anuleazaConsumSituatie(s, st.miscari, cand, "aprobarea anulată");
+  if (mod === "server") {
+    copie = { ...copie, planuri: clona(toate), depozit: { ...copie.depozit, miscari: [...copie.depozit.miscari, ...anulari] } };
+    trimite(() => api(`/api/santiere/${enc(planId)}/situatii/${s.nr}/neaprobata`, "POST", { id, cand }));
+    return null;
+  }
+  if (!luc.scriePlanuri(toate)) return "Browserul nu permite salvarea: modificarea se pierde la reîncărcare.";
+  dep.scrieDepozit({ ...dep.citesteDepozit(), miscari: [...st.miscari, ...anulari] });
+  return null;
+}
+
 /** Scoate ultima situatie a santierului si anuleaza consumul ei. */
 export function stergeUltimaSituatie(planId: string): string | null {
   if (mod === "server" && refuzaInvechit()) return null;
@@ -648,6 +683,29 @@ export function receptioneaza(id: string, r: Omit<Receptie, "comanda">): string 
   if (mod === "server") {
     const ids = intrari.map((m) => m.id);
     trimite(() => api(`/api/comenzi/${enc(id)}/receptii`, "POST", { ...r, ids, data }));
+  }
+  return null;
+}
+
+/**
+ * „Anulează recepția” (Faza 9): storno pe toate intrările documentului, odată.
+ * Refuzată (mesajul) dacă ar lăsa sold negativ pe un loc sau marfa e pe un
+ * șantier închis; serverul verifică la fel, din bază.
+ */
+export function anuleazaReceptia(id: string, r: ReceptiePeComanda, nume: NumeAnulare): string | null {
+  const c = gasita(id);
+  if (!c) return "Comanda nu mai există.";
+  const inchise = new Set(citestePlanuri().filter((p) => p.inchis).map((p) => p.id));
+  const data = new Date().toISOString();
+  const noi = anulareReceptie(c, citesteDepozit().miscari, r.cheie, idNou, data, inchise, nume);
+  if (typeof noi === "string") return noi;
+  if (noi.length === 0) return null;
+  schimbaDepozit((s) => ({ ...s, miscari: [...s.miscari, ...noi] }));
+  if (mod === "server") {
+    const { tip, serie, numar } = r.document;
+    trimite(() => api(`/api/comenzi/${enc(id)}/receptii/anulare`, "POST", {
+      document: { tip, numar, ...(serie ? { serie } : {}) }, ids: noi.map((m) => m.id), data,
+    }));
   }
   return null;
 }

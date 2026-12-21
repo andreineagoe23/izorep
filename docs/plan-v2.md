@@ -422,7 +422,35 @@ operația inversă pe server, sau confirmare înainte. Ce știm deja:
 | „A venit marfa” | se anulează doar din Depozit › Mai multe › Istoricul, mișcare cu mișcare | „Anulează recepția” pe comandă: toate mișcările ei, odată (același storno ca în Istoric) |
 | „Închide șantierul” | fără drum înapoi | Faza 7 |
 
-Restul listei se face în prima zi a fazei, prin fiecare ecran, și se scrie aici.
+Restul listei, trecut prin fiecare ecran:
+
+| Acțiunea | Hotărât de noi |
+|---|---|
+| „Scoate toată lista” (De cumpărat › Schimbă lista) | confirmare în doi pași: „Sigur scoți toată lista? Nu se mai poate pune la loc.” (făcut) |
+| „Trimite comanda” | rămâne: trigger-ul `comanda_trimisa_inghetata` o îngheață (furnizorul a primit-o deja); drumul e „Anulează comanda” și o comandă nouă |
+| „Anulează comanda” | rămâne, are deja confirmare în doi pași |
+| Unirea a doi beneficiari | rămâne, hotărâre din Faza 4 |
+| Ștergerea unui fișier sau dosar, „Șterge lucrarea”, „Scoate pagina” | au deja bifa „Am înțeles” sau „Sigur…?” |
+| Factura peste aviz, returul, inventarul, „Mută material”, stocul de pornire, consumul de mână | se întorc din Istoric (storno pe mișcare) |
+| „A refuzat” | are „A acceptat până la urmă” |
+| „Pornește șantierul” | „Șterge șantierul” cât nu are situații |
+| Salvarea unei liste de prețuri | „Pune la loc” (versiunile, Faza 8) |
+
+**Făcut** (22 decembrie 2026, `v2-faza-9-anulare`). Migrarea **0024** (doar trigger-ul `situatie_doar_ultima`: pasul
+înapoi trece doar cu `app.situatie_inapoi = <tenant>:<șantier>:<id>`, local tranzacției, și schimbă doar starea și data
+pasului). Rute: `POST /api/santiere/:id/situatii/:nr/netrimisa` `{ id }`, `…/neaprobata` `{ id, cand }`,
+`POST /api/comenzi/:id/receptii/anulare` `{ document, ids, data }`; retrimise, 0. Hotărâte de noi:
+
+- La „Anulează aprobarea” cantitățile aprobate rămân pe situație (omul le vede la „A aprobat-o” din nou); consumul se
+  stornează, iar la reaprobare se scrie din nou, cu id-uri cu sufix (`…-2`, `…-3`), ca stornoul să nu fie suprascris.
+- Ambele întoarceri cer șantierul deschis (redeschiderea e în „⋯”).
+- Recepția se anulează pe document (avizul sau factura), toate intrările lui odată. Factura care a înlocuit un aviz se
+  anulează întreagă; avizul rămâne stornat, cum era. Dacă din marfă s-a mutat, s-a pus sau s-a returnat ceva și pe un
+  loc ar ieși minus (sau e deja minus), refuz cu locul, cantitatea și materialul; pe un șantier închis, refuz.
+- Importul: mesajul cu „Anulează” rămâne până la următorul mesaj; stiva are cel mult 50 de pași, pe sesiunea de import
+  (altă cerere o golește). Un șablon se învață când un pas nou ajunge peste cel care l-a adus; un pas învățat și anulat
+  mai târziu rămâne în memorie. Ctrl+Z nu lucrează cât cursorul e într-o casetă (acolo e anularea browserului).
+- Testele pe bază (`tests/anulari-server.test.ts`) rulează doar în CI: calculatorul n-are Postgres.
 
 ## Faza 10: proba finală și predarea
 

@@ -16,7 +16,7 @@ import {
 } from "../db/schema.js";
 import { ceSeSterge, type Stergere, type TintaStergere } from "../../web/stergere.js";
 import { CONLIT_IMPLICIT, SISTEM_CONLIT, valideazaConlit, type ListaConlit } from "../pricing/conlit.js";
-import { aprobaSituatia, cuPozitiePeste, eAprobata, opresteSituatiaNoua, valideazaSituatie, type PozitieNoua, type Situatie, type PlanSantier, type StareSituatie } from "../lucrari/situatii.js";
+import { aprobaSituatia, cuPozitiePeste, eAprobata, faraAprobare, inapoiLaDeTrimis, opresteSituatiaNoua, stareSituatie, valideazaSituatie, type PozitieNoua, type Situatie, type PlanSantier, type StareSituatie } from "../lucrari/situatii.js";
 import { valideazaMiscare, type Ambalaj, type Miscare } from "../stoc/registru.js";
 import type { Categorie } from "../stoc/necesar.js";
 import { locuriCurate } from "../lucrari/locuri.js";
@@ -26,9 +26,10 @@ import {
   type Inventar, type Pornire,
 } from "../stoc/inventar.js";
 import {
-  inlocuiesteCuFactura, intrariDinReceptie, returLaFurnizor, valideazaReceptie, valideazaRetur,
-  type Comanda, type DocumentAtasat, type Factura, type Receptie, type Retur,
+  anulareReceptie, cheieDocument, inlocuiesteCuFactura, intrariDinReceptie, returLaFurnizor, valideazaReceptie, valideazaRetur,
+  type Comanda, type DocumentAtasat, type DocumentIntrare, type Factura, type Receptie, type Retur,
 } from "../stoc/comenzi.js";
+import { numeArticol } from "../../web/stoc-vizual.js";
 import { valoareInMoneda, valoareOferta, type CerereOferta } from "../../web/oferta.js";
 import { dosareleLucrarilor, dosarulLucrarii, stareDosare, stergeDinDosare } from "./dosare.js";
 import type { NecesarLucrare, StareDepozit } from "../../web/depozit-local.js";
@@ -545,6 +546,61 @@ export async function stergeSituatie(tx: Baza, ctx: Context, santierId: string, 
   for (const m of anuleazaConsumSituatie({ id, nr: nrSit }, miscari, cand)) await adaugaMiscare(tx, ctx, m);
 }
 
+/**
+ * Situatia `nr` cu id-ul `id`, citita din baza, pentru un pas inapoi (Faza 9).
+ * Alt id = s-a schimbat intre timp (stearsa si refacuta de un coleg).
+ */
+async function situatiaPentruInapoi(tx: Baza, santierId: string, nr: number, id: string): Promise<{ plan: PlanSantier; s: Situatie }> {
+  const plan = (await planuri(tx)).find((p) => p.id === santierId);
+  const s = plan?.situatii.find((x) => x.nr === nr);
+  if (!plan || !s || s.id !== id) throw new Refuz(409, `Situația ${nr} a fost schimbată între timp de un coleg. Ecranul arată acum varianta nouă.`);
+  return { plan, s };
+}
+
+/**
+ * Pasul inapoi pe o situatie: trigger-ul `situatie_doar_ultima` (0024) il lasa
+ * doar cu `app.situatie_inapoi` pusa pe exact situatia asta, local tranzactiei.
+ * Golita dupa, ca restul tranzactiei sa nu mai poata intoarce nimic.
+ */
+async function pasInapoi(
+  tx: Baza, ctx: Context, santierId: string, s: Situatie, set: { stare: StareSituatie; trimisaLa?: null; aprobataLa?: null },
+): Promise<void> {
+  await tx.execute(sql`select set_config('app.situatie_inapoi', ${`${ctx.tenantId}:${santierId}:${s.id}`}, true)`);
+  await tx.update(situatie).set(set).where(and(eq(situatie.santierId, santierId), eq(situatie.nr, s.nr), eq(situatie.id, s.id)));
+  await tx.execute(sql`select set_config('app.situatie_inapoi', '', true)`);
+}
+
+/** „Nu am trimis-o încă”: trimisă → de trimis. Deja de trimis: 0 (retrimisă). */
+export async function nuAmTrimisSituatia(tx: Baza, ctx: Context, santierId: string, nr: number, id: string): Promise<number> {
+  const { plan, s } = await situatiaPentruInapoi(tx, santierId, nr, id);
+  if (stareSituatie(s) === "de_trimis") return 0;
+  const noua = inapoiLaDeTrimis(plan, id);
+  if (typeof noua === "string") throw new Refuz(409, noua);
+  await pasInapoi(tx, ctx, santierId, s, { stare: "de_trimis", trimisaLa: null });
+  return 1;
+}
+
+/**
+ * „Anulează aprobarea”: aprobată → trimisă, iar consumul scris la aprobare se
+ * storneaza in aceeasi tranzactie (ca la stergerea situatiei). Cantitatile
+ * aprobate raman. Nu mai e aprobata: 0 (retrimisa).
+ */
+export async function anuleazaAprobarea(
+  tx: Baza, ctx: Context, santierId: string, nr: number, id: string, cand: string,
+): Promise<number> {
+  const { plan, s } = await situatiaPentruInapoi(tx, santierId, nr, id);
+  if (!eAprobata(s)) return 0;
+  const noua = faraAprobare(plan, id);
+  if (typeof noua === "string") throw new Refuz(409, noua);
+  await pasInapoi(tx, ctx, santierId, s, { stare: "trimisa", aprobataLa: null });
+  const { miscari } = await stareDepozit(tx);
+  let storno = 0;
+  for (const m of anuleazaConsumSituatie({ id, nr }, miscari, cand, "aprobarea anulată")) {
+    if (await adaugaMiscare(tx, ctx, m)) storno++;
+  }
+  return storno;
+}
+
 /* ------------------------------------------------------------- stocul */
 
 /** Miscarea, cu articolul ei. Una cu acelasi id deja scrisa nu se dubleaza. */
@@ -873,6 +929,31 @@ export async function treceFactura(
   if (noi.length === 0) throw new Refuz(409, `Avizul ${aviz} nu are intrări pe comanda asta (sau a fost deja înlocuit).`);
   if (Object.values(f.preturi).some((p) => p.moneda === "RON") && !(f.curs && f.curs > 0)) {
     throw new Refuz(400, "Prețul e în lei: scrie cursul de pe factură.");
+  }
+  let scrise = 0;
+  for (const m of noi) if (await adaugaMiscare(tx, ctx, m)) scrise++;
+  return scrise;
+}
+
+/**
+ * „Anulează recepția” (Faza 9): storno pe toate intrarile documentului, odata,
+ * socotit aici din miscarile din baza (`anulareReceptie`). Refuz 409 cand ar
+ * iesi sold negativ pe un loc sau marfa e pe un santier inchis. Retrimisa (toate
+ * id-urile cerute deja scrise): 0; documentul fara intrari active altfel: 409.
+ */
+export async function anuleazaReceptia(
+  tx: Baza, ctx: Context, id: string, doc: Pick<DocumentIntrare, "tip" | "serie" | "numar">, ids: string[], data: string,
+): Promise<number> {
+  const c = await comandaDinBaza(tx, id);
+  const { miscari } = await stareDepozit(tx);
+  const inchise = new Set((await tx.select({ id: santier.id }).from(santier).where(isNotNull(santier.inchisLa))).map((x) => x.id));
+  const locuri = new Map((await tx.select({ id: depozit.id, denumire: depozit.denumire }).from(depozit)).map((x) => [x.id, x.denumire]));
+  const loc = (d: string): string => (d === "central" ? "depozitul central" : d === "atelier" ? "atelier" : `„${locuri.get(d) ?? d}”`);
+  const noi = anulareReceptie(c, miscari, cheieDocument(doc), dinLista(ids), data, inchise, { loc, articol: numeArticol });
+  if (typeof noi === "string") throw new Refuz(409, noi);
+  if (noi.length === 0) {
+    if (ids.length > 0 && ids.every((x) => miscari.some((m) => m.id === x))) return 0;
+    throw new Refuz(409, "Recepția nu mai e pe comandă: a fost anulată sau înlocuită între timp.");
   }
   let scrise = 0;
   for (const m of noi) if (await adaugaMiscare(tx, ctx, m)) scrise++;

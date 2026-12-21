@@ -25,7 +25,7 @@
  */
 import { esc, stare, tabel, type Ecran } from "./tip.js";
 import {
-  anuleazaComanda, ataseazaDocument, citesteDepozit, citestePlanuri, idNou, linkDocument, modDate, puneComanda, receptioneaza,
+  anuleazaComanda, anuleazaReceptia, ataseazaDocument, citesteDepozit, citestePlanuri, idNou, linkDocument, modDate, puneComanda, receptioneaza,
   returneaza, stergeComanda, treceFactura, trimiteComanda,
 } from "../date.js";
 import { cantitate, cifra, fileMateriale, numeArticol, unitate } from "../stoc-vizual.js";
@@ -38,7 +38,7 @@ import { cardFactura, legaFactura } from "./factura-directa.js";
 import { registruComanda, registruEvidenta, randuriEvidenta } from "../comanda-excel.js";
 import { FURNIZORI } from "../../src/stoc/furnizori.js";
 import {
-  CENTRAL, cantitateComanda, intrariPeAviz, primitPeLinii, ramasDePrimit, returnatPeLinii, stareComanda, textEmail,
+  CENTRAL, cantitateComanda, intrariPeAviz, primitPeLinii, ramasDePrimit, receptiiPeComanda, returnatPeLinii, stareComanda, textEmail,
   valoareAsteptata, type Comanda, type LinieComanda, type PretAsteptat, type PretPeUnitate, type StareComanda,
 } from "../../src/stoc/comenzi.js";
 import { receptieDinCitire, type ReceptieCitita } from "../../src/stoc/aviz.js";
@@ -139,6 +139,8 @@ export const ecran: Ecran = {
     let trimisaAcum: string | null = null;
     let eroare: { id: string; text: string } | null = null;
     let anulare: string | null = null;
+    /** „Anulează recepția” apăsat o dată (`<comandă>|<cheia documentului>`): a doua apăsare o anulează. */
+    let anulareReceptie$: string | null = null;
     let cuModel = false;
     /** Cheia: id-ul comenzii, sau `id|aviz` pentru factura unui aviz. */
     const citite = citestePastrate();
@@ -283,7 +285,22 @@ export const ecran: Ecran = {
       const tabelLinii = tabel(["Material", "Comandat", "Primit", "Rămas de primit", ...(cuRetur ? ["Returnat"] : [])], randuri,
         ["", "n", "n", "n", ...(cuRetur ? ["n"] : [])]);
 
-      if (s === "anulata" && avize.length === 0) return `<section class="imp-card">${antet}${vede ? tabelLinii : ""}</section>`;
+      // Faza 9: fiecare document primit se poate anula întreg (storno pe intrările lui, ca în Istoric).
+      const receptii = receptiiPeComanda(c, st.miscari);
+      const deschisa = (cheie: string): boolean => anulareReceptie$ === `${c.id}|${cheie}`;
+      const listaReceptii = receptii.length === 0 ? "" : `<h3>Ce a venit</h3>${tabel(["Documentul", "Materiale", ""], receptii.map((r) => {
+        const nr = [r.document.serie, r.document.numar].filter(Boolean).join(" ");
+        const doc = `${r.document.tip === "aviz" ? "Avizul" : "Factura"} ${nr}`;
+        return `<tr>
+          <td>${esc(doc)}<br><span class="hint">din ${esc(new Date(r.document.data).toLocaleDateString("ro-RO"))}</span></td>
+          <td>${r.intrari.length === 1 ? "un material" : `${r.intrari.length} materiale`}</td>
+          <td class="fix"><button type="button" class="secundar" data-act="anuleaza-receptia" data-id="${esc(c.id)}" data-cheie="${esc(r.cheie)}">${
+            deschisa(r.cheie) ? `Sigur anulezi recepția (${r.document.tip === "aviz" ? "avizul" : "factura"} ${esc(nr)})?` : "Anulează recepția"}</button></td>
+        </tr>`;
+      }), ["", "", ""])}<p class="hint">„Anulează recepția” scoate din stoc tot ce a intrat cu documentul și îl trece la
+        „Rămas de primit”. Se vede în Istoric.</p>`;
+
+      if (s === "anulata" && avize.length === 0 && receptii.length === 0) return `<section class="imp-card">${antet}${vede ? tabelLinii : ""}</section>`;
 
       const email = textEmail(c, ob);
       const poateReturna = c.linii.some((l) => (primit.get(l.id) ?? 0) - (returnat.get(l.id) ?? 0) > 0);
@@ -309,6 +326,7 @@ export const ecran: Ecran = {
         ${deschisaReceptia ? formularReceptie(c, rest) : ""}
         ${deschisaFactura ? avize.map((a) => formularFactura(c, a)).join("") : ""}
         ${poateReturna ? formularRetur(c, primit, returnat) : ""}
+        ${listaReceptii}
         ${err}
         ${s !== "primita" && s !== "anulata" ? `<div class="imp-formular-butoane">${anulare === c.id
           ? `<button type="button" class="secundar" data-act="anuleaza" data-id="${esc(c.id)}">Sigur anulezi comanda?</button>`
@@ -601,6 +619,8 @@ export const ecran: Ecran = {
         if (multime.has(c.id)) multime.delete(c.id); else multime.add(c.id);
         deseneaza();
       };
+      // Orice alt clic renunță la „Sigur anulezi recepția?”.
+      if (b.dataset["act"] !== "anuleaza-receptia") anulareReceptie$ = null;
       switch (b.dataset["act"]) {
         case "inchise": arataInchise = !arataInchise; deseneaza(); return;
         case "detalii": comuta(detalii); return;
@@ -621,6 +641,18 @@ export const ecran: Ecran = {
           break;
         }
         case "sterge": if (c) stergeComanda(c.id); break;
+        case "anuleaza-receptia": {
+          if (!c) return;
+          const cheie = b.dataset["cheie"] ?? "";
+          if (anulareReceptie$ !== `${c.id}|${cheie}`) { anulareReceptie$ = `${c.id}|${cheie}`; deseneaza(); return; }
+          anulareReceptie$ = null;
+          const r = receptiiPeComanda(c, citesteDepozit().miscari).find((x) => x.cheie === cheie);
+          if (!r) break;
+          const loc = (d: string): string => (d === CENTRAL ? "depozitul central" : `„${numeDepozit(d)}”`);
+          const gresit = anuleazaReceptia(c.id, r, { loc, articol: numeArticol });
+          eroare = gresit ? { id: c.id, text: gresit } : null;
+          break;
+        }
         case "anuleaza":
           if (!c) return;
           if (anulare !== c.id) { anulare = c.id; deseneaza(); return; }

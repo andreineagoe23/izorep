@@ -139,6 +139,17 @@ export function consumDinSituatie(
   const scris = scrisDinSituatii(miscari, depozit);
   const out: Miscare[] = [];
   const vazute = new Set<string>();
+  // Dupa „Anuleaza aprobarea” consumul vechi e stornat, dar id-ul lui ramane in
+  // registru: la reaprobare, acelasi id ar fi sarit (`on conflict do nothing`) si
+  // noul consum nu s-ar scrie. Cat id-ul e al unei miscari anulate, se ia
+  // urmatorul sufix (-2, -3 …). Socotit din miscari, deci la fel in browser si pe
+  // server; o miscare neanulata cu acelasi id e chiar consumul asta, retrimis.
+  const dupaId = new Map(miscari.map((m) => [m.id, m]));
+  const idLiber = (baza: string): string => {
+    let id = baza;
+    for (let i = 2; dupaId.has(id) && esteAnulata(dupaId.get(id)!, miscari); i++) id = `${baza}-${i}`;
+    return id;
+  };
   for (const m of materiale) {
     if (vazute.has(m.cheie) || !tinta.has(m.cheie)) continue;
     vazute.add(m.cheie);
@@ -146,7 +157,7 @@ export function consumDinSituatie(
     if (rest <= 0) continue;
     for (const x of dinMarci(articolDin(m), rest, miscari, depozit)) {
       out.push({
-        id: idConsum(depozit, s.id, x.articol.cheie), data: s.data, tip: "consum", articol: x.articol, cantitate: x.cantitate,
+        id: idLiber(idConsum(depozit, s.id, x.articol.cheie)), data: s.data, tip: "consum", articol: x.articol, cantitate: x.cantitate,
         din: depozit, lucrareId: plan.id, situatieId: s.id, nota: `situația nr. ${s.nr}`,
       });
     }
@@ -177,15 +188,19 @@ export function dinMarci(
   return out;
 }
 
-/** Storno pe consumul scris de o situatie, cand ea se sterge. Ce e deja anulat nu se anuleaza a doua oara. */
+/**
+ * Storno pe consumul scris de o situatie, cand ea se sterge sau i se anuleaza
+ * aprobarea (`motiv`: ce s-a intamplat cu ea, in nota). Ce e deja anulat nu se
+ * anuleaza a doua oara.
+ */
 export function anuleazaConsumSituatie(
-  s: Pick<Situatie, "id" | "nr">, miscari: readonly Miscare[], data: string,
+  s: Pick<Situatie, "id" | "nr">, miscari: readonly Miscare[], data: string, motiv = "ștearsă",
 ): Miscare[] {
   return miscari
     .filter((m) => m.tip === "consum" && m.situatieId === s.id && !m.anuleaza && !esteAnulata(m, miscari))
     .map((m) => ({
       ...m, id: idAnulareConsum(m.id), data, anuleaza: m.id,
-      nota: `anulează consumul situației nr. ${s.nr}, ștearsă`,
+      nota: `anulează consumul situației nr. ${s.nr}, ${motiv}`,
     }));
 }
 

@@ -71,6 +71,15 @@ Ecran nou: creezi fișierul în `web/ecrane/`, îl adaugi în `ECRANE` din `main
 - **Setări › Liste de prețuri** (`web/ecrane/preturi.ts`, `web/liste-vizual.ts`): ciornele stau în modul și nu se pierd la
   redesenare. Nimeni nu ține o listă de prețuri în afara unei funcții: catalogul se poate schimba oricând.
 
+## Anularea (plan v2, Faza 9, 22 decembrie 2026)
+
+- Fila Situații: „Nu am trimis-o încă” pe situația trimisă, „Anulează aprobarea” pe ultima aprobată (albe, doar pe
+  șantierul deschis).
+- Comenzi › Detalii: „Ce a venit”, câte un rând pe document, cu „Anulează recepția” (a doua apăsare confirmă).
+- Importul: mesajul cu „Anulează” rămâne până la următorul; stiva `pasiAnulare` (50 de pași, pe sesiune), Ctrl+Z / Cmd+Z
+  în afara casetelor.
+- „Scoate toată lista” cere „Sigur…?” (`deScos` în `stoc.ts`).
+
 ## Navigarea fără ecran gol și schimbările colegului (plan v2, Faza 2, 21 decembrie 2026)
 
 `navigheaza` nu mai golește ecranul și nu mai așteaptă `/api/date`: desenează din copia ținută (`web/date.ts`,

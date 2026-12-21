@@ -105,6 +105,41 @@ export function aprobaSituatia(plan: PlanSantier, id: string, cantitati: Record<
   return valideazaSituatie(plan, noua) ?? noua;
 }
 
+/**
+ * „Nu am trimis-o încă” (Faza 9): situatia trimisa din greseala revine la „de
+ * trimis”, fara data trimiterii. Doar cea trimisa si neaprobata; pe santierul
+ * inchis, nimic (trigger-ul o refuza oricum).
+ */
+export function inapoiLaDeTrimis(plan: PlanSantier, id: string): Situatie | string {
+  if (plan.inchis) return "Șantierul e închis: situațiile lui nu se mai schimbă.";
+  const s = plan.situatii.find((x) => x.id === id);
+  if (!s) return "Situația nu mai există.";
+  if (stareSituatie(s) !== "trimisa") {
+    return eAprobata(s) ? `Situația nr. ${s.nr} e aprobată.` : `Situația nr. ${s.nr} nu e trimisă.`;
+  }
+  const { trimisa: _t, ...rest } = s;
+  return { ...rest, stare: "de_trimis" };
+}
+
+/**
+ * „Anulează aprobarea” (Faza 9): situatia aprobata revine la „trimisa”, cu
+ * cantitatile aprobate pastrate (eventual taiate de client): la reaprobare,
+ * formularul porneste de la ele. Doar pe ultima situatie, cu santierul deschis:
+ * dupa ea, cumulatul altei situatii sta pe cantitatile ei. Consumul scris la
+ * aprobare se storneaza separat (`anuleazaConsumSituatie`).
+ */
+export function faraAprobare(plan: PlanSantier, id: string): Situatie | string {
+  if (plan.inchis) return "Șantierul e închis: redeschide-l întâi, apoi anulează aprobarea.";
+  const s = plan.situatii.find((x) => x.id === id);
+  if (!s) return "Situația nu mai există.";
+  if (!eAprobata(s)) return `Situația nr. ${s.nr} nu e aprobată.`;
+  if (plan.situatii.some((x) => x.nr > s.nr)) {
+    return `După situația nr. ${s.nr} mai e una: aprobarea se anulează doar pe ultima situație.`;
+  }
+  const { aprobata: _a, ...rest } = s;
+  return { ...rest, stare: "trimisa", trimisa: s.trimisa ?? s.aprobata ?? s.data };
+}
+
 export interface PlanSantier {
   id: string;
   /** ISO. */

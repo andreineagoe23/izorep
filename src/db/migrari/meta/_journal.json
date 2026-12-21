@@ -169,6 +169,13 @@
       "when": 1797879489023,
       "tag": "0023_redeschidere_santier",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797879489024,
+      "tag": "0024_anulari",
+      "breakpoints": true
     }
   ]
 }

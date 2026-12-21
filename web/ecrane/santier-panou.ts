@@ -9,8 +9,8 @@
  */
 import { esc, stare, suma, tabel } from "./tip.js";
 import {
-  adaugaPozitiePeste, aprobaSituatiaPe, citesteDepozit, citestePlanuri, idNou, inchideSantier, puneComanda, salveazaSituatie, schimbaSituatia,
-  scrieDepozit, stergeUltimaSituatie, trimiteSituatia,
+  adaugaPozitiePeste, anuleazaAprobarea, aprobaSituatiaPe, citesteDepozit, citestePlanuri, idNou, inchideSantier, puneComanda, salveazaSituatie, schimbaSituatia,
+  nuAmTrimisSituatia, scrieDepozit, stergeUltimaSituatie, trimiteSituatia,
 } from "../date.js";
 import { consumPlan } from "../consum-vizual.js";
 import { consumSituatie, dinMarci } from "../../src/stoc/consum.js";
@@ -265,7 +265,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       const starea = st === "aprobata"
         ? `${stare("aprobată", "ok")}${s.aprobata ? `<br><span class="hint" style="white-space:nowrap">pe ${esc(zi(s.aprobata))}</span>` : ""}`
         : st === "trimisa"
-          ? `${stare("așteaptă aprobarea", "atentie")}<br><span class="hint" style="white-space:nowrap">trimisă pe ${esc(zi(s.trimisa!))}${zile >= 1 ? `, de ${zile === 1 ? "o zi" : `${zile} zile`}` : ""}</span>`
+          ? `${stare("așteaptă aprobarea", "atentie")}<br>${s.trimisa ? `<span class="hint" style="white-space:nowrap">trimisă pe ${esc(zi(s.trimisa))}${zile >= 1 ? `, de ${zile === 1 ? "o zi" : `${zile} zile`}` : ""}</span>` : ""}`
           : stare("de trimis la client", "atentie");
       const pasi = p.inchis ? [descarca(st === "aprobata" ? "receptie" : "aprobare", st === "aprobata" ? "Recepția" : "Situația")]
         : st === "de_trimis" ? [
@@ -275,7 +275,13 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         ] : st === "trimisa" ? [
           `<button type="button" class="primar" data-act="aproba" data-id="${id}">A aprobat-o</button>`,
           descarca("aprobare", "Situația"),
-        ] : [descarca("receptie", "Recepția")];
+          // Faza 9: „Am trimis-o” apăsat din greșeală se întoarce.
+          `<button type="button" class="secundar" data-act="netrimisa" data-id="${id}">Nu am trimis-o încă</button>`,
+        ] : [
+          descarca("receptie", "Recepția"),
+          // Faza 9: doar pe ultima; după ea, alta ar sta pe cantitățile ei.
+          ...(ultima ? [`<button type="button" class="secundar" data-act="neaprobata" data-id="${id}">Anulează aprobarea</button>`] : []),
+        ];
       if (ultima && !p.inchis) pasi.push(`<button type="button" class="legatura pericol" data-act="scoate-situatie">Șterge</button>`);
       const pus = st === "aprobata" ? consumSituatie(miscari, s.id) : [];
       const material = pus.length === 0 ? "" : `<br><span class="hint">Material pus: ${pus.map((m) =>
@@ -626,6 +632,25 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         mesaj = trimiteSituatia(p.id, b.dataset["id"]!) ?? "";
         planuri = citestePlanuri();
         if (!mesaj) info = "Situația e trimisă spre aprobare. Când o aprobă clientul, apasă „A aprobat-o”.";
+        opt.laSchimbare();
+        break;
+      }
+      case "netrimisa": {
+        if (!p) return;
+        mesaj = nuAmTrimisSituatia(p.id, b.dataset["id"]!) ?? "";
+        planuri = citestePlanuri();
+        if (!mesaj) info = "Situația e din nou de trimis la client. O poți modifica înainte s-o trimiți.";
+        opt.laSchimbare();
+        break;
+      }
+      case "neaprobata": {
+        if (!p) return;
+        mesaj = anuleazaAprobarea(p.id, b.dataset["id"]!) ?? "";
+        planuri = citestePlanuri();
+        if (!mesaj) {
+          info = "Aprobarea e anulată: situația așteaptă din nou aprobarea clientului, iar materialul scris la aprobare "
+            + "s-a scos din consum. Cantitățile aprobate au rămas; le poți schimba la „A aprobat-o”.";
+        }
         opt.laSchimbare();
         break;
       }

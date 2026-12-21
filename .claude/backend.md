@@ -430,6 +430,15 @@ amprenta greșită, 400.
   sau a omului (`src/db/surse-liste.ts`), iar `db:seed` reface doar listele neatinse de om. `PUT` cere `id` și `baza`; altă
   bază = 409. Serverul nu instalează niciodată un catalog (ar amesteca firmele). Semnul listelor e în `/api/date`.
 
+## Faza 9 din planul v2, anularea (22 decembrie 2026)
+
+- **0024**: `situatie_doar_ultima` lasă un pas înapoi (trimisă → de trimis, aprobată → trimisă, doar pe ultima) numai cu
+  `app.situatie_inapoi = <tenant>:<șantier>:<id>`, local tranzacției; restul rândului trebuie să rămână neschimbat.
+- `POST …/situatii/:nr/netrimisa` `{ id }`; `POST …/situatii/:nr/neaprobata` `{ id, cand }`: stornează consumul în
+  aceeași tranzacție (`anuleazaConsumSituatie`); reaprobată, consumul primește id-uri cu sufix (`idLiber` în `consum.ts`).
+- `POST /api/comenzi/:id/receptii/anulare` `{ document, ids, data }`: stornourile tuturor intrărilor documentului
+  (`anulareReceptie`, `cheieDocument` în `src/stoc/comenzi.ts`); 409 la sold negativ sau șantier închis; retrimisă, 0.
+
 ## Ce lipsește
 
 - Permisiunile pe rol (rolurile se stabilesc cu firma). Conturile și jurnalul

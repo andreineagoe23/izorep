@@ -21,7 +21,7 @@
  *
  * Pur, fara I/O: ruleaza la fel in browser, pe server si in teste.
  */
-import { CERE, formaArticol, cheieBaza, esteAnulata, laFurnizor, type Articol, type Miscare } from "./registru.js";
+import { CERE, formaArticol, cheieBaza, esteAnulata, laFurnizor, solduri, type Articol, type Miscare } from "./registru.js";
 import { cantitateNecesara, articolDin, laAmbalaj, type Ambalaj } from "./registru.js";
 import { ambalajImplicit } from "./ambalaje.js";
 import { cheieFaraForma, type MaterialNecesar } from "./necesar.js";
@@ -525,6 +525,81 @@ export function inlocuiesteCuFactura(
     ...(f.curs ? { curs: f.curs } : {}), ...(transport ? { transport } : {}), ...(spre ? { spre } : {}),
   }, id, data).map((m) => ({ ...m, nota: `${m.nota} (aviz ${aviz})` }));
   return [...stornouri, ...noi];
+}
+
+/* ---------------------------------------------------- anularea receptiei */
+
+/**
+ * O receptie pe comanda (Faza 9): intrarile active ale unui document (avizul sau
+ * factura), luate impreuna. Cheia e tipul, seria si numarul, fara zerourile din
+ * fata si fara litere mari/mici la serie (ca la `facturaTrecuta`).
+ */
+export interface ReceptiePeComanda {
+  cheie: string;
+  document: DocumentIntrare;
+  /** Intrarile neanulate ale documentului, in ordinea id-urilor. */
+  intrari: Miscare[];
+}
+
+export const cheieDocument = (d: Pick<DocumentIntrare, "tip" | "serie" | "numar">): string =>
+  `${d.tip}|${(d.serie ?? "").trim().toUpperCase()}|${d.numar.trim().replace(/^0+/, "")}`;
+
+/** Receptiile care se mai pot anula: documentele cu intrari neanulate, in ordinea sosirii. */
+export function receptiiPeComanda(c: Pick<Comanda, "id">, miscari: readonly Miscare[]): ReceptiePeComanda[] {
+  const pe = new Map<string, ReceptiePeComanda>();
+  for (const m of miscari) {
+    if (m.tip !== "intrare" || m.anuleaza || m.comanda?.id !== c.id || !m.document || esteAnulata(m, miscari)) continue;
+    const cheie = cheieDocument(m.document);
+    const r = pe.get(cheie) ?? { cheie, document: m.document, intrari: [] };
+    r.intrari.push(m);
+    pe.set(cheie, r);
+  }
+  return [...pe.values()]
+    .map((r) => ({ ...r, intrari: r.intrari.sort((a, b) => a.id.localeCompare(b.id)) }))
+    .sort((a, b) => a.intrari[0]!.data.localeCompare(b.intrari[0]!.data));
+}
+
+export interface NumeAnulare {
+  loc: (depozit: string) => string;
+  articol: (a: Articol) => string;
+}
+
+/**
+ * „Anulează recepția” (Faza 9): storno pe toate intrarile documentului, odata,
+ * ca in Istoric (`storno`). Refuza (mesaj pentru om) cand stornoul ar lasa sold
+ * negativ pe un loc (marfa s-a mutat, s-a pus sau s-a returnat intre timp) sau
+ * cand marfa a intrat pe un santier inchis. Fara nicio intrare activa: `[]`
+ * (anulata deja; apelantul decide daca e retrimitere).
+ *
+ * Id-urile noi se iau in ordinea id-urilor intrarilor: browserul si serverul fac
+ * acelasi calcul cu aceleasi id-uri.
+ */
+export function anulareReceptie(
+  c: Pick<Comanda, "id">, miscari: readonly Miscare[], cheie: string, id: () => string, data: string,
+  inchise: ReadonlySet<string>, nume: NumeAnulare,
+): Miscare[] | string {
+  const r = receptiiPeComanda(c, miscari).find((x) => x.cheie === cheie);
+  if (!r) return [];
+  const inchis = r.intrari.find((m) => m.spre && inchise.has(m.spre));
+  if (inchis) return `Marfa a intrat pe ${nume.loc(inchis.spre!)}, care e închis: recepția nu se mai anulează.`;
+  const nr = [r.document.serie, r.document.numar].filter(Boolean).join(" ");
+  const stornouri = r.intrari.map((m): Miscare => ({
+    ...m, id: id(), data, anuleaza: m.id,
+    nota: `anulează recepția (${r.document.tip === "aviz" ? "avizul" : "factura"} ${nr})`,
+  }));
+  const atinse = new Set(r.intrari.map((m) => `${m.spre}#${m.articol.cheie}`));
+  const dupa = solduri([...miscari, ...stornouri]);
+  for (const k of atinse) {
+    const [dep, art] = [k.slice(0, k.indexOf("#")), k.slice(k.indexOf("#") + 1)];
+    const sold = dupa.find((x) => x.depozit === dep && x.articol.cheie === art);
+    if (sold && sold.cantitate < -0.005) {
+      const um = sold.articol.um === "m2" ? "m²" : "ml";
+      const lipsa = String(Math.round(-sold.cantitate * 100) / 100).replace(".", ",");
+      return `Recepția nu se poate anula: din marfa ei s-a mutat, s-a pus sau s-a returnat ceva, iar pe ${nume.loc(dep)} `
+        + `ar lipsi ${lipsa} ${um} de ${nume.articol(sold.articol)}. Anulează întâi acele mișcări din Istoric.`;
+    }
+  }
+  return stornouri;
 }
 
 /* ---------------------------------------------------- returul la furnizor */

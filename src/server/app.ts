@@ -109,6 +109,7 @@ const SchimbareSituatieZ = z.object({ id: Id, data: DataZ, cantitati: Cantitati,
 const PozitieNouaZ = z.object({ denumire: z.string().max(500), um: z.string().max(12), pretUnitar: z.number().finite().nonnegative().max(1e6), amprenta: z.string().max(500).optional() });
 const PasSituatieZ = z.object({ id: Id, cand: DataZ });
 const AprobareSituatieZ = z.object({ id: Id, cand: DataZ, cantitati: Cantitati });
+const InapoiSituatieZ = z.object({ id: Id });
 const MiscareZ = z.object({
   id: Id, data: DataZ, tip: z.enum(["intrare", "transfer", "consum", "retur", "ajustare"]),
   cantitate: z.number().finite().min(-1e9).max(1e9), din: Id.optional(), spre: Id.optional(), nota: z.string().max(500).optional(),
@@ -155,6 +156,10 @@ const FacturaZ = z.object({
     document: DocumentZ.extend({ tip: z.literal("factura") }), curs: z.number().positive().optional(),
     transport: PretZ.optional(), preturi: z.record(PretZ),
   }),
+  ids: z.array(Id).min(1), data: z.string(),
+});
+const AnulareReceptieZ = z.object({
+  document: z.object({ tip: z.enum(["aviz", "factura"]), serie: z.string().optional(), numar: z.string().min(1) }),
   ids: z.array(Id).min(1), data: z.string(),
 });
 const DocumentAtasatZ = z.object({
@@ -448,6 +453,19 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
       repo.aprobaSituatie(tx, ctx, c.req.param("id"), Number(c.req.param("nr")), x.id, x.cantitati, x.cand));
     return c.json({ ok: true, consum });
   });
+  // Pasii inapoi (Faza 9, 0024). Retrimise, intorc 0.
+  app.post("/api/santiere/:id/situatii/:nr/netrimisa", async (c) => {
+    const x = InapoiSituatieZ.parse(await c.req.json());
+    const scrise = await inTenant(c, (tx, ctx) => repo.nuAmTrimisSituatia(tx, ctx, c.req.param("id"), Number(c.req.param("nr")), x.id));
+    return c.json({ ok: true, scrise });
+  });
+  // Aprobarea anulata: consumul ei stornat in aceeasi tranzactie.
+  app.post("/api/santiere/:id/situatii/:nr/neaprobata", async (c) => {
+    const x = PasSituatieZ.parse(await c.req.json());
+    const storno = await inTenant(c, (tx, ctx) =>
+      repo.anuleazaAprobarea(tx, ctx, c.req.param("id"), Number(c.req.param("nr")), x.id, x.cand));
+    return c.json({ ok: true, storno });
+  });
   // Numarul spune care e ultima; id-ul, ca e aceeasi situatie pe care a vazut-o
   // omul: altfel, stearsa si scrisa din nou de un coleg, ar pleca a colegului.
   app.delete("/api/santiere/:id/situatii/:nr", async (c) => {
@@ -534,6 +552,12 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
   app.post("/api/comenzi/:id/facturi", async (c) => {
     const { aviz, factura, ids, data } = FacturaZ.parse(await c.req.json());
     const scrise = await inTenant(c, (tx, ctx) => repo.treceFactura(tx, ctx, c.req.param("id"), aviz, factura as never, ids, data));
+    return c.json({ scrise });
+  });
+  // Toata receptia unui document (aviz sau factura), odata: storno ca in Istoric (Faza 9).
+  app.post("/api/comenzi/:id/receptii/anulare", async (c) => {
+    const { document, ids, data } = AnulareReceptieZ.parse(await c.req.json());
+    const scrise = await inTenant(c, (tx, ctx) => repo.anuleazaReceptia(tx, ctx, c.req.param("id"), document as never, ids, data));
     return c.json({ scrise });
   });
   app.post("/api/comenzi/:id/retururi", async (c) => {

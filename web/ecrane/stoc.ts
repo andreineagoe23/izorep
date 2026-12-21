@@ -41,6 +41,11 @@ export const ecran: Ecran = {
     /** Necesarurile deschise pentru schimbare („Schimbă lista”). */
     const editare = new Set<string>();
     let comanda: AlegereComanda | null = null;
+    /**
+     * „Scoate toată lista” apăsat o dată (id-ul necesarului): lista nu se poate pune
+     * la loc după (Faza 9), deci a doua apăsare o scoate.
+     */
+    let deScos: string | null = null;
     const DEPOZITE = depozite();
     const numeDepozit = (id?: string): string => DEPOZITE.find((d) => d.id === id)?.nume ?? "—";
 
@@ -150,7 +155,8 @@ export const ecran: Ecran = {
         <div class="imp-formular-butoane">
           <button type="button" class="primar" data-act="gata" data-id="${esc(n.id)}">Gata</button>
           ${schimbat ? `<button type="button" class="secundar" data-act="anuleaza-necesar" data-id="${esc(n.id)}">Pune la loc lista calculată</button>` : ""}
-          <button type="button" class="legatura" data-act="scoate-necesar" data-id="${esc(n.id)}">Scoate toată lista</button>
+          <button type="button" class="legatura" data-act="scoate-necesar" data-id="${esc(n.id)}">${deScos === n.id
+            ? "Sigur scoți toată lista? Nu se mai poate pune la loc." : "Scoate toată lista"}</button>
         </div>`;
     }
 
@@ -183,6 +189,8 @@ export const ecran: Ecran = {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-act]");
       if (!b) return;
       const id = b.dataset["id"] ?? "";
+      // Orice alt clic renunță la „Sigur scoți toată lista?”.
+      if (b.dataset["act"] !== "scoate-necesar" && deScos) deScos = null;
       switch (b.dataset["act"]) {
         case "schimba": editare.add(id); deseneaza(); return;
         case "gata": editare.delete(id); deseneaza(); return;
@@ -200,7 +208,11 @@ export const ecran: Ecran = {
           deseneaza();
           return;
         }
-        case "scoate-necesar": st = { ...st, necesare: st.necesare.filter((n) => n.id !== id) }; break;
+        case "scoate-necesar":
+          if (deScos !== id) { deScos = id; deseneaza(); return; }
+          deScos = null;
+          st = { ...st, necesare: st.necesare.filter((n) => n.id !== id) };
+          break;
         case "scoate-rand": {
           const i = Number(b.dataset["i"]);
           st = { ...st, necesare: st.necesare.map((n) => {
