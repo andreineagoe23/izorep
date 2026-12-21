@@ -16,17 +16,31 @@
  */
 const VIU = "data-viu";
 
+/**
+ * A schimbat omul caseta față de ce scrie în marcaj? O listă fără nicio opțiune
+ * `selected` are prima aleasă singură, deși `defaultSelected` e fals pe ea:
+ * comparată opțiune cu opțiune, orice astfel de listă părea schimbată, iar pagina
+ * Comenzi, cu formularul ei pliat, era mereu „în lucru” (găsit la testare, 21 decembrie 2026).
+ */
+export function schimbatDeOm(el: Element): boolean {
+  if (el instanceof HTMLSelectElement) {
+    if (el.multiple) return [...el.options].some((o) => o.selected !== o.defaultSelected);
+    const ales = [...el.options].findIndex((o) => o.defaultSelected);
+    const implicit = ales >= 0 ? ales : el.size > 1 || el.options.length === 0 ? -1 : 0;
+    return el.selectedIndex !== implicit;
+  }
+  if (el instanceof HTMLInputElement) {
+    if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
+    if (el.type === "file" || el.type === "hidden") return false;
+    return el.value !== el.defaultValue;
+  }
+  if (el instanceof HTMLTextAreaElement) return el.value !== el.defaultValue;
+  return false;
+}
+
 /** Casetele cu altă valoare decât cea scrisă în marcaj: le marcăm, ca să nu pară egale. */
 function marcheazaVii(loc: Element): void {
-  for (const el of loc.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")) {
-    const viu = el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")
-      ? el.checked !== el.defaultChecked
-      : el.value !== el.defaultValue;
-    if (viu) el.setAttribute(VIU, "");
-  }
-  for (const s of loc.querySelectorAll("select")) {
-    if ([...s.options].some((o) => o.selected !== o.defaultSelected)) s.setAttribute(VIU, "");
-  }
+  for (const el of loc.querySelectorAll("input, textarea, select")) if (schimbatDeOm(el)) el.setAttribute(VIU, "");
 }
 
 function atributeEgale(a: Element, b: Element): boolean {

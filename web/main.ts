@@ -2,6 +2,7 @@ import { MENIU, ROLURI, SETARI, setRol, rolActiv, type Rol } from "./nav.js";
 import { esc, type Ecran } from "./ecrane/tip.js";
 import { campParola, legaArataParola } from "./parola-vizual.js";
 import { icoana } from "./icoane.js";
+import { schimbatDeOm } from "./inlocuire.js";
 import {
   citesteMeniu, scrieMeniu, inverseaza, laCerere, stareEfectiva, EVENIMENT_SPATIU, FARA_CERERE,
   type SpatiuCerut, type StareMeniu,
@@ -147,6 +148,9 @@ async function navigheaza(mutaFocus = false, pastreaza = false): Promise<void> {
   // lista), în locul celui vechi apare scheletul, apoi ecranul, pe măsură ce se desenează.
   const nr = ++navigareNr;
   const sus = scrollY;
+  // Banda colegului spune că ecranul de acum e mai vechi decât datele; cel nou se
+  // desenează din copia de acum, deci banda ar rămâne fără obiect (găsit la testare).
+  document.querySelector("#banda-coleg")?.remove();
   // Meniul spune pe loc unde ai apăsat, chiar dacă ecranul vine peste câteva clipe.
   deseneazaMeniu();
   let nou: HTMLElement | null = null;
@@ -392,14 +396,7 @@ function inLucru(): boolean {
   if (a && ecran.contains(a) && a.matches("input, textarea, select, [contenteditable]")) return true;
   if (/^#\/?lucrari\/[^/?]+/.test(location.hash)) return true;
   if (ecran.querySelector("dialog[open], .cel-meniu:not([hidden]), .sterge-panou")) return true;
-  for (const el of ecran.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")) {
-    if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) { if (el.checked !== el.defaultChecked) return true; }
-    else if (el.type !== "file" && el.type !== "hidden" && el.value !== el.defaultValue) return true;
-  }
-  for (const s of ecran.querySelectorAll("select")) {
-    if ([...s.options].some((o) => o.selected !== o.defaultSelected)) return true;
-  }
-  return false;
+  return [...ecran.querySelectorAll("input, textarea, select")].some(schimbatDeOm);
 }
 
 /** „Andrei a salvat cererea.”; pe același cont: „Andrei, de pe celălalt calculator, a salvat cererea.” */

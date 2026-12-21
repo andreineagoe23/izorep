@@ -505,6 +505,16 @@ export const ecran: Ecran = {
     }
 
     /** Formularul arată doar depozitele cerute de tipul ales și câmpurile de material nou. */
+    /**
+     * Locul pus de aplicație, nu ales de om: intră ca valoare a marcajului
+     * (`defaultSelected`), altfel o scriere a unui coleg găsea formularul
+     * neatins „în lucru” și punea banda în loc să redeseneze (plan v2, Faza 2).
+     */
+    function implicit(sel: HTMLSelectElement, valoare: string): void {
+      for (const o of sel.options) o.defaultSelected = o.value === valoare;
+      sel.value = valoare;
+    }
+
     function arataDepozitele(): void {
       const f = root.querySelector<HTMLFormElement>("#miscare");
       if (!f) return;
@@ -522,10 +532,10 @@ export const ecran: Ecran = {
       const spre = f.elements.namedItem("spre") as HTMLSelectElement;
       // Stocul de pornire nu se trece pe santiere (S48: santierele noi pornesc goale).
       for (const o of spre.options) if (o.dataset["loc"] === "santier") o.hidden = o.disabled = pornire;
-      if (pornire && !LOCURI_PORNIRE.includes(spre.value)) spre.value = CENTRAL;
-      if (!spre.value && (tip === "intrare" || tip === "retur")) spre.value = CENTRAL;
+      if (pornire && !LOCURI_PORNIRE.includes(spre.value)) implicit(spre, CENTRAL);
+      if (!spre.value && (tip === "intrare" || tip === "retur")) implicit(spre, CENTRAL);
       const din = f.elements.namedItem("din") as HTMLSelectElement;
-      if (!din.value && tip === "transfer") din.value = CENTRAL;
+      if (!din.value && tip === "transfer") implicit(din, CENTRAL);
       // Între firme (S46: „se mai amestecă”): se spune înainte de înregistrare, nu doar în jurnal.
       const firme = pornire ? null : intreFirme({ tip, din: din.value, spre: spre.value }, LOCURI);
       const aviz = f.querySelector<HTMLElement>('[data-camp="firme"]')!;
