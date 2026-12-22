@@ -458,7 +458,7 @@ describe("stratul cu model pe server: ieșirea verificată", () => {
   daca()("poza: doar imagine; răspunsul modelului ajunge la ecran", async () => {
     expect((await cereM("/api/poza")).corp).toEqual({ disponibil: true, model: "m-poze" });
     expect((await cereM("/api/poza", { imagine: "nu e poza" })).status).toBe(400);
-    expect((await cereM("/api/poza", { imagine: "data:image/jpeg;base64,AA==" })).corp).toEqual({ termeni: [], note: ["din test"], model: "m-poze" });
+    expect((await cereM("/api/poza", { imagine: "data:image/jpeg;base64,AA==" })).corp).toEqual({ termeni: [], note: ["din test"], numar_pagina: null, antete: [], model: "m-poze" });
   });
 
   daca()("plafonul zilnic: peste el, 429 cu mesajul pentru om, fără apel la model", async () => {
