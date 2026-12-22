@@ -27,6 +27,7 @@ const ACTIUNI: [string, RegExp, string][] = [
   ["POST", /^\/api\/santiere\/([^/]+)\/situatii\/[^/]+\/neaprobata$/, "a anulat aprobarea situației"],
   ["POST", /^\/api\/santiere\/([^/]+)\/pozitii$/, "a adăugat o lucrare în plus față de ofertă"],
   ["PUT", /^\/api\/liste\/conlit$/, "a schimbat prețurile Conlit"],
+  ["PUT", /^\/api\/liste\/pirorock$/, "a schimbat prețurile Pirorock"],
   ["PUT", /^\/api\/liste\/([^/]+\/[^/]+)$/, "a schimbat o listă de prețuri"],
   ["POST", /^\/api\/santiere\/([^/]+)\/inchide$/, "a închis șantierul"],
   ["POST", /^\/api\/santiere\/([^/]+)\/redeschide$/, "a redeschis șantierul"],

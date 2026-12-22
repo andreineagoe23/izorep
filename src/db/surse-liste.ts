@@ -3,8 +3,9 @@
  * (`db:seed`) sau scrisă de firmă în Setări. După asta știe `db:seed` ce are voie
  * să refacă, iar serverul ce versiuni sunt ale omului.
  */
-import { and, ne, sql, type SQL } from "drizzle-orm";
+import { and, notInArray, sql, type SQL } from "drizzle-orm";
 import { SISTEM_CONLIT } from "../pricing/conlit.js";
+import { SISTEM_PIROROCK } from "../pricing/pirorock.js";
 import { listaPreturi } from "./schema.js";
 
 export const SURSA_FISIERE = "data/price-lists/";
@@ -20,10 +21,10 @@ export const pereche = (sistem: string, destinatie: string): string => `${sistem
 /**
  * Rândurile pe care `db:seed` le reface: listele la care firma n-a scris nimic.
  * Una schimbată de om rămâne cu toate versiunile ei, și cu cea de pornire, care
- * se poate pune la loc. Lista Conlit e mereu a firmei.
+ * se poate pune la loc. Listele Conlit și Pirorock sunt mereu ale firmei.
  */
 export const refacuteDeSeed = (): SQL => and(
-  ne(listaPreturi.sistem, SISTEM_CONLIT),
+  notInArray(listaPreturi.sistem, [SISTEM_CONLIT, SISTEM_PIROROCK]),
   sql`not exists (select 1 from lista_preturi as a_omului
     where a_omului.tenant_id = ${listaPreturi.tenantId} and a_omului.sistem = ${listaPreturi.sistem}
       and a_omului.destinatie = ${listaPreturi.destinatie} and a_omului.sursa like ${`${SURSA_OM}%`})`,

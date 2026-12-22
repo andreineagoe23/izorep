@@ -25,6 +25,7 @@ import type { Miscare } from "../src/stoc/registru.js";
 import type { IntrareIstoric } from "../web/istoric.js";
 import type { PlanSantier } from "../src/lucrari/situatii.js";
 import { CONLIT_IMPLICIT } from "../src/pricing/conlit.js";
+import { PIROROCK_IMPLICIT } from "../src/pricing/pirorock.js";
 
 const app$ = conecteaza();
 const prop = conecteaza(URL_PROPRIETAR);
@@ -204,6 +205,24 @@ describe("lista Conlit (Etapa 2, N7)", () => {
     // Jurnalul o spune.
     const j = (await cere("/api/jurnal", "A")).corp as { actiune: string }[];
     expect(j.some((x) => x.actiune === "a schimbat prețurile Conlit")).toBe(true);
+  });
+});
+
+describe("lista Pirorock (22 decembrie 2026)", () => {
+  daca()("pornește goală; scrisă, versiune nouă pe sistemul ei; Conlit neatins; refuză ce nu e bun", async () => {
+    expect((await cere("/api/liste/pirorock", "A")).corp).toEqual(PIROROCK_IMPLICIT);
+    const gol = await cere("/api/liste/pirorock", "A", { method: "PUT", body: PIROROCK_IMPLICIT });
+    expect(gol.status).toBe(400);
+    expect((gol.corp as { eroare: string }).eroare).toContain("grosime");
+    const l1 = { valabil: "2026-12-22", pe_mp: { 40: 35, 60: null } };
+    expect((await cere("/api/liste/pirorock", "A", { method: "PUT", body: { ...l1, implicita: true } })).corp).toEqual(l1);
+    expect((await cere("/api/liste/pirorock", "A")).corp).toEqual(l1);
+    expect((await cere("/api/liste/pirorock", "B")).corp).toEqual(PIROROCK_IMPLICIT);
+    const n = await caTenant(app$.db, tenantA, (tx) => tx.execute(sql`select count(*)::int as n
+      from lista_preturi where sistem = 'protectie_foc_pirorock' and status = 'activa'`));
+    expect(n[0]!["n"]).toBe(1);
+    const j = (await cere("/api/jurnal", "A")).corp as { actiune: string }[];
+    expect(j.some((x) => x.actiune === "a schimbat prețurile Pirorock")).toBe(true);
   });
 });
 

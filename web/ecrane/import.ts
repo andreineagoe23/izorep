@@ -35,7 +35,7 @@ import {
 } from "../santier-din.js";
 import {
   incarca, puneCurent, salveaza, salveazaOferta, citesteOferte, urmatorulNumar,
-  citesteConlit, cursBnr, ultimaOferta,
+  citesteConlit, citestePirorock, cursBnr, ultimaOferta,
 } from "../date.js";
 import type { EditareCelula, SesiuneImport } from "../istoric.js";
 import {
@@ -197,7 +197,7 @@ async function optiuniCererii(s: SesiuneImport): Promise<OptiuniNucleu> {
     stoc: await stocSabloane(), mapari: (await mapariImport(s.mapari)).mapari, prag: info?.prag ?? 0.85, destinatie: s.destinatie ?? "rezidential",
     grosimiPropuse: new Map(s.grosimiPropuse ?? []), descrieriSchimbate: new Set(s.descrieriSchimbate ?? []),
     preturiManuale: new Map(s.preturiManuale ?? []), necitite: new Set(s.necitite ?? []),
-    conlit: await citesteConlit(),
+    conlit: await citesteConlit(), pirorock: await citestePirorock(),
   };
 }
 
@@ -308,6 +308,8 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   const stoc = await stocSabloane();
   /** Lista Conlit a firmei, o dată la deschidere (Etapa 2): protecția la foc a tubulaturii. */
   const conlit = await citesteConlit();
+  /** Lista Pirorock (plăcile Techrock, pe grosime), tot o dată la deschidere. */
+  const pirorock = await citestePirorock();
   /** Listele cu care s-au socotit prețurile de pe ecran, pentru „Cum a fost calculată” (plan v2, Faza 8). */
   let catalogFolosit: CatalogActiv = catalogActiv();
 
@@ -402,7 +404,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
   let ceasMesaj: ReturnType<typeof setTimeout> | undefined;
   let ceasSalvare: ReturnType<typeof setTimeout> | undefined;
 
-  const optiuni = () => ({ stoc, mapari: mi.mapari, prag, destinatie, grosimiPropuse, descrieriSchimbate, preturiManuale, necitite, conlit });
+  const optiuni = () => ({ stoc, mapari: mi.mapari, prag, destinatie, grosimiPropuse, descrieriSchimbate, preturiManuale, necitite, conlit, pirorock });
 
   const coloane = controlColoane({
     foi: () => sesiune?.foi ?? [],
@@ -1270,7 +1272,7 @@ export async function montezaImport(gazda: HTMLElement, opt: OptiuniImport): Pro
       provenienta: {
         generatLa: new Date().toISOString(), destinatie, model: s.meta.model,
         sesiune: s.meta.id, fisierSursa: s.meta.nume,
-        liste: listeleFolosite(s.rez.linii, destinatie, catalogFolosit, conlit),
+        liste: listeleFolosite(s.rez.linii, destinatie, catalogFolosit, conlit, pirorock),
       },
     };
   }

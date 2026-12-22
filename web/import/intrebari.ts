@@ -52,6 +52,8 @@ export function intrebareFaraPret(l: LinieProcesata): string | null {
         return "Ce dimensiuni are echipamentul (diametrul și lungimea)?";
       case "protectie_foc_fara_clasa":
         return "Ce clasă de rezistență la foc trebuie (EI60, EI120 sau EI180)?";
+      case "pirorock_fara_grosime":
+        return "Ce grosime au plăcile Pirorock: 40 sau 60 mm?";
       default:
         return null;
     }

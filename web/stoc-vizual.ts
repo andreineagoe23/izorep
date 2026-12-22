@@ -5,10 +5,11 @@
  * prin `esc()`.
  */
 import { esc, stare, tabel } from "./ecrane/tip.js";
-import { MATERIAL } from "./import/text.js";
+import { MATERIAL, MATERIALE } from "./import/text.js";
 import type { Sistem } from "../src/pricing/types.js";
 import type { Categorie, MaterialNecesar, Necesar } from "../src/stoc/necesar.js";
 import type { DeComandatSantier } from "../src/stoc/comenzi.js";
+import { materialPlacaFoc, numePlacaFoc, SISTEM_CONLIT, SISTEME_PLACI_FOC } from "../src/stoc/placi-foc.js";
 import { articolDin, denumireAccesoriu, esteAccesoriu, formaArticol, umScurt, type UM } from "../src/stoc/registru.js";
 
 /** 50 → „50", 0.8 → „0,8", 12.345 → „12,35". */
@@ -33,12 +34,24 @@ export function numeArticol(a: {
 }): string {
   // Accesoriul (adeziv, banda, suruburi): denumirea din lista de produse a firmei.
   if (esteAccesoriu(a)) return denumireAccesoriu({ cheie: a.cheie ?? "", ...(a.denumire ? { denumire: a.denumire } : {}) });
+  const forma = a.categorie ?? formaArticol(a);
+  // „Conlit EI60 60 mm · placă, m²”, „Pirorock (Techrock) 40 mm · placă, m²”: nu „vată minerală”.
+  const foc = numePlacaFoc(a.sistem, a.grosime_mm);
+  if (foc) return `${foc} · ${NUME_FORMA[forma]}${a.marca ? ` · ${a.marca}` : ""}`;
   const material = MATERIAL[a.sistem as Sistem] ?? a.sistem;
   const grosime = a.grosime_mm !== null ? ` ${cifra(a.grosime_mm)} mm` : "";
-  const forma = a.categorie ?? formaArticol(a);
   const cum = forma === "tub" && a.rand !== null ? `tub ø${a.rand}` : NUME_FORMA[forma];
   return `${material}${grosime} · ${cum}${a.marca ? ` · ${a.marca}` : ""}`;
 }
+
+/**
+ * Materialele de ales la „material de mână” și „Alt material…”: cele din liste,
+ * apoi plăcile de foc (Conlit pe clasă, Pirorock), care nu mai sunt vată minerală.
+ */
+export const optiuniMaterial = (): string =>
+  [...MATERIALE.filter((m) => m !== "goluri_foc").map((m) => [m, MATERIAL[m]] as const),
+    ...SISTEME_PLACI_FOC.map((m) => [m, `${materialPlacaFoc(m)}${m === SISTEM_CONLIT ? " (clasa nescrisă)" : ""}`] as const)]
+    .map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("");
 
 /**
  * Filele ecranului „Materiale” (21 octombrie 2026): fiecare răspunde la o

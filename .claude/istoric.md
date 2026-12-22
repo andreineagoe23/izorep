@@ -35,6 +35,40 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 (seara) · Adrian (popescuadi15) · `main`
+
+Calculatorul: ca în intrarea de dedesubt, plus `../attachments/achizitii/`. Cerut: Conlit (EI60 / EI120) și Pirorock
+(Techrock, 40 / 60 mm) separat de vata minerală, la materiale și pe factură; prețul Pirorock în Setări.
+
+### Făcut
+
+- Plăcile de foc în stoc (`src/stoc/placi-foc.ts`, fără migrare): `conlit_ei60`, `conlit_ei120`, `conlit_ei180`, `conlit`
+  (clasa nescrisă), `pirorock` (pe grosime), placă în m². Citite pe factură și aviz (`conlitDin` în `produse.ts`), din
+  lista de produse și în necesarul din ofertă (clasa de pe rând; Techrock / Pirorock → `pirorock`).
+  `data/preturi-furnizori.json` refăcut: Techrock și Conlit au ieșit de pe vata minerală placă.
+- Lista Pirorock (`src/pricing/pirorock.ts`, `protectie_foc_pirorock`, `GET`/`PUT /api/liste/pirorock`, fila „Pirorock” în
+  Setări › Liste de prețuri): pe m², 40 și 60 mm, pornește goală. Rândul de ofertă cu Techrock / Pirorock (fără Conlit) ia
+  prețul de aici; altă grosime sau lista goală: „Fără preț”; fără grosime: întrebare. Detalii: `pricing.md`, `backend.md`.
+
+### Verificat
+
+- Typecheck, `build:web`, suita (1030 trec; Sun Plaza pică din lipsa fișierului). A/B pe fișierele clienților: 0 rânduri
+  mutate (niciunul nu scrie Techrock).
+
+### Neverificat
+
+- Nimic în browser (fila Pirorock, alegerile de pe factură, numele pe Materiale) și nimic pe Postgres / Render.
+
+### Pentru cine urmează
+
+1. Pe Render: o factură cu Conlit și Techrock citită din fila Materiale; fila Pirorock din Setări, cu un preț scris.
+
+### De hotărât de oameni
+
+- „CONLIT PLUS ALU 120*1200*1000” e citit EI120, 60 mm (firma n-a cumpărat Conlit mai gros de 60; prețul e al EI120).
+  „CONLIT PLUS ALU 60/…” și „60*…” au rămas fără clasă, deși prețul arată EI60: de confirmat, e o schimbare de un rând.
+- Stocul trecut înainte ca „vată minerală placă” din facturi Conlit / Techrock a rămas cum era.
+
 ## 22 decembrie 2026 (după-amiaza) · Adrian (popescuadi15) · `main`
 
 Calculatorul: fără Docker, fără `attachments/clienti/demo-16-nov` (de aici singurul test picat, Sun Plaza), cu

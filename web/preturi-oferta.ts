@@ -11,6 +11,7 @@ import type { LinieExtrasa } from "../src/import/schema.js";
 import { bani } from "../src/pricing/engine.js";
 import { DESTINATII, type CatalogActiv, type Destinatie, type VersiuneLista } from "../src/pricing/lists.js";
 import type { ListaConlit } from "../src/pricing/conlit.js";
+import type { ListaPirorock } from "../src/pricing/pirorock.js";
 import type { MotivVerificare, SistemMatrice } from "../src/pricing/types.js";
 import { imparte, type CerereOferta } from "./oferta.js";
 import { MATERIAL } from "./import/text.js";
@@ -46,8 +47,8 @@ export function cuPreturileOfertei(linii: LinieProcesata[], destinatie: Destinat
 
 /** O listă din care s-au luat prețuri, cum o ține oferta. */
 export interface ListaFolosita extends Omit<VersiuneLista, "sistem"> {
-  /** `protectie_foc` = lista Conlit, cu `cand` = ziua de la care se aplică. */
-  sistem: VersiuneLista["sistem"] | "protectie_foc";
+  /** `protectie_foc` = lista Conlit, `protectie_foc_pirorock` = lista Pirorock, cu `cand` = ziua de la care se aplică. */
+  sistem: VersiuneLista["sistem"] | "protectie_foc" | "protectie_foc_pirorock";
 }
 
 /** Prețul s-a luat și din lista altui tip de ofertă: se scriu toate listele materialului. */
@@ -58,13 +59,17 @@ const DIN_ALTE_LISTE = new Set<MotivVerificare>(["segment_diferit", "mp_din_cela
  * cu care s-au calculat liniile, nu cel de acum (un coleg poate schimba o listă
  * chiar înainte de „Descarcă oferta”).
  */
-export function listeleFolosite(linii: LinieProcesata[], destinatie: Destinatie, c: CatalogActiv, conlit: ListaConlit): ListaFolosita[] {
+export function listeleFolosite(
+  linii: LinieProcesata[], destinatie: Destinatie, c: CatalogActiv, conlit: ListaConlit, pirorock?: ListaPirorock,
+): ListaFolosita[] {
   const perechi = new Set<string>();
   let cuConlit = false;
+  let cuPirorock = false;
   for (const l of imparte(linii).oferta) {
     if (!l.pret || eManual(l)) continue;
     const motive = l.pret.motiveDeVerificat ?? [];
     if (motive.includes("protectie_foc")) { cuConlit = true; continue; }
+    if (motive.includes("protectie_foc_pirorock")) { cuPirorock = true; continue; }
     if (!("straturi" in l.pret)) { perechi.add("goluri_foc|rezidential"); continue; }
     for (const s of l.pret.straturi) {
       if (!s.inclus) continue;
@@ -80,15 +85,18 @@ export function listeleFolosite(linii: LinieProcesata[], destinatie: Destinatie,
       ?? { sistem, destinatie: d, versiune: null, cand: null, cine: null };
   });
   if (cuConlit) out.push({ sistem: "protectie_foc", destinatie: "rezidential", versiune: null, cand: conlit.implicita ? null : conlit.valabil, cine: null });
+  // Un pret Pirorock vine doar dintr-o lista scrisa de firma: cea de pornire e goala.
+  if (cuPirorock) out.push({ sistem: "protectie_foc_pirorock", destinatie: "rezidential", versiune: null, cand: pirorock && !pirorock.implicita ? pirorock.valabil : null, cine: null });
   return out;
 }
 
 /** „Elastomer, rezidențială: lista de pornire”, pentru foaia „Pentru noi” a ofertei. */
 export function numeListaFolosita(l: ListaFolosita): string {
   const de = l.cand === null ? "lista de pornire"
-    : l.sistem === "protectie_foc" ? `prețurile de la ${l.cand.split("-").reverse().join(".")}`
+    : l.sistem === "protectie_foc" || l.sistem === "protectie_foc_pirorock" ? `prețurile de la ${l.cand.split("-").reverse().join(".")}`
     : `versiunea din ${candScris(l.cand)}${l.cine ? `, de ${l.cine}` : ""}`;
   return l.sistem === "protectie_foc" ? `Conlit: ${de}`
+    : l.sistem === "protectie_foc_pirorock" ? `Pirorock (Techrock): ${de}`
     : l.sistem === "goluri_foc" ? `Închideri de goluri la foc: ${de}`
     : `${MATERIAL[l.sistem]}, ${SEGMENT[l.destinatie]}: ${de}`;
 }

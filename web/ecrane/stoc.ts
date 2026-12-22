@@ -19,7 +19,7 @@
 import { esc, tabel, type Ecran } from "./tip.js";
 import { citesteDepozit, idNou, puneComanda, scrieDepozit } from "../date.js";
 import { MATERIALE, MATERIAL } from "../import/text.js";
-import { cantitate, cifra, fileMateriale, numeArticol, propozitieMateriale, stareMaterial, unitate } from "../stoc-vizual.js";
+import { cantitate, cifra, fileMateriale, numeArticol, optiuniMaterial, propozitieMateriale, stareMaterial, unitate } from "../stoc-vizual.js";
 import { depozite, deschis, numereMateriale, ramasPeNecesar, santiere, titluNecesar } from "../materiale.js";
 import type { NecesarLucrare } from "../depozit-local.js";
 import { articolDin, cantitateNecesara } from "../../src/stoc/registru.js";
@@ -141,8 +141,7 @@ export const ecran: Ecran = {
       return `<details class="imp-card">
           <summary>Adaugă un material de mână (goluri la foc, distribuitor, ce nu reiese din liste)</summary>
           <form class="imp-campuri" data-form="manual" data-id="${esc(n.id)}">
-            <label>Material<select name="sistem">${MATERIALE.filter((m) => m !== "goluri_foc").map((m) =>
-              `<option value="${m}">${esc(MATERIAL[m])}</option>`).join("")}</select></label>
+            <label>Material<select name="sistem">${optiuniMaterial()}</select></label>
             <label>Grosime (mm)<input name="grosime" type="text" inputmode="decimal" step="any" min="0" /></label>
             <label>Diametrul tubului, ø mm (gol pentru plăci sau tablă, în m²)<input name="rand" type="text" inputmode="numeric" step="1" min="1" /></label>
             <label>Formă<select name="forma"><option value="">după diametru (tub; fără ø: saltea de vată, placă de elastomer, tablă)</option>

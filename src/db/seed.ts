@@ -138,7 +138,7 @@ async function main(): Promise<void> {
       // Listele se refac. Cele active nu se sterg (trigger): trec intai in draft,
       // explicit, ca ocolirea sa se vada in cod.
       // Doar cele la care n-a scris nimeni (Setări › Liste de prețuri, plan v2, Faza 8): o listă
-      // schimbată de firmă rămâne, cu versiunile ei. Lista Conlit e mereu a firmei.
+      // schimbată de firmă rămâne, cu versiunile ei. Listele Conlit și Pirorock sunt mereu ale firmei.
       const aleSeedului = and(eq(listaPreturi.tenantId, tenantId), refacuteDeSeed());
       await tx.update(listaPreturi).set({ status: "draft" }).where(aleSeedului);
       await tx.delete(listaPreturi).where(aleSeedului);

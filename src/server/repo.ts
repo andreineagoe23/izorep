@@ -15,7 +15,8 @@ import {
   oferta, santier, situatie,
 } from "../db/schema.js";
 import { ceSeSterge, type Stergere, type TintaStergere } from "../../web/stergere.js";
-import { CONLIT_IMPLICIT, SISTEM_CONLIT, valideazaConlit, type ListaConlit } from "../pricing/conlit.js";
+import { CLASE_EI, CONLIT_IMPLICIT, SISTEM_CONLIT, valideazaConlit, type ListaConlit, type ListaPeMp } from "../pricing/conlit.js";
+import { GROSIMI_PIROROCK, PIROROCK_IMPLICIT, SISTEM_PIROROCK, valideazaPirorock, type ListaPirorock } from "../pricing/pirorock.js";
 import { aprobaSituatia, cuPozitiePeste, eAprobata, faraAprobare, inapoiLaDeTrimis, opresteSituatiaNoua, stareSituatie, valideazaSituatie, type PozitieNoua, type Situatie, type PlanSantier, type StareSituatie } from "../lucrari/situatii.js";
 import { valideazaMiscare, type Ambalaj, type Miscare, type UM } from "../stoc/registru.js";
 import type { Categorie } from "../stoc/necesar.js";
@@ -1001,9 +1002,22 @@ export async function fisierDocument(tx: Baza, id: string): Promise<{ nume: stri
  * de ofertă (firma n-a spus altfel). Fără nicio listă scrisă: cea de pornire.
  */
 export async function listaConlit(tx: Baza): Promise<ListaConlit> {
+  return listaPeMp(tx, SISTEM_CONLIT, CONLIT_IMPLICIT);
+}
+
+/**
+ * Lista Pirorock (placile Techrock, pe grosime) a firmei: activa din
+ * `lista_preturi`, sistemul `protectie_foc_pirorock`. Fara nicio lista scrisa:
+ * cea de pornire, goala (pretul il pune firma).
+ */
+export async function listaPirorock(tx: Baza): Promise<ListaPirorock> {
+  return listaPeMp(tx, SISTEM_PIROROCK, PIROROCK_IMPLICIT);
+}
+
+async function listaPeMp<K extends string>(tx: Baza, sistem: string, implicita: ListaPeMp<K>): Promise<ListaPeMp<K>> {
   const [l] = await tx.select({ c: listaPreturi.continut }).from(listaPreturi)
-    .where(and(eq(listaPreturi.sistem, SISTEM_CONLIT), eq(listaPreturi.status, "activa"))).limit(1);
-  return l ? (l.c as ListaConlit) : CONLIT_IMPLICIT;
+    .where(and(eq(listaPreturi.sistem, sistem), eq(listaPreturi.status, "activa"))).limit(1);
+  return l ? (l.c as ListaPeMp<K>) : implicita;
 }
 
 /**
@@ -1012,14 +1026,28 @@ export async function listaConlit(tx: Baza): Promise<ListaConlit> {
  * salvate își păstrează prețul: e copiat în liniile lor.
  */
 export async function schimbaConlit(tx: Baza, ctx: Context, x: unknown): Promise<ListaConlit> {
-  const problema = valideazaConlit(x);
+  return schimbaPeMp(tx, ctx, x, valideazaConlit, CLASE_EI, SISTEM_CONLIT, "Conlit, protecție la foc a tubulaturii");
+}
+
+/** Prețuri noi pe lista Pirorock: versiune nouă, ca la Conlit. */
+export async function schimbaPirorock(tx: Baza, ctx: Context, x: unknown): Promise<ListaPirorock> {
+  return schimbaPeMp(tx, ctx, x, valideazaPirorock, GROSIMI_PIROROCK, SISTEM_PIROROCK, "Pirorock (Techrock), protecție la foc a tubulaturii");
+}
+
+async function schimbaPeMp<K extends string>(
+  tx: Baza, ctx: Context, x: unknown, valideaza: (x: unknown) => string | null,
+  trepte: readonly K[], sistem: string, denumire: string,
+): Promise<ListaPeMp<K>> {
+  const problema = valideaza(x);
   if (problema) throw new Refuz(400, problema);
-  const l = x as ListaConlit;
-  const lista: ListaConlit = { valabil: l.valabil, pe_mp: { 60: l.pe_mp[60], 120: l.pe_mp[120], 180: l.pe_mp[180] } };
+  const l = x as ListaPeMp<K>;
+  // Doar treptele listei: ce mai trimite pagina (`implicita`, alte chei) nu intra in baza.
+  const pe_mp = Object.fromEntries(trepte.map((k) => [k, l.pe_mp[k]])) as Record<K, number | null>;
+  const lista: ListaPeMp<K> = { valabil: l.valabil, pe_mp };
   await tx.update(listaPreturi).set({ status: "arhivata", valabilPanaLa: lista.valabil })
-    .where(and(eq(listaPreturi.sistem, SISTEM_CONLIT), eq(listaPreturi.status, "activa")));
+    .where(and(eq(listaPreturi.sistem, sistem), eq(listaPreturi.status, "activa")));
   await tx.insert(listaPreturi).values({
-    tenantId: ctx.tenantId, sistem: SISTEM_CONLIT, destinatie: "rezidential", denumire: "Conlit, protecție la foc a tubulaturii",
+    tenantId: ctx.tenantId, sistem, destinatie: "rezidential", denumire,
     contine: "material + manopera", moneda: "EUR", valabilDeLa: lista.valabil, status: "activa", sursa: "scrisă în aplicație",
     continut: lista, creatDe: ctx.utilizatorId,
   });

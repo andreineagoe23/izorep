@@ -429,9 +429,22 @@ amprenta greșită, 400.
 - **Listele de prețuri** (`liste.ts`): o schimbare = o versiune nouă în `lista_preturi`; `sursa` spune dacă e din fișiere
   sau a omului (`src/db/surse-liste.ts`), iar `db:seed` reface doar listele neatinse de om. `PUT` cere `id` și `baza`; altă
   bază = 409. Serverul nu instalează niciodată un catalog (ar amesteca firmele). Semnul listelor e în `/api/date`.
+- **Lista Pirorock** (22 decembrie 2026, fără migrare: `sistem` e text liber, indexul unic e pe tenant + sistem +
+  destinație): `sistem = 'protectie_foc_pirorock'`, destinația `rezidential`, `GET`/`PUT /api/liste/pirorock` (`listaPirorock`
+  / `schimbaPirorock` în `repo.ts`, pe același drum cu Conlit: `listaPeMp`, `schimbaPeMp`), jurnalul „a schimbat prețurile
+  Pirorock”. Ca Conlit, e mereu a firmei: `refacuteDeSeed` le sare pe amândouă.
 - **Accesoriile** (22 decembrie 2026, fără migrare): `articol.sistem = 'accesoriu'`, denumirea în cheie
   (`accesoriu|<um>|<denumire>`, `denumireAccesoriu`), `grosime_mm` și `rand` nule; `POST /api/facturi` le cere `denumire` și
   `um` (`UM_ACCESORII`). Cheile izolației nu s-au schimbat.
+- **Plăcile de foc în stoc** (22 decembrie 2026, fără migrare): nu mai sunt vată minerală. `articol.sistem` e
+  `conlit_ei60` / `conlit_ei120` / `conlit_ei180` (Conlit pe clasă: EI60 și EI120 sunt materiale diferite și la aceeași
+  grosime), `conlit` (clasa nescrisă sau necitită sigur, de ales de om) sau `pirorock` (Techrock, pe grosime: 40, 60);
+  forma `placa`, m². Un singur loc: `src/stoc/placi-foc.ts` (`SISTEME_PLACI_FOC`, `estePlacaFoc`, `sistemConlit`,
+  `numePlacaFoc`: „Conlit EI60 60 mm”, „Conlit 60 mm (clasa nescrisă)”, „Pirorock (Techrock) 40 mm”). Factura și avizul le
+  citesc cu `articolDinDenumire` (regula clasei, cu dovada din prețuri, la `conlitDin` în `produse.ts`); necesarul dă
+  Conlit pe `clasaEI` a rândului, iar rândurile din lista Pirorock (`protectie_foc_pirorock`) dau `pirorock` pe grosimea
+  lor (`sistemPlacaFoc` în `necesar.ts`). `POST /api/facturi` le primește (`estePlacaFoc`). Stocul trecut înainte ca
+  `vata_minerala|placa|…` din facturi Conlit / Techrock rămâne cum e: mișcările nu se rescriu.
 
 ## Faza 9 din planul v2, anularea (22 decembrie 2026)
 

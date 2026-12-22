@@ -36,6 +36,9 @@
 import type { LinieProcesata } from "../import/nucleu.js";
 import type { RezultatTarifare, StratTarifat } from "../pricing/types.js";
 import { bani } from "../pricing/engine.js";
+import { clasaEI } from "../pricing/conlit.js";
+import { estePirorock } from "../pricing/pirorock.js";
+import { estePlacaFoc, SISTEM_PIROROCK, SISTEME_PLACI_FOC, sistemConlit } from "./placi-foc.js";
 
 /** 3 toli: DN80 are ø88,9 (ISO); PP-R ø90 e aceeasi marime. Peste, se comanda pe m². */
 export const PRAG_TUB_MM = 90;
@@ -54,7 +57,9 @@ export const PI_FIRMA = 3.14;
  *   cel mai cumparat articol; Klimamat, Larock ALS, Prorox), pe grosime, in m².
  *   Asa se izoleaza vata peste 3 toli, nu cu placi;
  * - **placa**: placa de elastomer (ARMAFLEX ACE PLACA, K-FLEX ST, NMC) si placa
- *   de vata pentru protectia la foc (Conlit, Techrock), pe grosime, in m²;
+ *   de protectia la foc, pe grosime, in m². Din 22 decembrie 2026 placa de foc
+ *   nu mai e vata minerala: Conlit pe clasa, Pirorock (Techrock) pe grosime
+ *   (`placi-foc.ts`, `sistemPlacaFoc`);
  * - **tabla**: jacheta (aluminiu si inox la kg, PVC in folie), in m² si kg.
  */
 export type Categorie = "tub" | "saltea" | "placa" | "tabla";
@@ -230,7 +235,7 @@ export function piesePeMetru(teava: number): number {
 /** Regula de piese nu e spusa de firma pentru diametrul asta. */
 export const regulaPresupusa = (teava: number): boolean => teava <= PRAG_TUB_MM || teava > 274;
 
-const ORDINE = ["elastomer", "vata_minerala", "tabla", "tabla_inox", "pvc"];
+const ORDINE: readonly string[] = ["elastomer", "vata_minerala", ...SISTEME_PLACI_FOC, "tabla", "tabla_inox", "pvc"];
 
 /**
  * Ordinea materialelor in necesar: pe sistem, tuburile inaintea suprafetelor,
@@ -291,20 +296,27 @@ export function necesarDinLinii(linii: LinieProcesata[], o: OptiuniNecesar = {})
     if (pesteprag) pestePrag.add(randTeava);
     const pePlaca = teava > pragTub && !tuburiPeste.has(randTeava);
     // Protectia la foc a tubulaturii se face cu placa (Conlit, Techrock), nu cu saltea.
-    const foc = l.pret.motiveDeVerificat?.includes("protectie_foc") ?? false;
+    const motive = l.pret.motiveDeVerificat ?? [];
+    const pirorock = motive.includes("protectie_foc_pirorock");
+    const foc = pirorock || motive.includes("protectie_foc");
+    // Pretul din lista Pirorock e placa Pirorock; din lista Conlit, Conlit pe clasa randului.
+    const placaFoc = pirorock ? SISTEM_PIROROCK : foc ? sistemPlacaFoc(l.bruta.text) : null;
     // O piesa e un metru de teava impartit la cate piese ies din el.
     const piesa = forma !== "ml" && forma !== "mp";
     const metri = piesa ? cantitate / piesePeMetru(teava) : cantitate;
     // Pretul unitar al liniei poate fi ajustat de tehnic (`cuAjustare`), iar
     // al straturilor nu: valoarea liniei se imparte pe straturi dupa pretul
     // lor din lista, ca suma pe materiale sa fie exact cat plateste clientul.
-    const dinLista = (s: StratTarifat): number => (s.inclus ? bani(s.pret_unitar * s.multiplicator) : 0);
+    const dinLista = (s: Omit<StratTarifat, "sistem">): number => (s.inclus ? bani(s.pret_unitar * s.multiplicator) : 0);
     const sumaLista = l.pret.straturi.reduce((t, s) => t + dinLista(s), 0);
     const valoareLinie = l.pret.pret_unitar * l.pret.cantitate * (1 - discountProcent / 100);
-    for (const s of l.pret.straturi) {
+    for (const strat of l.pret.straturi) {
+      // Izolatia de foc e placa Conlit (pe clasa randului) sau Pirorock, nu vata minerala (22 decembrie 2026).
+      const s = placaFoc && strat.sistem === "vata_minerala" ? { ...strat, sistem: placaFoc } : strat;
       const jacheta = JACHETE.has(s.sistem);
+      // Placa de foc se cumpara pe m² si pe tubulatura rotunda mica: nu exista cochilie Conlit.
       const peSuprafata = forma === "mp" || s.diametru_geometric === 0 || jacheta || pePlaca
-        || l.pret.suprafata_mp !== undefined;
+        || l.pret.suprafata_mp !== undefined || estePlacaFoc(s.sistem);
       const rand = peSuprafata ? null : randStrat(s);
       const categorie: Categorie = jacheta ? "tabla" : rand === null ? formaPeSuprafata(s.sistem, foc) : "tub";
       const cheie = cheieMaterial(s.sistem, categorie, s.grosime_mm, rand);
@@ -358,10 +370,21 @@ export function necesarDinLinii(linii: LinieProcesata[], o: OptiuniNecesar = {})
 }
 
 /**
+ * Placa de foc a unui rand de protectie la foc a tubulaturii: Pirorock cand
+ * randul spune Techrock / Pirorock si nu Conlit (`estePirorock`, aceeasi regula
+ * care il trimite la lista Pirorock), altfel Conlit pe clasa scrisa (`clasaEI`:
+ * „EI120”, „E600 2h”): clasa din care s-a facut pretul, deci placa cumparata.
+ */
+export function sistemPlacaFoc(text: string): string {
+  if (estePirorock(text)) return SISTEM_PIROROCK;
+  return sistemConlit(clasaEI(text));
+}
+
+/**
  * ø tubului. Peste lista (`rand_lista` 0) nu exista rand: se ia diametrul
  * geometric, rotunjit la milimetru.
  */
-function randStrat(s: StratTarifat): number {
+function randStrat(s: Pick<StratTarifat, "rand_lista" | "diametru_geometric">): number {
   return s.rand_lista > 0 ? s.rand_lista : Math.round(s.diametru_geometric);
 }
 

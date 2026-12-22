@@ -48,6 +48,20 @@ pentru client. Lista de pornire: EI60 = 48 (Oferta 27.04.2026), EI120 și EI180 
 ambele tipuri de ofertă; grosimea (Conlit 60 mm implicit) mută doar suprafața pe metru. Seed-ul nu o atinge.
 A/B pe 13 fișiere × 2 tipuri: 80 de rânduri mutate, toate protecții la foc (46 → „Gata” la același preț, 34 → „Fără preț”).
 
+## Lista Pirorock (22 decembrie 2026)
+
+Adrian: „Pirorock EI40/60 (TechRock) … prețul se pune manual”; lămurit: 40 / 60 e **grosimea plăcii**, nu clasa.
+Rândul de protecție la foc a tubulaturii care spune Techrock / Pirorock / Pyrorock **și nu spune Conlit**
+(`estePirorock`) se tarifează din **lista Pirorock** (`src/pricing/pirorock.ts`, `OptiuniNucleu.pirorock`,
+`lista_preturi.sistem = 'protectie_foc_pirorock'`, `GET`/`PUT /api/liste/pirorock`, Setări › Liste de prețuri, fila
+„Pirorock”, același card ca Conlit). Prețul pe m² pe grosime (40, 60), × suprafața pe metru ca la Conlit
+(`suprafataPeMetru`). Grosimea: `grosimePirorock` („Techrock 40 mm”, „ALS 040/…”, „g40”), altfel cea citită.
+Lista **pornește goală**. Grosime cu preț: „Gata” (`protectie_foc_pirorock`, dovedit); lista fără preț pe ea:
+„Fără preț”, `pirorock_fara_pret`; **altă grosime decât 40 / 60: tot `pirorock_fara_pret`**, nu cea mai apropiată
+(placa de 50 costă altfel, iar un preț apropiat ar fi inventat de noi); fără grosime: `pirorock_fara_grosime`,
+întrebare pentru client. Rândurile cu Conlit (și cele cu Conlit și Techrock) rămân pe lista Conlit, neschimbate.
+A/B pe fișierele clienților și pe exemple: 0 rânduri mutate (niciunul nu scrie Techrock; Sun Plaza lipsea).
+
 ## Regula de tarifare
 
 1. DN → diametru exterior real (`dn-table.ts`).

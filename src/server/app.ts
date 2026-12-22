@@ -428,6 +428,12 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
     const corp = await c.req.json();
     return c.json(await inTenant(c, (tx, ctx) => repo.schimbaConlit(tx, ctx, corp)));
   });
+  // Lista Pirorock (placile Techrock, pe grosime; 22 decembrie 2026): la fel ca lista Conlit.
+  app.get("/api/liste/pirorock", async (c) => c.json(await inTenant(c, (tx) => repo.listaPirorock(tx))));
+  app.put("/api/liste/pirorock", async (c) => {
+    const corp = await c.req.json();
+    return c.json(await inTenant(c, (tx, ctx) => repo.schimbaPirorock(tx, ctx, corp)));
+  });
   // Restul listelor, scrise de mână (plan v2, Faza 8).
   app.route("/api", ruteListe(inTenant));
   // O lucrare in plus fata de oferta (N11): la sfarsitul planului, chiar dupa prima situatie.

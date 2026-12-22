@@ -19,7 +19,7 @@ import { citestePlanuri, citesteDepozit, idNou, inregistreazaInventar, modDate, 
 import { descarca } from "../descarca.js";
 import { evidentaSantier, registruEvidentaSantier } from "../evidenta-santier.js";
 import { MATERIALE, MATERIAL } from "../import/text.js";
-import { cantitate, cifra, fileMateriale, numeArticol, unitate } from "../stoc-vizual.js";
+import { cantitate, cifra, fileMateriale, numeArticol, optiuniMaterial, unitate } from "../stoc-vizual.js";
 import {
   CENTRAL, articoleCunoscute, depozite, deschis, locurile, materialeDeBaza, numereMateriale, santiere,
 } from "../materiale.js";
@@ -446,8 +446,7 @@ export const ecran: Ecran = {
               `<option value="${esc(a.cheie)}">${esc(numeArticol(a))}${numeArticol(a).endsWith("m²") ? "" : ` (${unitate(a.um)})`}</option>`).join("")}
               <option value="__alt"${articole.length === 0 ? " selected" : ""}>Alt material…</option></select></label>
           <label data-camp="alt">Material nou
-            <select name="sistem">${MATERIALE.filter((m) => m !== "goluri_foc").map((m) =>
-              `<option value="${m}">${esc(MATERIAL[m])}</option>`).join("")}</select></label>
+            <select name="sistem">${optiuniMaterial()}</select></label>
           <label data-camp="alt">Grosime (mm)
             <input name="grosime" type="text" inputmode="decimal" step="any" min="0" /></label>
           <label data-camp="alt">Diametrul tubului, ø mm (gol pentru plăci sau tablă, în m²)

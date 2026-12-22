@@ -18,9 +18,14 @@ import { cate, esc, nota, nr, stare, tabel } from "./ecrane/tip.js";
 import { candScris } from "./preturi-oferta.js";
 
 export const TIP: Record<Destinatie, string> = { rezidential: "Rezidențial", industrial: "Industrial", rafinarie: "Rafinărie" };
-export const NUME_LISTA: Record<Sistem | "conlit", string> = {
+/** Filele de sus: listele pe material, apoi cele două liste de protecție la foc (`conlit-vizual.ts`). */
+export type FilaPreturi = Sistem | "conlit" | "pirorock";
+/** Listele de protecție la foc: un singur card, fără tip de ofertă. */
+export const esteListaFoc = (f: FilaPreturi): f is "conlit" | "pirorock" => f === "conlit" || f === "pirorock";
+
+export const NUME_LISTA: Record<FilaPreturi, string> = {
   elastomer: "Elastomer", vata_minerala: "Vată minerală", tabla: "Tablă aluminiu", tabla_inox: "Tablă inox", pvc: "PVC",
-  goluri_foc: "Goluri la foc", conlit: "Conlit",
+  goluri_foc: "Goluri la foc", conlit: "Conlit", pirorock: "Pirorock",
 };
 
 /** Tabelele în care se poate adăuga un diametru, și grosimile listei. */
@@ -226,12 +231,12 @@ function tabeleGoluri(c: Ciorna, l: ListaGoluriFoc, poate: boolean): string {
 }
 
 /** Filele de sus: materialele, apoi tipul ofertei la cele care au câte o listă pe fiecare. */
-export function filePreturi(ales: Sistem | "conlit", dest: Destinatie, nesalvate: ReadonlySet<string>): string {
+export function filePreturi(ales: FilaPreturi, dest: Destinatie, nesalvate: ReadonlySet<string>): string {
   const punct = (are: boolean): string => (are ? ` <span class="hint">nesalvat</span>` : "");
-  const materiale = [...SISTEME_LISTE, "conlit" as const].map((s) => `<button type="button" class="fila" data-act="material"
+  const materiale = [...SISTEME_LISTE, "conlit" as const, "pirorock" as const].map((s) => `<button type="button" class="fila" data-act="material"
     data-material="${s}"${s === ales ? ` aria-current="page"` : ""}>${esc(NUME_LISTA[s])}${
       punct(DESTINATII.some((d) => nesalvate.has(`${s}|${d}`)))}</button>`).join("");
-  const tipuri = ales === "conlit" || ales === "goluri_foc" ? "" : `<div class="filtre" role="group" aria-label="Tipul ofertei">${
+  const tipuri = esteListaFoc(ales) || ales === "goluri_foc" ? "" : `<div class="filtre" role="group" aria-label="Tipul ofertei">${
     DESTINATII.map((d) => `<button type="button" class="filtru" data-act="tip" data-dest="${d}" aria-pressed="${d === dest}">${
       esc(TIP[d])}${punct(nesalvate.has(`${ales}|${d}`))}</button>`).join("")}</div>`;
   return `<nav class="file" aria-label="Materialul">${materiale}</nav>${tipuri}`;

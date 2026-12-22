@@ -1,10 +1,58 @@
 {
- "generat": "2026-12-21",
+ "generat": "2026-12-22",
  "surse": [
   "lista K-Flex ST de la Banda Tech, 24.06.2026",
   "evidența de achiziții RADOIA și ISORAD, facturile din 2025-01-01"
  ],
  "preturi": {
+  "conlit_ei120|placa|60|-": [
+   {
+    "furnizor": "MTM Izolatii",
+    "valoare": 225.425,
+    "moneda": "RON",
+    "data": "2026-08-12",
+    "sursa": "factura 270820 din 12.08.2026"
+   },
+   {
+    "furnizor": "Banda Tech",
+    "valoare": 216.524,
+    "moneda": "RON",
+    "data": "2026-08-10",
+    "sursa": "factura 202617748 din 10.08.2026",
+    "curs": 5.32
+   },
+   {
+    "furnizor": "Ravago Rom",
+    "valoare": 219.8345,
+    "moneda": "RON",
+    "data": "2026-07-08",
+    "sursa": "factura 105005960 din 08.07.2026"
+   }
+  ],
+  "conlit|placa|60|-": [
+   {
+    "furnizor": "MTM Izolatii",
+    "valoare": 156.8583,
+    "moneda": "RON",
+    "data": "2026-06-24",
+    "sursa": "factura 268715 din 24.06.2026"
+   },
+   {
+    "furnizor": "Banda Tech",
+    "valoare": 148.68,
+    "moneda": "RON",
+    "data": "2026-05-26",
+    "sursa": "factura 202617220 din 26.05.2026",
+    "curs": 5.31
+   },
+   {
+    "furnizor": "Ravago Rom",
+    "valoare": 129.1667,
+    "moneda": "RON",
+    "data": "2026-01-19",
+    "sursa": "factura 15006954 din 19.01.2026"
+   }
+  ],
   "elastomer|placa|10|-": [
    {
     "furnizor": "Banda Tech",
@@ -1393,6 +1441,40 @@
     "sursa": "lista K-Flex ST, 24.06.2026"
    }
   ],
+  "pirorock|placa|40|-": [
+   {
+    "furnizor": "Banda Tech",
+    "valoare": 35.046,
+    "moneda": "RON",
+    "data": "2026-08-19",
+    "sursa": "factura 202617824 din 19.08.2026",
+    "curs": 5.31
+   },
+   {
+    "furnizor": "MTM Izolatii",
+    "valoare": 41.9681,
+    "moneda": "RON",
+    "data": "2026-06-24",
+    "sursa": "factura 268715 din 24.06.2026"
+   },
+   {
+    "furnizor": "Ravago Rom",
+    "valoare": 31.94444,
+    "moneda": "RON",
+    "data": "2025-10-22",
+    "sursa": "factura 105002408 din 22.10.2025"
+   }
+  ],
+  "pirorock|placa|60|-": [
+   {
+    "furnizor": "Banda Tech",
+    "valoare": 51.1252,
+    "moneda": "RON",
+    "data": "2026-08-03",
+    "sursa": "factura 202617695 din 03.08.2026",
+    "curs": 5.32
+   }
+  ],
   "pvc|tabla|-|-": [
    {
     "furnizor": "Banda Tech",
@@ -1475,33 +1557,6 @@
     "moneda": "RON",
     "data": "2025-05-21",
     "sursa": "factura 250504380 din 21.05.2025"
-   }
-  ],
-  "vata_minerala|placa|40|-": [
-   {
-    "furnizor": "Banda Tech",
-    "valoare": 35.046,
-    "moneda": "RON",
-    "data": "2026-08-19",
-    "sursa": "factura 202617824 din 19.08.2026",
-    "curs": 5.31
-   },
-   {
-    "furnizor": "Ravago Rom",
-    "valoare": 31.94444,
-    "moneda": "RON",
-    "data": "2025-10-22",
-    "sursa": "factura 105002408 din 22.10.2025"
-   }
-  ],
-  "vata_minerala|placa|60|-": [
-   {
-    "furnizor": "Banda Tech",
-    "valoare": 51.1252,
-    "moneda": "RON",
-    "data": "2026-08-03",
-    "sursa": "factura 202617695 din 03.08.2026",
-    "curs": 5.32
    }
   ],
   "vata_minerala|saltea|100|-": [

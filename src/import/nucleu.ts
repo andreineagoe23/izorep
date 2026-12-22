@@ -22,6 +22,7 @@ import { bani, tarifeaza, tarifeazaPeMp } from "../pricing/engine.js";
 import { diametreDin, listaDe } from "../pricing/lists.js";
 import { grosimePropusa } from "../pricing/grosimi-uzuale.js";
 import { CONLIT_IMPLICIT, clasaEI, pretConlit, type ListaConlit } from "../pricing/conlit.js";
+import { PIROROCK_IMPLICIT, estePirorock, grosimePirorock, pretPirorock, type ListaPirorock } from "../pricing/pirorock.js";
 import { tarifeazaGolFoc } from "../pricing/goluri-foc.js";
 import {
   PozitieNetarifata,
@@ -79,6 +80,8 @@ export type Extractor = (linii: LinieSursa[], ctx: ContextExtragere) => Promise<
 export interface OptiuniNucleu {
   /** Lista Conlit a firmei (`src/pricing/conlit.ts`); lipsa = cea de pornire, EI60 = 48 €/m². */
   conlit?: ListaConlit;
+  /** Lista Pirorock (Techrock) a firmei (`src/pricing/pirorock.ts`); lipsa = cea de pornire, goala. */
+  pirorock?: ListaPirorock;
   /** Memoria de sabloane. CLI-ul da `stocPeDisc()`, ecranul `stocLocal()`. */
   stoc: StocSabloane;
   /** Maparile de coloane (L1), indexate pe amprenta de layout. Lipsa = fara L1. */
@@ -561,6 +564,27 @@ function tarifeazaProtectieFoc(
   }
   // Conlit fara grosime pe rand: 60 mm, pe orice clasa (firma, 23 noiembrie; noi, 30 noiembrie 2026).
   const grosime = grosimeProtectieFoc(text) ?? extras.grosime_mm ?? 60;
+  const { mpPeMl, od } = suprafataPeMetru(extras, text, grosime);
+  const unitar = bani(pe_mp * mpPeMl);
+  const n = `protectie la foc a tubulaturii EI${clasa}: ${pe_mp} €/m² din lista Conlit` +
+    `${conlit.implicita ? " de pornire (EI60 din Oferta 27.04.2026)" : ` din ${conlit.valabil}`}` +
+    (od ? `; pe ø${od}: ${mpPeMl} m²/ml` : mpPeMl !== 1 ? `; ${mpPeMl} m²/ml` : "");
+  return {
+    straturi: [{
+      sistem: "vata_minerala", grosime_mm: grosime, diametru_geometric: od, rand_lista: 0,
+      pret_unitar: pe_mp, multiplicator: mpPeMl, inclus: true,
+    }],
+    pret_unitar: unitar, multiplicator: mpPeMl, cantitate, total: bani(unitar * cantitate), moneda: "EUR",
+    note: [n], noteDeVerificat: [n], motiveDeVerificat: ["protectie_foc"],
+  };
+}
+
+/**
+ * Suprafata de tubulatura pe metru, pentru pretul pe m² al protectiei la foc:
+ * 1 cand randul e in m²; pe ml, din diametru sau din A × B (regula firmei).
+ * Aceeasi la Conlit si la Pirorock.
+ */
+function suprafataPeMetru(extras: LinieExtrasa, text: string, grosime: number): { mpPeMl: number; od: number } {
   let mpPeMl = 1;
   let od = 0;
   // Pe metru doar cand randul e chiar in metri si are diametru: o „inchidere de
@@ -575,9 +599,39 @@ function tarifeazaProtectieFoc(
     const r = mpPeMlRectangular(text, grosime);
     if (r) mpPeMl = r.mp;
   }
+  return { mpPeMl, od };
+}
+
+/**
+ * Protectia la foc cu placi Pirorock (Techrock), din lista Pirorock
+ * (`src/pricing/pirorock.ts`): pretul pe m² al GROSIMII placii × suprafata,
+ * ca la Conlit. Grosime cu pret in lista: „Gata” (`protectie_foc_pirorock`,
+ * dovedit). Lista goala pe grosimea aia: „Fara pret”, cu pretul de mana.
+ *
+ * Alta grosime decat 40 sau 60 mm: tot „Fara pret”, nu cea mai apropiata. Placa
+ * de 50 mm costa altceva decat cea de 60, iar pretul e oricum scris de firma de
+ * mana; o grosime apropiata „De verificat” ar fi un pret inventat de noi.
+ * Fara grosime scrisa: intrebare pentru client, ca la Conlit fara clasa.
+ */
+function tarifeazaPirorock(
+  extras: LinieExtrasa, cantitate: number, text: string, lista: ListaPirorock,
+): RezultatTarifare | { eroare: string; codEroare: CodNetarifare } {
+  const grosime = grosimePirorock(text) ?? extras.grosime_mm;
+  if (grosime === null) {
+    return { eroare: "Protecția la foc cu Pirorock fără grosimea plăcii: prețul Pirorock e pe grosime (40 sau 60 mm).", codEroare: "pirorock_fara_grosime" };
+  }
+  const pe_mp = pretPirorock(lista, grosime);
+  if (pe_mp === null) {
+    return {
+      eroare: grosime === 40 || grosime === 60
+        ? `Lista Pirorock n-are preț pentru ${grosime} mm: scrie-l în Setări › Liste de prețuri, sau pune prețul de mână.`
+        : `Lista Pirorock are prețuri doar pe 40 și 60 mm, iar rândul cere ${grosime} mm: pune prețul de mână.`,
+      codEroare: "pirorock_fara_pret",
+    };
+  }
+  const { mpPeMl, od } = suprafataPeMetru(extras, text, grosime);
   const unitar = bani(pe_mp * mpPeMl);
-  const n = `protectie la foc a tubulaturii EI${clasa}: ${pe_mp} €/m² din lista Conlit` +
-    `${conlit.implicita ? " de pornire (EI60 din Oferta 27.04.2026)" : ` din ${conlit.valabil}`}` +
+  const n = `protectie la foc cu placi Pirorock ${grosime} mm: ${pe_mp} €/m² din lista Pirorock din ${lista.valabil}` +
     (od ? `; pe ø${od}: ${mpPeMl} m²/ml` : mpPeMl !== 1 ? `; ${mpPeMl} m²/ml` : "");
   return {
     straturi: [{
@@ -585,7 +639,7 @@ function tarifeazaProtectieFoc(
       pret_unitar: pe_mp, multiplicator: mpPeMl, inclus: true,
     }],
     pret_unitar: unitar, multiplicator: mpPeMl, cantitate, total: bani(unitar * cantitate), moneda: "EUR",
-    note: [n], noteDeVerificat: [n], motiveDeVerificat: ["protectie_foc"],
+    note: [n], noteDeVerificat: [n], motiveDeVerificat: ["protectie_foc_pirorock"],
   };
 }
 
@@ -754,6 +808,8 @@ export function tarifeazaExtras(
   textLucrare: string | undefined = text,
   /** Lista Conlit a firmei (protectia la foc a tubulaturii); lipsa = cea de pornire. */
   conlit: ListaConlit = CONLIT_IMPLICIT,
+  /** Lista Pirorock a firmei (placile Techrock, pe grosime); lipsa = cea de pornire, goala. */
+  pirorock: ListaPirorock = PIROROCK_IMPLICIT,
 ): { pret?: RezultatTarifare | RezultatGolFoc; eroare?: string; codEroare?: CodNetarifare } {
   // Protectia la foc a tubulaturii: si cand modelul a citit-o „inchidere de
   // gol" (spitalul, „Protectie la foc EI 60 pentru tubulaturile ... torcret"),
@@ -762,7 +818,9 @@ export function tarifeazaExtras(
     && extras.gol_latime_mm !== null && extras.gol_inaltime_mm !== null;
   if (textLucrare !== undefined && extras.sistem !== null && !golCuDimensiuni && esteProtectieLaFocTubulatura(textLucrare)) {
     try {
-      const r = tarifeazaProtectieFoc(extras, cantitate, textLucrare, conlit);
+      const r = estePirorock(textLucrare)
+        ? tarifeazaPirorock(extras, cantitate, textLucrare, pirorock)
+        : tarifeazaProtectieFoc(extras, cantitate, textLucrare, conlit);
       return "eroare" in r ? r : { pret: r };
     } catch (e) {
       if (e instanceof DiametruNecunoscut) return { eroare: e.message, codEroare: "dn_necunoscut" };
@@ -965,7 +1023,7 @@ function ramanDupaReguli(
   stampileazaText(brute, caFaraModel);
   const gata = new Set(construiesteLinii(
     brute, caFaraModel, prag, o.destinatie ?? "rezidential", o.grosimiPropuse, o.descrieriSchimbate, o.preturiManuale,
-    undefined, o.conlit,
+    undefined, o.conlit, o.pirorock,
   ).filter((l) => l.pret && !l.necesitaValidare && l.eroare === undefined && l.extras.sistem !== null)
     .map((l) => l.bruta.index));
   return deLucrat.filter((l) => {
@@ -1243,6 +1301,7 @@ function construiesteLinii(
   preturiManuale?: ReadonlyMap<number, number>,
   necitite?: ReadonlySet<number>,
   conlit?: ListaConlit,
+  pirorock?: ListaPirorock,
 ): LinieProcesata[] {
   const linii: LinieProcesata[] = [];
   const deLaConducte = grosimiDeLaConducte(brute, rezolvate);
@@ -1385,7 +1444,7 @@ function construiesteLinii(
             ? { eroare: "Demontarea izolației: prețul se pune după beneficiar.", codEroare: "demontare" }
             : undefined;
     const t: ReturnType<typeof tarifeazaExtras> = deIntrebat
-      ?? tarifeazaExtras(deTarifat, b.cantitate ?? 1, destinatie, sursa === "om" ? undefined : b.text, b.text, conlit);
+      ?? tarifeazaExtras(deTarifat, b.cantitate ?? 1, destinatie, sursa === "om" ? undefined : b.text, b.text, conlit, pirorock);
     if (t.pret && conducta?.uzuala) {
       const n = `nicio conducta de acelasi diametru in lista (cea mai apropiata, ø${conducta.vecina}, are alta grosime): `
         + `grosime ${conducta.grosime} mm din tabelul de grosimi uzuale al firmei`;
@@ -1455,7 +1514,7 @@ function construiesteLinii(
         && (deTarifat.forma === "ml" || deTarifat.forma === "mp")) {
       const dinText = formaElementDinText(b.text);
       if (dinText) {
-        const alt = tarifeazaExtras({ ...deTarifat, forma: dinText }, b.cantitate ?? 1, destinatie, undefined, undefined, conlit);
+        const alt = tarifeazaExtras({ ...deTarifat, forma: dinText }, b.cantitate ?? 1, destinatie, undefined, undefined, conlit, pirorock);
         if (alt.pret?.pret_unitar !== t.pret.pret_unitar) {
           const n = `UM-ul "${b.um}" da ${t.pret.pret_unitar} €, dar textul spune "${dinText}", care `
             + (alt.pret ? `da ${alt.pret.pret_unitar} €` : "nu se poate tarifa") + "; s-a pastrat UM-ul";
@@ -1599,6 +1658,8 @@ export const MOTIVE_DOVEDITE: ReadonlySet<MotivVerificare> = new Set<MotivVerifi
   // Protectia la foc a tubulaturii din lista Conlit a firmei (30 noiembrie 2026, N7):
   // clasa fara pret in lista nu mai ajunge aici, iese „Fara pret”.
   "protectie_foc",
+  // La fel placile Pirorock (Techrock), din lista lor, pe grosime (22 decembrie 2026).
+  "protectie_foc_pirorock",
 ]);
 
 /** Pozitia cere ochi daca are macar un motiv nedovedit (sau o nota fara motiv). */
@@ -1765,7 +1826,7 @@ export async function proceseazaRegistru(foi: FoaieBruta[], o: OptiuniNucleu): P
   stampileazaText(brute, rezolvate);
   const linii = construiesteLinii(
     brute, rezolvate, prag, o.destinatie ?? "rezidential", o.grosimiPropuse, o.descrieriSchimbate, o.preturiManuale,
-    o.necitite, o.conlit,
+    o.necitite, o.conlit, o.pirorock,
   );
   o.laProgres?.({ faza: "tarifare", gata: linii.length, total: brute.length });
 
@@ -1893,7 +1954,7 @@ export function reevalueaza(rez: Rezultat, o: OptiuniNucleu): void {
   stampileazaText(brute, rezolvate);
   rez.rezolvate = rezolvate;
   rez.linii = construiesteLinii(
-    brute, rezolvate, prag, o.destinatie ?? "rezidential", o.grosimiPropuse, schimbate, o.preturiManuale, necitite, o.conlit,
+    brute, rezolvate, prag, o.destinatie ?? "rezidential", o.grosimiPropuse, schimbate, o.preturiManuale, necitite, o.conlit, o.pirorock,
   );
   rez.statistici = {
     ...statisticiDeterministe(rez.foi, foiMapate, brute, rez.linii),

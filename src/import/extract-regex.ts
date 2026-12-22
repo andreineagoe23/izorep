@@ -425,7 +425,8 @@ function capatulDeSus(text: string, g: number): number | null {
 const RE_TUBULATURA = /tubulatur|\bduct\b|luftleit|kanal\b|entrauchung/i;
 // „desfumare”, „Conlit”, „Techrock”: Sun Plaza (demo-ul din 16 noiembrie 2026), „Tubulatura
 // rectangulara desfumare, - Conlit 60 min”: tubulatura de desfumare protejată cu Conlit.
-const RE_CLASA_FOC = /\bEI\s?\d{2,3}\b|\bE\d{3}\b|fire[- ]?resist|rezistent\w*\s+la\s+foc|izolare\s+(?:termica\s+)?la\s+foc|brandschutz|desfum|smoke\s+extract|conlit|techrock/i;
+// „Pirorock” / „Pyrorock”: numele comercial al placilor Techrock (Adrian, 22 decembrie 2026).
+const RE_CLASA_FOC = /\bEI\s?\d{2,3}\b|\bE\d{3}\b|fire[- ]?resist|rezistent\w*\s+la\s+foc|izolare\s+(?:termica\s+)?la\s+foc|brandschutz|desfum|smoke\s+extract|conlit|techrock|p[iy]rorock/i;
 
 export function esteProtectieLaFocTubulatura(text: string): boolean {
   return RE_TUBULATURA.test(text) && RE_CLASA_FOC.test(text);
@@ -441,7 +442,7 @@ export function esteProtectieLaFocTubulatura(text: string): boolean {
  * si disparea din import fara urma; cu model, iesea „inchidere de gol, lipsesc
  * dimensiunile".
  */
-const RE_PROTECTIE_FOC = /torcret|parafoc|conlit|techrock|protec[țt]i[ae]\s+la\s+foc|protejat\w*\s+(?:la\s+foc|cu\s+torcret)/i;
+const RE_PROTECTIE_FOC = /torcret|parafoc|conlit|techrock|p[iy]rorock|protec[țt]i[ae]\s+la\s+foc|protejat\w*\s+(?:la\s+foc|cu\s+torcret)/i;
 
 /** Grosimea protectiei la foc: „Parafoc 20 mm", „torcret 25 mm". */
 const RE_GROSIME_PROTECTIE = /(?:parafoc|torcret)\D{0,12}?(\d{2,3})\s*mm/i;

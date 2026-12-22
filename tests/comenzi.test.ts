@@ -38,7 +38,8 @@ describe("denumirile furnizorilor, din evidența firmei", () => {
     ["ARMAFLEX ACE PLACA 19-99/E", "elastomer", "placa", 19, null, "Armaflex"],
     ["LM ECO ALU M 50X1000X5000", "vata_minerala", "saltea", 50, null, "LM Eco"],
     ["LAROCK 32 KG/M³ ALS 030/08000/1000 1 ST/ROL", "vata_minerala", "saltea", 30, null, "Rockwool"],
-    ["TECHROCK 80 ALS 040/01000/0600 10PAC/PAL", "vata_minerala", "placa", 40, null, "Rockwool"],
+    // Din 22 decembrie 2026 Techrock e Pirorock, nu vata minerala (Adrian; `tests/placi-foc.test.ts`).
+    ["TECHROCK 80 ALS 040/01000/0600 10PAC/PAL", "pirorock", "placa", 40, null, "Rockwool"],
     ["TABLA AL. 0,8*1000", "tabla", "tabla", 0.8, null, undefined],
     ["BANDA ALUMINIU 0.8X1000 MM EN AW 1050 H24", "tabla", "tabla", 0.8, null, undefined],
     ["TABLA INOX 0.4 X 1000 X 2000", "tabla_inox", "tabla", 0.4, null, undefined],

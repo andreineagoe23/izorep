@@ -123,7 +123,8 @@ describe("necesarul de materiale", () => {
     ]);
     const forme = necesarDinLinii(l, FARA).materiale.filter((m) => m.sistem !== "tabla")
       .map((m) => `${m.sistem} ${m.grosime_mm} ${m.categorie}`);
-    expect(forme).toEqual(["elastomer 19 placa", "vata_minerala 50 saltea", "vata_minerala 60 placa"]);
+    // Din 22 decembrie 2026 placa de foc e Conlit pe clasa randului, nu vata minerala (Adrian; `placi-foc.ts`).
+    expect(forme).toEqual(["elastomer 19 placa", "vata_minerala 50 saltea", "conlit_ei60 60 placa"]);
   });
 
   it("tub peste prag pe un diametru ales (TRANSAVIA: cochilii ø116–ø168), restul saltea", async () => {

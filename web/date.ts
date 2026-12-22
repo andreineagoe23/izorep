@@ -26,6 +26,7 @@ import type { Eu, Stare, DateComune, CererePeFir, Mutare, RezultatMutare, Oferta
 import type { RandJurnal } from "../src/server/jurnal.js";
 import type { Eveniment } from "../src/server/evenimente.js";
 import { CONLIT_IMPLICIT, type ListaConlit } from "../src/pricing/conlit.js";
+import { PIROROCK_IMPLICIT, type ListaPirorock } from "../src/pricing/pirorock.js";
 import { instaleazaCatalog, type Destinatie } from "../src/pricing/lists.js";
 import {
   catalogDin, listeDePornire, type ListaDeScris, type ListaFirma, type ListeFirma, type VersiuneVeche,
@@ -424,6 +425,18 @@ export async function citesteConlit(): Promise<ListaConlit> {
 export async function scrieConlit(l: ListaConlit): Promise<string | null> {
   if (mod !== "server") return "Lista Conlit se schimbă doar în aplicația de pe server, nu pe linkul demo.";
   try { await api("/api/liste/conlit", "PUT", l); return null; } catch (e) { return e instanceof Error ? e.message : String(e); }
+}
+
+/** Lista Pirorock (plăcile Techrock, pe grosime): ca lista Conlit. Pornește goală. */
+export async function citestePirorock(): Promise<ListaPirorock> {
+  if (mod !== "server") return PIROROCK_IMPLICIT;
+  try { return await api<ListaPirorock>("/api/liste/pirorock"); } catch { return PIROROCK_IMPLICIT; }
+}
+
+/** Prețuri noi pe lista Pirorock: versiune nouă pe server. Întoarce motivul refuzului, sau null. */
+export async function scriePirorock(l: ListaPirorock): Promise<string | null> {
+  if (mod !== "server") return "Lista Pirorock se schimbă doar în aplicația de pe server, nu pe linkul demo.";
+  try { await api("/api/liste/pirorock", "PUT", l); return null; } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
 
 /** O lucrare în plus față de ofertă, la sfârșitul planului (N11). Întoarce numărul ei, sau motivul. */

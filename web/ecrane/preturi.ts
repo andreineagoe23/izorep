@@ -8,13 +8,16 @@ import { esc, type Ecran } from "./tip.js";
 import { DESTINATII, type Destinatie } from "../../src/pricing/lists.js";
 import { esteGoluri, type ListaDeScris, type ListaFirma, type VersiuneVeche } from "../../src/pricing/liste-firma.js";
 import type { Sistem } from "../../src/pricing/types.js";
-import { valideazaConlit, type ListaConlit } from "../../src/pricing/conlit.js";
-import { cardConlit, type StareCardConlit } from "../conlit-vizual.js";
+import { valideazaConlit, type ListaPeMp } from "../../src/pricing/conlit.js";
+import { valideazaPirorock } from "../../src/pricing/pirorock.js";
+import { CARD_CONLIT, CARD_PIROROCK, cardListaFoc, type DefinitieCard, type StareCardLista } from "../conlit-vizual.js";
 import {
-  adaugaRand, cardLista, ciornaDin, ciornaNoua, eNesalvata, filePreturi, listaDinCiorna, panouFaraLista, scrieInCiorna,
-  type Ciorna, type Tabel,
+  adaugaRand, cardLista, ciornaDin, ciornaNoua, eNesalvata, esteListaFoc, filePreturi, listaDinCiorna, panouFaraLista, scrieInCiorna,
+  type Ciorna, type FilaPreturi, type Tabel,
 } from "../liste-vizual.js";
-import { citesteConlit, listeFirmei, modDate, scrieConlit, scrieLista, versiuniLista } from "../date.js";
+import {
+  citesteConlit, citestePirorock, listeFirmei, modDate, scrieConlit, scriePirorock, scrieLista, versiuniLista,
+} from "../date.js";
 import { legaCelule, numarScris } from "../celula.js";
 import { inlocuiesteSchimbat } from "../inlocuire.js";
 
@@ -23,7 +26,7 @@ import { inlocuiesteSchimbat } from "../inlocuire.js";
  * redesenează pagina, iar trecerea pe alt material sau pe altă filă din Setări
  * nu are voie să piardă prețurile scrise și nesalvate.
  */
-let ales: Sistem | "conlit" = "elastomer";
+let ales: FilaPreturi = "elastomer";
 let dest: Destinatie = "rezidential";
 const ciorne = new Map<string, Ciorna>();
 let pazit = false;
@@ -43,10 +46,11 @@ export const ecran: Ecran = {
   subtitlu: "Prețurile firmei, pe material și pe tip de ofertă. Scrii direct în tabel, apoi salvezi lista.",
   render(root) {
     pazesteCiornele();
-    root.innerHTML = `<div class="imp liste-pagina"><div id="liste-file"></div><div id="liste-corp"></div><div id="conlit"></div></div>`;
+    root.innerHTML = `<div class="imp liste-pagina"><div id="liste-file"></div><div id="liste-corp"></div><div id="conlit"></div><div id="pirorock"></div></div>`;
     const file = root.querySelector<HTMLElement>("#liste-file")!;
     const corp = root.querySelector<HTMLElement>("#liste-corp")!;
     const conlit = root.querySelector<HTMLElement>("#conlit")!;
+    const pirorock = root.querySelector<HTMLElement>("#pirorock")!;
     const poate = modDate() === "server";
     let eroare = "";
     let info = "";
@@ -75,8 +79,9 @@ export const ecran: Ecran = {
       desenari++;
       inlocuiesteSchimbat(file, filePreturi(ales, dest, new Set([...ciorne].filter(([, c]) => eNesalvata(c)).map(([k]) => k))));
       conlit.hidden = ales !== "conlit";
-      corp.hidden = ales === "conlit";
-      if (ales === "conlit") return;
+      pirorock.hidden = ales !== "pirorock";
+      corp.hidden = esteListaFoc(ales);
+      if (esteListaFoc(ales)) return;
       const c = ciorna();
       inlocuiesteSchimbat(corp, c
         ? cardLista({ sistem: ales, dest: tip(), lista: activa(), ciorna: c, poate, salveaza, eroare, info, versiuni })
@@ -92,7 +97,7 @@ export const ecran: Ecran = {
     };
 
     const aduVersiunile = async (): Promise<void> => {
-      if (ales === "conlit") return;
+      if (esteListaFoc(ales)) return;
       const k = cheie();
       const asteptate = versiuni = null;
       deseneaza();
@@ -110,7 +115,7 @@ export const ecran: Ecran = {
     };
 
     const trimite = async (x: ListaDeScris, bine: string): Promise<void> => {
-      if (ales === "conlit" || salveaza) return;
+      if (esteListaFoc(ales) || salveaza) return;
       const k = cheie();
       const c = ciorne.get(k);
       curata();
@@ -165,9 +170,9 @@ export const ecran: Ecran = {
 
     root.querySelector(".liste-pagina")!.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-act]");
-      if (!b || conlit.contains(b)) return;
+      if (!b || conlit.contains(b) || pirorock.contains(b)) return;
       switch (b.dataset["act"]) {
-        case "material": ales = b.dataset["material"] as Sistem | "conlit"; curata(); break;
+        case "material": ales = b.dataset["material"] as FilaPreturi; curata(); break;
         case "tip": dest = b.dataset["dest"] as Destinatie; curata(); break;
         case "lista-noua": {
           const sursa = activa(`${ales}|${b.dataset["din"]}`)?.continut;
@@ -187,7 +192,7 @@ export const ecran: Ecran = {
           return;
         case "salveaza": {
           const c = ciorne.get(cheie());
-          if (!c || ales === "conlit") return;
+          if (!c || esteListaFoc(ales)) return;
           const r = listaDinCiorna(c, ales, tip());
           if ("problema" in r) { arataEroarea(r.problema); return; }
           void trimite({ id: c.id, baza: c.baza, continut: r.lista }, "Lista e salvată. Cererile noi și cele redeschise o folosesc.");
@@ -199,40 +204,46 @@ export const ecran: Ecran = {
     });
 
     deseneaza();
-    void montezaConlit(conlit);
+    void montezaListaFoc(conlit, CARD_CONLIT, citesteConlit, scrieConlit, valideazaConlit);
+    void montezaListaFoc(pirorock, CARD_PIROROCK, citestePirorock, scriePirorock, valideazaPirorock);
   },
 };
 
 /**
- * Lista Conlit (Etapa 2, N7): se citește de pe server, se schimbă pe loc. O
+ * Listele de protecție la foc (Conlit pe clasă, Etapa 2, N7; Pirorock pe
+ * grosime, 22 decembrie 2026): se citesc de pe server, se schimbă pe loc. O
  * schimbare e o versiune nouă (ofertele salvate rămân cu prețurile lor).
  */
-async function montezaConlit(loc: HTMLElement): Promise<void> {
-  const st: StareCardConlit = { lista: await citesteConlit(), editare: false, poateSchimba: modDate() === "server" };
-  const deseneaza = (): void => { loc.innerHTML = cardConlit(st); };
+async function montezaListaFoc<K extends string>(
+  loc: HTMLElement, d: DefinitieCard<K>, citeste: () => Promise<ListaPeMp<K>>,
+  scrie: (l: ListaPeMp<K>) => Promise<string | null>, valideaza: (x: unknown) => string | null,
+): Promise<void> {
+  const st: StareCardLista<K> = { lista: await citeste(), editare: false, poateSchimba: modDate() === "server" };
+  const deseneaza = (): void => { loc.innerHTML = cardListaFoc(d, st); };
   loc.addEventListener("click", (e) => {
     const act = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-act]")?.dataset["act"];
-    if (act === "conlit-schimba") { st.editare = true; delete st.eroare; delete st.info; deseneaza(); loc.querySelector<HTMLInputElement>("input")?.focus(); }
-    if (act === "conlit-renunta") { st.editare = false; delete st.eroare; deseneaza(); }
+    if (act === `${d.id}-schimba`) { st.editare = true; delete st.eroare; delete st.info; deseneaza(); loc.querySelector<HTMLInputElement>("input")?.focus(); }
+    if (act === `${d.id}-renunta`) { st.editare = false; delete st.eroare; deseneaza(); }
   });
   loc.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target as HTMLFormElement);
-    const pret = (c: string): number | null => {
-      const t = String(f.get(`ei${c}`) ?? "").trim();
+    const pret = (c: K): number | null => {
+      const t = String(f.get(`${d.camp}${c}`) ?? "").trim();
       return t === "" ? null : numarScris(t) ?? NaN;
     };
-    const noua: ListaConlit = { valabil: String(f.get("valabil") ?? ""), pe_mp: { 60: pret("60"), 120: pret("120"), 180: pret("180") } };
+    const pe_mp = Object.fromEntries(d.trepte.map((c) => [c, pret(c)])) as Record<K, number | null>;
+    const noua: ListaPeMp<K> = { valabil: String(f.get("valabil") ?? ""), pe_mp };
     // La refuz se schimbă doar mesajul: ce a scris omul rămâne în casete.
     const arataEroarea = (m: string): void => {
       loc.querySelector('[role="alert"]')?.remove();
       loc.querySelector(".imp-formular-butoane")?.insertAdjacentHTML("beforebegin", `<p class="alerta" role="alert">${esc(m)}</p>`);
     };
-    const problema = valideazaConlit(noua);
+    const problema = valideaza(noua);
     if (problema) { arataEroarea(problema); return; }
-    const refuz = await scrieConlit(noua);
+    const refuz = await scrie(noua);
     if (refuz) { arataEroarea(refuz); return; }
-    st.lista = await citesteConlit();
+    st.lista = await citeste();
     st.editare = false;
     delete st.eroare;
     st.info = "Prețurile sunt salvate. Cererile deschise de acum le folosesc.";

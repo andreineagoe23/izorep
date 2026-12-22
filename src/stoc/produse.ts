@@ -11,6 +11,8 @@
  *   ARMAFLEX ACE PLACA 25 MM          placa de elastomer, 25 mm
  *   LM ECO ALU M 50X1000X5000         saltea de vata lamelara, 50 mm, rola de 5 m²
  *   TABLA AL. 0,8*1000 (KG)           tabla de aluminiu, 0,8 mm, la kg
+ *   CONLIT PLUS 120 ALS 60mm          placa Conlit EI120, 60 mm (`placi-foc.ts`)
+ *   TECHROCK 80 ALS 040/01000/0600    placa Pirorock (Techrock), 40 mm
  *
  * La cochilii ø e al tevii, scris cum il vinde producatorul (116 pentru DN100):
  * se trece pe randul cel mai apropiat din lista de vata, ca articolul sa fie
@@ -20,6 +22,7 @@
  */
 import { diametreDin, lista } from "../pricing/lists.js";
 import { KG_PE_MP_PE_MM, type Categorie } from "./necesar.js";
+import { numePlacaFoc, sistemConlit, SISTEM_PIROROCK } from "./placi-foc.js";
 import { denumireAccesoriu, esteAccesoriu, formaArticol, type Articol } from "./registru.js";
 
 export interface ArticolCitit {
@@ -75,8 +78,17 @@ export function articolDinDenumire(denumire: string): ArticolCitit | null {
     const g = t.match(/ALS\s+0?(\d{2,3})\//) ?? t.match(/(\d{2,3})\s*MM/) ?? t.match(/X(\d{2,3})$/);
     if (g) return cu({ sistem: "vata_minerala", forma: "saltea", grosime_mm: nr(g[1]!), rand: null });
   }
-  if (/CONLIT|TECHROCK|PROROX\s+SL/.test(t)) {
-    const g = t.match(/ALS\s+0?(\d{2,3})\//) ?? t.match(/ALU\s*\d+\s+(\d{2,3})\//) ?? t.match(/(\d{2,3})\s*MM/);
+  // Placile de foc, separate de vata (`placi-foc.ts`). Adezivul Conlit („ADEZIV CONLIT”, „CONLIT GLUE”) e accesoriu.
+  if (/CONLIT/.test(t) && !/ADEZIV|GLUE|LIPICI/.test(t)) {
+    const c = conlitDin(t);
+    if (c) return cu({ sistem: sistemConlit(c.clasa), forma: "placa", grosime_mm: c.grosime, rand: null });
+  }
+  if (/TECHROCK|P[IY]ROROCK/.test(t) && !/ADEZIV|GLUE|LIPICI/.test(t)) {
+    const g = grosimePlaca(t);
+    if (g !== null) return cu({ sistem: SISTEM_PIROROCK, forma: "placa", grosime_mm: g, rand: null });
+  }
+  if (/PROROX\s+SL/.test(t)) {
+    const g = t.match(/ALS\s+0?(\d{2,3})\//) ?? t.match(/(\d{2,3})\s*MM/);
     if (g) return cu({ sistem: "vata_minerala", forma: "placa", grosime_mm: nr(g[1]!), rand: null });
   }
   if ((m = t.match(/(?:TABLA\s+AL\.?(?:\s+STUCCO)?|BANDA\s+ALUMINIU)\D*?(\d[.,]\d{1,2})\s*(?:\*|X)/))) {
@@ -88,6 +100,50 @@ export function articolDinDenumire(denumire: string): ArticolCitit | null {
   // Jacheta de PVC („Folie PVC 350 MY”, Banda Tech, pe m²): lista de vânzare n-are grosimi, deci nici articolul (C-12).
   if (/^FOLIE\s+PVC\b/.test(t)) return { sistem: "pvc", forma: "tabla", grosime_mm: null, rand: null };
   return null;
+}
+
+/**
+ * Grosimea unei placi, in mm: „60mm”, „40 MM”, „gros 4 cm”, sau numarul sub
+ * 200 din dimensiuni („040/01000/0600” → 40, „2000*1000*60” → 60; lungimea si
+ * latimea sunt de la 600 in sus). Null cand nu se poate citi una singura.
+ */
+function grosimePlaca(t: string): number | null {
+  const mm = t.match(/(?<![\d.,])(\d{2,3})\s*MM\b/);
+  if (mm) return nr(mm[1]!);
+  const cm = t.match(/GROS\.?\s*(\d{1,2}(?:[.,]\d)?)\s*CM\b/);
+  if (cm) return Math.round(nr(cm[1]!) * 10);
+  const d = t.match(/(?<![\d.,])(\d{2,5})\s*[*\/X]\s*(\d{2,5})\s*[*\/X]\s*(\d{2,5})(?![\d])/);
+  if (!d) return null;
+  const mici = [d[1]!, d[2]!, d[3]!].map(Number).filter((n) => n > 0 && n < 200);
+  return mici.length === 1 ? mici[0]! : null;
+}
+
+/**
+ * Clasa si grosimea unei placi Conlit de pe factura. Clasa se ia doar unde e
+ * scrisa ca atare:
+ *
+ *   „Rockwool CONLIT PLUS 120 ALS 60mm”   numarul din fata lui ALS: EI120, 60 mm
+ *   „CONLIT PLUS ALU120 60/1200/1000”     numarul lipit de ALU, apoi dimensiunile: EI120, 60 mm
+ *   „… EI 60 …”                           scris EI
+ *   „CONLIT PLUS ALU 120*1200*1000”       EI120, 60 mm (mai jos)
+ *   „CONLIT PLUS ALU 60/1200/1000”        clasa nescrisa, 60 mm (60 e grosimea)
+ *   „ROCKWOOL placi Conlit 2000*1000*50”  clasa nescrisa, 50 mm
+ *
+ * „ALU 120*1200*1000” (Ravago, Isopartner, 2024) are un singur numar mic, pe
+ * locul grosimii. Il citim drept clasa: firma n-a cumparat niciodata Conlit
+ * mai gros de 60 mm, iar pretul (169–178 lei/m² in 2024, fata de 124 la „ALU
+ * 60*1200*1000” in aceeasi luna) e raportul EI120 / EI60 din 2026 (210 / 144).
+ * Grosimea e atunci 60 mm, ca a lui „ALU120 60/1200/1000”. La „ALU 60*…” 60 nu
+ * se poate deosebi de grosime: clasa ramane nescrisa, de ales de om.
+ */
+function conlitDin(t: string): { clasa: string | null; grosime: number } | null {
+  const ei = t.match(/\bEI\s*-?\s*(\d{2,3})(?!\d)/)?.[1];
+  const inainteDeAls = t.match(/CONLIT\s+(?:PLUS\s+)?(?:ALU\s*)?(\d{2,3})\s*ALS\b/)?.[1];
+  const lipitDeAlu = t.match(/ALU\s*(\d{2,3})\s+\d{2,3}\s*[*\/X]/)?.[1];
+  const peLoculGrosimii = t.match(/ALU\s*(120|180)\s*[*\/X]\s*\d{3,4}\s*[*\/X]\s*\d{3,4}/)?.[1];
+  const clasa = ei ?? inainteDeAls ?? lipitDeAlu ?? peLoculGrosimii ?? null;
+  const g = peLoculGrosimii && !ei && !inainteDeAls && !lipitDeAlu ? 60 : grosimePlaca(t);
+  return g !== null ? { clasa, grosime: g } : null;
 }
 
 const ROTUND = (n: number): string => n.toLocaleString("ro-RO", { maximumFractionDigits: 2 });
@@ -108,6 +164,9 @@ export function denumireComanda(
     const ce = a.sistem === "vata_minerala" ? "Cochilii caserate" : "Tuburi elastomer";
     return `${ce} Ø${a.rand} x ${g} mm${brand}`;
   }
+  // „Conlit EI60 60 mm (Rockwool)”, „Pirorock (Techrock) 40 mm”.
+  const foc = numePlacaFoc(a.sistem, a.grosime_mm);
+  if (foc) return `${foc}${brand}`;
   if (a.sistem === "vata_minerala") {
     return `${forma === "saltea" ? "Saltea vată minerală lamelară caserată Al" : "Placă vată minerală"} ${g} mm${brand}`;
   }

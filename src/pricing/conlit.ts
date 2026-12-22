@@ -21,14 +21,21 @@ export const CLASE_EI = ["60", "120", "180"] as const;
 export const SISTEM_CONLIT = "protectie_foc";
 export type ClasaEI = (typeof CLASE_EI)[number];
 
-export interface ListaConlit {
+/**
+ * O lista de protectie la foc pe m², pe trepte: clasa EI la Conlit, grosimea
+ * placii la Pirorock (`pirorock.ts`). Aceeasi forma, acelasi drum prin server
+ * si prin Setari, ca un card sa le tina pe amandoua.
+ */
+export interface ListaPeMp<K extends string> {
   /** De la ce zi se aplică, `YYYY-MM-DD`. */
   valabil: string;
-  /** €/m² fără TVA, pe clasă; null = firma n-a dat încă prețul. */
-  pe_mp: Record<ClasaEI, number | null>;
+  /** €/m² fără TVA, pe treaptă; null = firma n-a dat încă prețul. */
+  pe_mp: Record<K, number | null>;
   /** Lista de pornire, nescrisă încă de firmă. */
   implicita?: true;
 }
+
+export type ListaConlit = ListaPeMp<ClasaEI>;
 
 export const CONLIT_IMPLICIT: ListaConlit = {
   valabil: "2026-04-27",
@@ -48,7 +55,7 @@ export function clasaEI(text: string): string | null {
   const ei = /\bE(?:I|\d{3})\s?-?\s?(\d{2,3})(?!\d)/i.exec(text)?.[1];
   if (ei) return ei;
   // „Conlit 60 min”, „Techrock 120 min” (Sun Plaza): durata scrisă lângă material.
-  return /(?:conlit|techrock)\D{0,20}?\b(30|60|90|120|180|240)\s?min/i.exec(text)?.[1] ?? null;
+  return /(?:conlit|techrock|p[iy]rorock)\D{0,20}?\b(30|60|90|120|180|240)\s?min/i.exec(text)?.[1] ?? null;
 }
 
 /** Prețul pe m² al clasei din listă; null când lista n-o are (sau n-are preț pe ea). */
@@ -56,21 +63,31 @@ export function pretConlit(lista: ListaConlit, clasa: string): number | null {
   return (CLASE_EI as readonly string[]).includes(clasa) ? lista.pe_mp[clasa as ClasaEI] : null;
 }
 
-/** De ce nu e bună o listă scrisă de om; null = e bună. */
-export function valideazaConlit(x: unknown): string | null {
+/**
+ * De ce nu e buna o lista pe m² scrisa de om; null = e buna. `eticheta` spune
+ * treapta in cuvinte („EI60”, „40 mm”), `treapta` ce lipseste in mesajul final.
+ */
+export function valideazaPeMp<K extends string>(
+  x: unknown, trepte: readonly K[], eticheta: (k: K) => string, treapta: string,
+): string | null {
   if (!x || typeof x !== "object") return "Lista nu e scrisă.";
-  const l = x as Partial<ListaConlit>;
+  const l = x as Partial<ListaPeMp<K>>;
   if (typeof l.valabil !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(l.valabil) || Number.isNaN(Date.parse(l.valabil))) {
     return "Scrie data de la care se aplică prețurile.";
   }
   if (!l.pe_mp || typeof l.pe_mp !== "object") return "Lista n-are prețuri.";
-  for (const c of CLASE_EI) {
+  for (const c of trepte) {
     const v = (l.pe_mp as Record<string, unknown>)[c];
     if (v === null) continue;
     if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 10_000) {
-      return `Prețul la EI${c} trebuie să fie un număr mai mare ca 0, sau gol.`;
+      return `Prețul la ${eticheta(c)} trebuie să fie un număr mai mare ca 0, sau gol.`;
     }
   }
-  if (CLASE_EI.every((c) => l.pe_mp![c] === null)) return "Scrie prețul măcar la o clasă.";
+  if (trepte.every((c) => l.pe_mp![c] === null)) return `Scrie prețul măcar la o ${treapta}.`;
   return null;
+}
+
+/** De ce nu e bună o listă Conlit scrisă de om; null = e bună. */
+export function valideazaConlit(x: unknown): string | null {
+  return valideazaPeMp(x, CLASE_EI, (c) => `EI${c}`, "clasă");
 }

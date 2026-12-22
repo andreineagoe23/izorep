@@ -145,6 +145,11 @@ function propozitie(l: LinieProcesata, m: CodMotiv): Explicatie {
       return { text: `Tabla n-are grosimea obișnuită aici: am luat ${mm(jacheta?.grosime_mm)}.`, camp: "prot" };
     case "protectie_foc":
       return { text: `Prețul e din lista Conlit, pe clasa scrisă pe rând: ${pret}.`, camp: "pret" };
+    case "protectie_foc_pirorock": {
+      // Grosimea placii e a stratului tarifat: pe rand poate fi doar in text („Techrock 40 mm”).
+      const g = l.pret && "straturi" in l.pret ? l.pret.straturi[0]?.grosime_mm ?? e.grosime_mm : e.grosime_mm;
+      return { text: `Prețul e din lista Pirorock, pe grosimea plăcii (${mm(g)}): ${pret}.`, camp: "pret" };
+    }
     case "doar_izolatia":
       return { text: `E livrarea țevii cu izolația: am pus doar izolația, ${pret}.`, camp: "pret" };
     case "peste_lista":

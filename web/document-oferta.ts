@@ -312,7 +312,8 @@ export function specificatie(l: LinieProcesata, doarCeLipseste = false): string 
   if (denumireScrisa(l)) return null;
   // Protecția la foc a tubulaturii are prețul ei pe m² (48 €), nu straturi de
   // izolație: stratul din rezultat e doar purtătorul prețului.
-  if (l.pret?.motiveDeVerificat?.includes("protectie_foc")) return null;
+  // La fel placile Pirorock, pe grosime.
+  if (l.pret?.motiveDeVerificat?.some((m) => m === "protectie_foc" || m === "protectie_foc_pirorock")) return null;
   const straturi: { sistem: Sistem; grosime: number | null }[] = l.pret && "straturi" in l.pret
     ? l.pret.straturi.map((s) => ({ sistem: s.sistem, grosime: s.grosime_mm }))
     : [{ sistem: e.sistem, grosime: e.grosime_mm }, ...e.straturi_extra.map((s) => ({ sistem: s.sistem, grosime: s.grosime_mm }))];

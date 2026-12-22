@@ -75,6 +75,8 @@ export const ETICHETE_BLOCAJ: Record<CodBlocaj, { eticheta: string; intrebare?: 
   demontare: { eticheta: "demontarea izolației: preț după beneficiar" },
   protectie_foc_fara_clasa: { eticheta: "protecție la foc a tubulaturii fără clasa EI (EI60, EI120, EI180)" },
   protectie_foc_fara_pret: { eticheta: "protecție la foc: lista Conlit n-are preț pe clasa cerută (Setări › Liste de prețuri)" },
+  pirorock_fara_grosime: { eticheta: "protecție la foc cu Pirorock fără grosimea plăcii (40 sau 60 mm)" },
+  pirorock_fara_pret: { eticheta: "protecție la foc: lista Pirorock n-are preț pe grosimea cerută (Setări › Liste de prețuri)" },
   fara_pret_pe_mp: { eticheta: "nu există preț pe mp pentru grosimea cerută" },
   gol_fara_dimensiuni: { eticheta: "închidere de gol fără dimensiunile golului" },
   gol_dimensiuni_invalide: { eticheta: "dimensiunile golului nu sunt pozitive" },

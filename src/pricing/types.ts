@@ -161,6 +161,8 @@ export type MotivVerificare =
   | "grosime_interval"
   /** Protectia la foc a tubulaturii: pretul pe m² din lista Conlit a firmei (dovedit din 30 noiembrie 2026). */
   | "protectie_foc"
+  /** Protectia la foc cu placi Pirorock (Techrock): pretul pe m² al grosimii, din lista Pirorock a firmei (22 decembrie 2026). */
+  | "protectie_foc_pirorock"
   /** Livrarea tevii cu izolatia inclusa: s-a tarifat doar izolatia. */
   | "doar_izolatia"
   /** Echipament: pret din suprafata lui, cu factorul din Oferta 284. */
@@ -228,7 +230,10 @@ export type CodNetarifare =
   | "demontare"                // demontarea izolatiei vechi: pret dupa beneficiar
   /* --- protectia la foc a tubulaturii, lista Conlit (30 noiembrie 2026) --- */
   | "protectie_foc_fara_clasa" // randul nu scrie clasa EI: de intrebat clientul
-  | "protectie_foc_fara_pret"; // lista n-are pret pe clasa scrisa: pretul de mana
+  | "protectie_foc_fara_pret"  // lista n-are pret pe clasa scrisa: pretul de mana
+  /* --- protectia la foc cu placi Pirorock (Techrock), pe grosime (22 decembrie 2026) --- */
+  | "pirorock_fara_grosime"    // randul nu scrie grosimea placii: de intrebat clientul
+  | "pirorock_fara_pret";      // lista n-are pret pe grosimea scrisa (sau grosimea nu e 40 / 60): pretul de mana
 
 export class PozitieNetarifata extends Error {
   constructor(

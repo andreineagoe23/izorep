@@ -15,6 +15,7 @@ import type { Baza } from "../db/client.js";
 import { comanda } from "../db/schema.js";
 import { ACCESORIU, articolAccesoriu, articolDin, UM_ACCESORII, type Articol, type UmAccesoriu } from "../stoc/registru.js";
 import { receptieDinFactura, valideazaFactura, type FacturaDirecta } from "../stoc/factura-directa.js";
+import { estePlacaFoc } from "../stoc/placi-foc.js";
 import type { Context } from "./contract.js";
 import { ataseazaDocument, puneComanda, receptioneaza, Refuz, santierInchis, stareDepozit, trimiteComanda } from "./repo.js";
 
@@ -29,7 +30,9 @@ const PretZ = z.object({ valoare: z.number().finite().nonnegative().max(1e9), mo
  * (lista de produse a firmei) din denumire si unitatea de pe factura.
  */
 const ArticolZ = z.object({
-  sistem: z.enum(["elastomer", "vata_minerala", "tabla", "tabla_inox", "pvc", ACCESORIU]),
+  // Placile de foc (Conlit pe clasa, Pirorock) au sistemul lor, nu vata minerala (`placi-foc.ts`).
+  sistem: z.string().refine((s) => (["elastomer", "vata_minerala", "tabla", "tabla_inox", "pvc", ACCESORIU] as string[]).includes(s)
+    || estePlacaFoc(s), "Materialul nu e cunoscut."),
   forma: z.enum(["tub", "placa", "saltea", "tabla"]).optional(),
   grosime_mm: z.number().finite().nullable(), rand: z.number().finite().nullable(),
   denumire: z.string().trim().min(1).max(150).optional(), um: z.enum(UM_ACCESORII).optional(),
