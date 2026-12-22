@@ -197,6 +197,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       ${poateReguli && !reguli ? `<button type="button" class="secundar" data-act="reguli"${seDeschidReguli ? " disabled" : ""}>${
         seDeschidReguli ? "Se deschide…" : "Schimbă regulile de calcul"}</button>` : ""}
       <a class="secundar " href="#/masuratori/${encodeURIComponent(p.id)}/comanda">Comandă din poze</a>
+      <a class="secundar " href="#/comenzi?factura=${encodeURIComponent(p.id)}">Am primit o factură (poză sau PDF)</a>
     </div>`;
     const card = reguli?.cerere ? `${cardNecesar(reguli.cerere.necesar(reguli.r))}${
       reguli.eroare ? `<p class="alerta" role="alert">${esc(reguli.eroare)}</p>` : ""}` : "";

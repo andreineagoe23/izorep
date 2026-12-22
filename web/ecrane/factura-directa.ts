@@ -71,6 +71,17 @@ function asteptare(furnizor: string): string {
   return textAsteptare(nume, comenziInAsteptare(st.comenzi ?? [], st.miscari, nume).length);
 }
 
+/**
+ * Deschis de pe fila Materiale a unei lucrari („Am primit o factură”, 22 decembrie 2026): formularul
+ * vine deschis, cu marfa pentru santierul ei. Ce era scris ramane; se schimba doar locul.
+ */
+export function deschideFacturaPentru(santier: string): void {
+  const x = stare();
+  x.deschis = true;
+  x.spre = santier;
+  tine();
+}
+
 /** Cardul, din ce a scris omul pana acum. */
 export function cardFactura(citeste: boolean): string {
   const x = stare();

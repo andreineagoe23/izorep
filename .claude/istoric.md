@@ -35,6 +35,27 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 · Adrian (popescuadi15) · `main`
+
+Cerut de Adrian („IMPORTANT”): factura în PDF de pe fila Materiale a lucrării, cu materialele citite din ea.
+
+### Făcut
+
+- Pe fila Materiale a lucrării, lângă „Comandă din poze”: „Am primit o factură (poză sau PDF)”. Duce la
+  `#/comenzi?factura=<șantier>`, unde formularul facturii fără comandă (Faza 6) se deschide cu șantierul lucrării ales
+  (`deschideFacturaPentru`); adresa se curăță. „Citește factura din poză sau PDF” completează furnizorul, numărul, data,
+  cursul, transportul și rândurile.
+
+### Verificat
+
+- Citirea pe Render (`POST /api/aviz`, fără salvare): factura PDF din `exemple-AI/exemplu-1-abur-industrial`, toate
+  cele 7 linii, în 9 s. Linkul în browser, pe build cu API simulat: formularul deschis pe șantier, ține la
+  reîncărcare, 390 / 1440 px fără derulare laterală, zero erori. Typecheck, build, suita.
+
+### Neverificat
+
+- „Trece factura” salvată pe Render (scrie în baza firmei); butonul „Citește” văzut doar cu modelul de pe server.
+
 ## 22 decembrie 2026 (dimineața, mai târziu) · Andrei · `v2-faza-10-proba` → `main`, tag `v2.0`
 
 Calculatorul: ca în intrarea de dedesubt, plus Microsoft Excel. Cerut: „treci la faza 10”, apoi „testează tot
