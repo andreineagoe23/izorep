@@ -34,7 +34,7 @@ import { descarca } from "../descarca.js";
 import { descarcaInDosar, legaturaComenzii } from "../pastrare.js";
 import { modelPornit } from "../imagine.js";
 import { citesteDocument, mesajCitire, pregatesteFisier } from "../citire-document.js";
-import { cardFactura, legaFactura } from "./factura-directa.js";
+import { cardFactura, deschideFacturaPentru, legaFactura } from "./factura-directa.js";
 import { registruComanda, registruEvidenta, randuriEvidenta } from "../comanda-excel.js";
 import { FURNIZORI } from "../../src/stoc/furnizori.js";
 import {
@@ -128,6 +128,14 @@ export const ecran: Ecran = {
   titlu: "Materiale",
 
   render(root) {
+    // #/comenzi?factura=<santier>: venit din fila Materiale a lucrarii. Adresa se curata, ca
+    // reincarcarea sa nu mai mute locul peste ce a ales omul intre timp.
+    const santierFactura = new URLSearchParams(location.hash.split("?")[1] ?? "").get("factura");
+    if (santierFactura) {
+      deschideFacturaPentru(santierFactura);
+      history.replaceState(null, "", "#/comenzi");
+      requestAnimationFrame(() => root.querySelector<HTMLElement>("[data-fd-card]")?.scrollIntoView({ block: "start" }));
+    }
     let st = citesteDepozit();
     /** Primitele și anulatele, strânse jos până le cere omul. */
     let arataInchise = false;

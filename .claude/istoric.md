@@ -64,6 +64,11 @@ oprit la limita de folosire, în mijlocul Fazei 9.
 - Factura PDF: citirea e verificată pe Render (22 dec., `POST /api/aviz`, fără salvare) pe
   `exemple-AI/exemplu-1-abur-industrial/6-factura-cochilii-DM-26110457.pdf`: furnizorul, seria, data, cursul, transportul
   și toate cele 7 linii, în 9 s. Salvarea facturii de pe Comenzi („Am primit o factură”) pe Render: neîncercată.
+- **Cerut de Adrian (22 dec., „IMPORTANT”): factura PDF de pe fila Materiale a lucrării.** Pe fila Materiale, lângă
+  „Comandă din poze”: „Am primit o factură (poză sau PDF)” → `#/comenzi?factura=<șantier>`, care deschide formularul
+  facturii existent, cu șantierul lucrării ales (`deschideFacturaPentru`); de acolo PDF-ul se citește și materialele
+  intră pe rânduri. Văzut în browser pe API simulat (390 / 1440, zero derulare, zero erori); suita 970, typecheck,
+  build verzi. Pe Render: nepublicat (e pe ramura Fazei 9).
 
 ### Pentru cine urmează
 
