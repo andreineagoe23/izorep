@@ -37,6 +37,11 @@ export interface Context {
   nume?: string;
   /** Unde stau fișierele (plan R2, Faza 1). Îl pune serverul; scrierile de fișiere refuză fără el. */
   fisiere?: DepozitFisiere;
+  /**
+   * Cheile rândurilor șterse în tranzacția asta (plan R2, Faza 2). Serverul le
+   * scoate din depozit după commit: o tranzacție anulată nu atinge depozitul.
+   */
+  deSters?: string[];
 }
 
 /** Tot ce citesc ecranele sincron; se ia la fiecare schimbare de ecran. */

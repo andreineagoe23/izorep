@@ -451,12 +451,17 @@ amprenta greșită, 400.
 - `creeazaServer({ fisiere })` e obligatoriu (`DepozitFisiere`, `src/server/depozit-fisiere.ts`): pe Render Cloudflare R2
   (`R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; fără ele, refuz la pornire), local SeaweedFS din
   `docker-compose.yml` (`npm run db:up`), în teste `depozitInMemorie()` (`serverCuCont` îl pune singur).
-- Cheia e `<tenant>/<tabel>/<id>` (`cheieFisier`), pe `cerere.cheie`, `fisier.cheie`, `document_furnizor.cheie`,
+- Cheia e `<tenant>/<tabel>/<id>/<scriere>` (`cheieFisier`; `<scriere>` nou la fiecare obiect), pe `cerere.cheie`, `fisier.cheie`, `document_furnizor.cheie`,
   `masuratoare.cheie`. Scrierea: `puneFisier` înaintea `insert`-ului, în tranzacție (depozit căzut: 503, niciun rând).
   Citirea: `octetii` după tranzacție, din depozit sau din `bytea` pe rândurile încă nemutate.
 - CHECK: exact una din `bytea` / `cheie` (`masuratoare`: cel mult una). Trigger-ele (`doar_adaugare`, `fisier_neschimbat`)
   lasă doar mutarea `bytea` → `cheie`, cu `app.muta_fisier = <tenant>`, local tranzacției.
 - `cereri-dupa-fisier` citește `cerere.sha256`, nu mai calculează din fișier.
+- Ștergerea (Faza 2): orice `delete` pe un rând cu fișier are `returning cheie` → `deSters(ctx, …)`; `inTenant` șterge
+  obiectele **după commit** (`stergeDupaCommit`, fără să aștepte; ce rămâne e doar în log). Un `delete` nou pe aceste
+  patru tabele care uită `deSters` lasă obiecte orfane (le strânge curățenia, Faza 4).
+- `npm run fisiere-r2 [-- --scrie]` (`muta-fisiere.ts`): rândurile vechi cu `bytea` mutate în depozit, verificate pe
+  sha256. Orice SQL rulat ca proprietar cere `tenant_id` explicit: local proprietarul e superuser și ocolește RLS.
 
 ## Faza 9 din planul v2, anularea (22 decembrie 2026)
 

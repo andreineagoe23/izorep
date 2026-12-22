@@ -27,7 +27,8 @@ Baza de pe Render are azi câțiva MB de fișiere: **mutarea se face acum, înai
 - **Fișierele trec prin server, nu prin linkuri directe la R2.** Depozitul e privat; serverul verifică sesiunea și
   firma (RLS), apoi trimite fișierul cu antetele de azi (`Content-Disposition: attachment`, `nosniff`). CSP-ul nu se
   schimbă. Cu 15 MB pe fișier și câțiva oameni, serverul de 512 MB ajunge. Linkuri semnate abia dacă se simte.
-- **Cheia e pe rând, nu pe conținut**: `<tenant>/<tabel>/<id>`. Ștergerea lucrării șterge exact cheile ei; fără
+- **Cheia e pe rând, nu pe conținut**: `<tenant>/<tabel>/<id>/<scriere>` (din Faza 2: `<scriere>` nou la fiecare obiect, ca
+  ștergerea de după commit a unui rând să nu atingă obiectul rândului refăcut cu același id). Ștergerea lucrării șterge exact cheile ei; fără
   numărat referințe. Duplicatele sunt puține (`fisier` deduplică deja pe loc și amprentă).
 - **Ordinea la scriere**: întâi obiectul în R2, apoi rândul în bază, în tranzacție. Tranzacția picată lasă un obiect
   fără rând: îl strânge curățenia (Faza 4). Invers (rândul fără obiect) nu se poate întâmpla.
@@ -95,6 +96,27 @@ adresa nu e cea obișnuită. `R2_BUCKET` e scris în `render.yaml` (`izorep-fisi
   obiectul, îl citește înapoi și compară sha256, apoi golește `bytea` sub `app.muta_fisier`. Repetat, nu face nimic.
   Pe loturi de 50, ca să nu țină o tranzacție lungă.
 - Pe Render se rulează ca `npm run dosare`: de pe laptop, cu IP-ul pus temporar în lista bazei și scos după.
+
+**Făcut (22 decembrie 2026, `r2-fisiere`):**
+
+- Fiecare `delete` pe un rând cu fișier (`stergeCerere`, `stergeLucrarea`, `stergeFisier`, `stergeDinDosare`,
+  `unesteBeneficiari`, `mutaFisiereLibere`) are `returning cheie`, iar cheile se strâng în `ctx.deSters` (`deSters` în
+  `fisiere.ts`). `inTenant` le șterge din depozit **după commit** (`stergeDupaCommit`), fără să aștepte și fără să
+  refuze cererea: un obiect rămas e o eroare în log, strânsă de curățenia din Faza 4. O tranzacție refuzată nu șterge
+  nimic.
+- **Cheia are un sufix pe scriere** (`<tenant>/<tabel>/<id>/<uuid>`): o ștergere de după commit a unui rând vechi nu
+  mai poate lua obiectul unui rând nou cu același id, scris între timp.
+- `src/server/muta-fisiere.ts` + `scripts/fisiere-r2.ts` (`npm run fisiere-r2 [-- --scrie]`): câte un rând pe
+  tranzacție, citit singur (un lot de 50 de fișiere de 15 MB ar fi sute de MB în memorie); obiectul pus, citit înapoi,
+  comparat pe sha256; apoi `update … where cheie is null` sub `app.muta_fisier`. Rândul schimbat între timp: obiectul
+  nostru se șterge. Fiecare interogare cere și `tenant_id`: **local proprietarul e superuser și ocolește RLS** (testul
+  a prins 38 de cereri ale altor firme numărate pe firma testului).
+- Verificat: 5 teste noi (cererea ștearsă, lucrarea ștearsă, ștergerea refuzată care lasă obiectul, mutarea cu numărat /
+  scris / a doua rulare goală, depozitul căzut la mutare care lasă rândul). Suita 1197, typecheck. Pe `izorep_r2` cu
+  SeaweedFS: 39 de fișiere (4,2 MB) mutate, a doua rulare „nimic de mutat”, toate 37 de cereri cu amprenta din
+  `cerere.sha256` egală cu a octeților din depozit.
+- Nefăcut: purjarea unui tenant (doar în teste) nu șterge obiectele; în depozitul din memorie nu contează, pe SeaweedFS
+  rămân sub `test/` și sub tenanții de test, de strâns cu curățenia din Faza 4.
 
 ## Faza 3: ecranele (~½ zi)
 

@@ -11,6 +11,11 @@
  * mută `npm run fisiere-r2`). Citirea din depozit se face după tranzacție,
  * ca o conexiune la bază să nu aștepte după rețea.
  *
+ * **La ștergere, întâi rândurile, apoi obiectele**: cine șterge un rând cu
+ * fișier trece cheia prin `deSters`, iar serverul o scoate din depozit după
+ * commit (`stergeDupaCommit`), fără să țină omul după el. Un depozit căzut
+ * lasă obiecte fără rând (le strânge curățenia), niciodată rânduri fără fișier.
+ *
  * Pe ecran nu apare nici „R2”, nici „depozit”: doar că fișierul nu se poate
  * salva sau aduce acum.
  */
@@ -25,6 +30,23 @@ export const NU_SE_ADUCE = "Fișierul nu se poate aduce acum. Încearcă din nou
 export function depozitul(ctx: Context): DepozitFisiere {
   if (!ctx.fisiere) throw new Error("Contextul n-are depozit de fișiere: creeazaServer trebuie chemat cu `fisiere`.");
   return ctx.fisiere;
+}
+
+/** Cheile rândurilor tocmai șterse (din `returning`), de scos din depozit după commit. */
+export function deSters(ctx: Context, chei: readonly { cheie: string | null }[]): void {
+  for (const { cheie } of chei) if (cheie) (ctx.deSters ??= []).push(cheie);
+}
+
+/**
+ * După commit: obiectele rândurilor șterse. Nu se așteaptă: omul a terminat, iar
+ * un depozit care nu răspunde nu trebuie să-i țină ștergerea un minut. Ce nu
+ * pleacă acum rămâne obiect fără rând, pentru curățenie (Faza 4).
+ */
+export function stergeDupaCommit(fisiere: DepozitFisiere, chei: readonly string[]): void {
+  if (!chei.length) return;
+  void fisiere.sterge([...new Set(chei)]).catch((e: unknown) => {
+    console.warn(`Depozitul de fișiere: ${chei.length} obiecte de șters au rămas (le strânge curățenia): ${e instanceof Error ? e.message : String(e)}`);
+  });
 }
 
 /** Pune fișierul rândului `tabel`/`id` și întoarce cheia, de scris pe rând. */

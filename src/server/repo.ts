@@ -33,7 +33,7 @@ import {
 import { numeArticol } from "../../web/stoc-vizual.js";
 import { valoareInMoneda, valoareOferta, type CerereOferta } from "../../web/oferta.js";
 import { dosareleLucrarilor, dosarulLucrarii, stareDosare, stergeDinDosare } from "./dosare.js";
-import { puneFisier, type UndeE } from "./fisiere.js";
+import { deSters, puneFisier, type UndeE } from "./fisiere.js";
 import { tipFisier } from "../lucrari/dosare.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { NecesarLucrare, StareDepozit } from "../../web/depozit-local.js";
@@ -272,12 +272,12 @@ export async function salveazaCerere(tx: Baza, ctx: Context, c: CererePeFir): Pr
   return r!.versiune;
 }
 
-export async function stergeCerere(tx: Baza, id: string): Promise<void> {
+export async function stergeCerere(tx: Baza, ctx: Context, id: string): Promise<void> {
   const [are] = await tx.select({ n: sql<number>`count(*)` }).from(oferta).where(eq(oferta.cerereId, id));
   if (Number(are?.n ?? 0) > 0) {
     throw new Refuz(409, "Cererea are o ofertă salvată și nu se mai șterge: oferta trimisă clientului rămâne în evidență.");
   }
-  await tx.delete(cerere).where(eq(cerere.id, id));
+  deSters(ctx, await tx.delete(cerere).where(eq(cerere.id, id)).returning({ cheie: cerere.cheie }));
 }
 
 /* --------------------------------------------------------- ofertele */
@@ -408,21 +408,23 @@ export async function stergeLucrarea(
   await tx.execute(sql`select set_config('app.sterge_lucrare', ${ctx.tenantId}, true)`);
 
   const ids = s.santiere.map((x) => x.id);
-  await stergeDinDosare(tx, s);
-  if (s.documente.length) await tx.delete(documentFurnizor).where(inArray(documentFurnizor.id, s.documente));
+  await stergeDinDosare(tx, ctx, s);
+  if (s.documente.length) {
+    deSters(ctx, await tx.delete(documentFurnizor).where(inArray(documentFurnizor.id, s.documente)).returning({ cheie: documentFurnizor.cheie }));
+  }
   if (s.miscari.length) await tx.delete(miscare).where(inArray(miscare.id, s.miscari));
   if (s.comenzi.length) await tx.delete(comanda).where(inArray(comanda.id, s.comenzi.map((c) => c.id)));
   if (s.necesare.length) await tx.delete(necesar).where(inArray(necesar.id, s.necesare.map((n) => n.id)));
   if (ids.length) {
     await tx.delete(situatie).where(inArray(situatie.santierId, ids));
     await tx.delete(anexaSantier).where(inArray(anexaSantier.santierId, ids));
-    await tx.delete(masuratoare).where(inArray(masuratoare.santierId, ids));
+    deSters(ctx, await tx.delete(masuratoare).where(inArray(masuratoare.santierId, ids)).returning({ cheie: masuratoare.cheie }));
     await tx.delete(depozit).where(and(inArray(depozit.id, ids), eq(depozit.tip, "santier")));
     await tx.delete(santier).where(inArray(santier.id, ids));
   }
   if (s.cerere) {
     await tx.delete(oferta).where(eq(oferta.cerereId, s.cerere.id));
-    await tx.delete(cerere).where(eq(cerere.id, s.cerere.id));
+    deSters(ctx, await tx.delete(cerere).where(eq(cerere.id, s.cerere.id)).returning({ cheie: cerere.cheie }));
   }
   return s;
 }

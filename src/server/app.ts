@@ -39,7 +39,7 @@ import { canalNou, PING_MS, semnSesiune, type Eveniment } from "./evenimente.js"
 import { adresa, antete, blocariIntrare, cookieDin, cookieSesiune, limitaIncercari } from "./securitate.js";
 import type { Context, Stare } from "./contract.js";
 import type { DepozitFisiere } from "./depozit-fisiere.js";
-import { octetii } from "./fisiere.js";
+import { octetii, stergeDupaCommit } from "./fisiere.js";
 
 /** Ruta pe care o verifica Render ca sa stie daca serverul traieste. Publica: nu spune nimic despre firma. */
 export const RUTA_VIATA = "/api/viu";
@@ -315,7 +315,11 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
 
   const inTenant = <T>(c: HonoCtx<Env>, lucru: (tx: Baza, ctx: Context) => Promise<T>): Promise<T> => {
     const om = c.get("om");
-    return caTenant(o.db, o.tenantId, (tx) => lucru(tx, { tenantId: o.tenantId, utilizatorId: om.utilizatorId, nume: om.nume, fisiere: o.fisiere }));
+    const ctx: Context = { tenantId: o.tenantId, utilizatorId: om.utilizatorId, nume: om.nume, fisiere: o.fisiere, deSters: [] };
+    return caTenant(o.db, o.tenantId, (tx) => lucru(tx, ctx)).then((r) => {
+      stergeDupaCommit(o.fisiere, ctx.deSters!);
+      return r;
+    });
   };
   const ok = (c: HonoCtx<Env>) => c.json({ ok: true });
 
@@ -401,7 +405,7 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
     return c.json(await inTenant(c, (tx, ctx) => repo.stergeLucrarea(tx, ctx, corp)));
   });
   app.delete("/api/cereri/:id", async (c) => {
-    await inTenant(c, (tx) => repo.stergeCerere(tx, c.req.param("id")));
+    await inTenant(c, (tx, ctx) => repo.stergeCerere(tx, ctx, c.req.param("id")));
     return ok(c);
   });
 

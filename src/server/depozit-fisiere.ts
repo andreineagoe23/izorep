@@ -44,13 +44,17 @@ export interface DepozitFisiere {
 export type TabelFisier = "cerere" | "fisier" | "document_furnizor" | "masuratoare";
 
 /**
- * `<tenant>/<tabel>/<id>`. Id-urile vin din browser (text, cel mult 200 de
- * caractere): cele cu alte caractere decât litere, cifre, `.`, `_`, `-` intră
- * prin amprenta lor, ca adresa obiectului să nu aibă nimic de codat.
+ * `<tenant>/<tabel>/<id>/<scriere>`. Id-urile vin din browser (text, cel mult
+ * 200 de caractere): cele cu alte caractere decât litere, cifre, `.`, `_`, `-`
+ * intră prin amprenta lor, ca adresa obiectului să nu aibă nimic de codat.
+ *
+ * `<scriere>` e nou la fiecare obiect pus: un rând șters și făcut din nou cu
+ * același id (o cerere reîncărcată) primește alt obiect, deci ștergerea celui
+ * vechi, care vine după commit, nu-l poate atinge pe cel nou.
  */
-export function cheieFisier(tenantId: string, tabel: TabelFisier, id: string): string {
+export function cheieFisier(tenantId: string, tabel: TabelFisier, id: string, scriere: string = randomUUID()): string {
   const sigur = /^[A-Za-z0-9._-]{1,200}$/.test(id) && !/^\.+$/.test(id);
-  return `${tenantId}/${tabel}/${sigur ? id : `h-${createHash("sha256").update(id).digest("hex")}`}`;
+  return `${tenantId}/${tabel}/${sigur ? id : `h-${createHash("sha256").update(id).digest("hex")}`}/${scriere}`;
 }
 
 /* ------------------------------------------------------------ în memorie */

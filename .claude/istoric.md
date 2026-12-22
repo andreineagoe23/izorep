@@ -35,7 +35,36 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
-## 22 decembrie 2026 (noaptea, târziu) · Andrei (neagoeandrei23) · `r2-fisiere` (neunită, neurcată)
+## 22 decembrie 2026 (noaptea, și mai târziu) · Andrei (neagoeandrei23) · `r2-fisiere` (neunită)
+
+Calculatorul: ca în intrarea de dedesubt. Cerut: „urcă ramura și treci la faza 2”.
+
+### Făcut
+
+- Faza 2 din `docs/plan-r2.md` („Făcut” acolo): obiectele șterse după commit (`ctx.deSters`, `stergeDupaCommit`),
+  cheia cu sufix pe scriere, `npm run fisiere-r2 [-- --scrie]`. Reparat pe drum: mutarea număra și rândurile altor firme
+  când rula ca superuser local; acum fiecare interogare cere `tenant_id`.
+
+### Verificat
+
+- Typecheck, **1197 de teste** (`IZOREP_DB=izorep_r2`, cu bază și SeaweedFS). Pe `izorep_r2`: `fisiere-r2` numără 39,
+  `--scrie` le mută, a doua rulare „nimic de mutat”; 37 / 37 cereri cu octeții din SeaweedFS pe amprenta salvată.
+
+### Neverificat
+
+- R2 adevărat (cheile nu sunt încă în `.env` / pe Render). `fisiere-r2` pe baza de pe Render.
+
+### Pentru cine urmează
+
+1. Ca în intrarea de dedesubt, punctele 1–2 (variabilele R2 pe Render înainte de unire; cheia de dev în `.env`).
+2. După unire și publicare: `npm run fisiere-r2` pe Render (IP-ul pus temporar, scos după), apoi `-- --scrie`.
+3. Faza 3 (pozele micșorate în browser), Faza 4 (backup și curățenia orfanilor), Faza 5.
+
+### De hotărât de oameni
+
+- Ca dedesubt: cardul contului Cloudflare.
+
+## 22 decembrie 2026 (noaptea, târziu) · Andrei (neagoeandrei23) · `r2-fisiere` (neunită)
 
 Calculatorul: Docker cu Postgres 18 și SeaweedFS (`izorep-fisiere`, pe 9010), fișierele clienților, cheia de model.
 Cerut: „hai să începem implementarea” planului `docs/plan-r2.md` (fișierele pe Cloudflare R2). Ramura e mutată peste

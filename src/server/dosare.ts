@@ -14,7 +14,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Hono, type Context as HonoCtx } from "hono";
 import { z } from "zod";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Baza } from "../db/client.js";
 import { beneficiar, cerere, dosar, firma, fisier, masuratoare, oferta, santier } from "../db/schema.js";
 import {
@@ -24,7 +24,7 @@ import {
 import type { Stergere } from "../../web/stergere.js";
 import type { Context } from "./contract.js";
 import type { DepozitFisiere } from "./depozit-fisiere.js";
-import { octetii, puneFisier } from "./fisiere.js";
+import { deSters, octetii, puneFisier } from "./fisiere.js";
 import { Refuz } from "./repo.js";
 
 const iso = (d: Date): string => d.toISOString();
@@ -121,14 +121,14 @@ async function curataBeneficiar(tx: Baza, id: string): Promise<void> {
 }
 
 /** Fișierele omului, mutate direct la beneficiarul `spre`; ce e deja acolo, la aceeași amprentă, nu se dublează. */
-async function mutaFisiereLibere(tx: Baza, ids: readonly string[], spre: string): Promise<void> {
+async function mutaFisiereLibere(tx: Baza, ctx: Context, ids: readonly string[], spre: string): Promise<void> {
   for (const id of ids) {
     const [f] = await tx.select({ sha: fisier.sha256 }).from(fisier).where(eq(fisier.id, id));
     if (!f) continue;
     // Același fișier e deja la beneficiar: rămâne unul singur, conținutul e identic.
     const [are] = await tx.select({ id: fisier.id }).from(fisier)
       .where(and(eq(fisier.beneficiarId, spre), isNull(fisier.dosarId), eq(fisier.fel, "incarcat"), eq(fisier.sha256, f.sha))).limit(1);
-    if (are && are.id !== id) await tx.delete(fisier).where(eq(fisier.id, id));
+    if (are && are.id !== id) deSters(ctx, await tx.delete(fisier).where(eq(fisier.id, id)).returning({ cheie: fisier.cheie }));
     else await tx.update(fisier).set({ beneficiarId: spre, dosarId: null }).where(eq(fisier.id, id));
   }
 }
@@ -254,11 +254,11 @@ export async function adaugaFisier(
   return pus.length ? "pus" : "era";
 }
 
-export async function stergeFisier(tx: Baza, id: string): Promise<void> {
+export async function stergeFisier(tx: Baza, ctx: Context, id: string): Promise<void> {
   const [f] = await tx.select({ fel: fisier.fel }).from(fisier).where(eq(fisier.id, id));
   if (!f) return;
   if (f.fel !== "incarcat") throw new Refuz(409, "Documentele făcute de aplicație rămân în dosar: arată exact ce a plecat. Se șterg doar odată cu lucrarea.");
-  await tx.delete(fisier).where(eq(fisier.id, id));
+  deSters(ctx, await tx.delete(fisier).where(eq(fisier.id, id)).returning({ cheie: fisier.cheie }));
 }
 
 /* ------------------------------------------------- dosarele omului */
@@ -321,7 +321,7 @@ export async function stergeDosar(tx: Baza, id: string): Promise<void> {
  * „Unește cu…”: tot ce e la `din` trece la `spre`. `din` rămâne în bază,
  * ascuns, ca o ofertă viitoare pe numele lui să ajungă tot la `spre`.
  */
-export async function unesteBeneficiari(tx: Baza, din: string, spre: string): Promise<void> {
+export async function unesteBeneficiari(tx: Baza, ctx: Context, din: string, spre: string): Promise<void> {
   if (din === spre) throw new Refuz(400, "Alege alt beneficiar: e același.");
   const [a, b] = [await beneficiarDeschis(tx, din), await beneficiarDeschis(tx, spre)];
   if (a.firmaId !== b.firmaId) throw new Refuz(400, "Se unesc doar doi beneficiari ai aceleiași firme.");
@@ -335,7 +335,7 @@ export async function unesteBeneficiari(tx: Baza, din: string, spre: string): Pr
   await tx.update(dosar).set({ beneficiarId: spre }).where(eq(dosar.beneficiarId, din));
   await tx.update(fisier).set({ beneficiarId: spre }).where(and(eq(fisier.beneficiarId, din), isNotNull(fisier.dosarId)));
   const libere = await tx.select({ id: fisier.id }).from(fisier).where(and(eq(fisier.beneficiarId, din), isNull(fisier.dosarId)));
-  await mutaFisiereLibere(tx, libere.map((f) => f.id), spre);
+  await mutaFisiereLibere(tx, ctx, libere.map((f) => f.id), spre);
   // Cei uniți mai demult în `din` trec și ei: `beneficiarulCu` face un singur pas.
   await tx.update(beneficiar).set({ unitIn: spre }).where(or(eq(beneficiar.id, din), eq(beneficiar.unitIn, din)));
 }
@@ -347,8 +347,9 @@ export async function unesteBeneficiari(tx: Baza, din: string, spre: string): Pr
  * panou). Documentele aplicației se șterg; fișierele omului și dosarele lui
  * trec la beneficiar. `app.sterge_lucrare` e deja pus de `stergeLucrarea`.
  */
-export async function stergeDinDosare(tx: Baza, s: Stergere): Promise<void> {
-  if (s.documenteDosar?.length) await tx.delete(fisier).where(inArray(fisier.id, s.documenteDosar));
+export async function stergeDinDosare(tx: Baza, ctx: Context, s: Stergere): Promise<void> {
+  const sterge = async (unde: SQL | undefined) => deSters(ctx, await tx.delete(fisier).where(unde).returning({ cheie: fisier.cheie }));
+  if (s.documenteDosar?.length) await sterge(inArray(fisier.id, s.documenteDosar));
   for (const d of s.dosare ?? []) {
     const copii = await tx.select().from(dosar).where(eq(dosar.parinteId, d.id));
     const vecine = await tx.select({ nume: dosar.nume }).from(dosar).where(and(eq(dosar.beneficiarId, d.beneficiar), isNull(dosar.parinteId)));
@@ -359,9 +360,9 @@ export async function stergeDinDosare(tx: Baza, s: Stergere): Promise<void> {
       await tx.update(dosar).set({ parinteId: null, ...(dublu ? { nume: `${c.nume} (${d.nume})` } : {}) }).where(eq(dosar.id, c.id));
     }
     const aleOmului = await tx.select({ id: fisier.id }).from(fisier).where(and(eq(fisier.dosarId, d.id), eq(fisier.fel, "incarcat")));
-    await mutaFisiereLibere(tx, aleOmului.map((f) => f.id), d.beneficiar);
+    await mutaFisiereLibere(tx, ctx, aleOmului.map((f) => f.id), d.beneficiar);
     // Un document pus între timp de un coleg, după ce s-a socotit lista: pleacă și el, cu lucrarea.
-    await tx.delete(fisier).where(eq(fisier.dosarId, d.id));
+    await sterge(eq(fisier.dosarId, d.id));
     await tx.delete(dosar).where(eq(dosar.id, d.id));
     await curataBeneficiar(tx, d.beneficiar);
   }
@@ -430,13 +431,13 @@ export function ruteDosare(inTenant: InTenant, fisiere: DepozitFisiere): Hono {
     return trimite(c, { nume: f.nume, tip: f.tip, continut: (await octetii(fisiere, f))! });
   });
   app.delete("/fisiere/:id", async (c) => {
-    await inTenant(c, (tx) => stergeFisier(tx, c.req.param("id")));
+    await inTenant(c, (tx, ctx) => stergeFisier(tx, ctx, c.req.param("id")));
     return c.json({ ok: true });
   });
 
   app.post("/beneficiari/:id/unire", async (c) => {
     const { cu } = z.object({ cu: Id }).parse(await c.req.json());
-    await inTenant(c, (tx) => unesteBeneficiari(tx, c.req.param("id"), cu));
+    await inTenant(c, (tx, ctx) => unesteBeneficiari(tx, ctx, c.req.param("id"), cu));
     return c.json({ ok: true });
   });
 

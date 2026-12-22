@@ -9,6 +9,7 @@
     "server": "tsx src/server/porneste.ts",
     "om": "tsx src/server/om.ts",
     "dosare": "tsx scripts/dosare-oferte.ts",
+    "fisiere-r2": "tsx scripts/fisiere-r2.ts",
     "dev": "vite",
     "build:web": "vite build",
     "build:server": "VITE_BASE=/ VITE_DATE=server vite build",
