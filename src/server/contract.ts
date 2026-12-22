@@ -9,6 +9,7 @@ import type { StareDepozit } from "../../web/depozit-local.js";
 import type { CerereOferta } from "../../web/oferta.js";
 import type { PlanSantier } from "../lucrari/situatii.js";
 import type { StareDosare } from "../lucrari/dosare.js";
+import type { DepozitFisiere } from "./depozit-fisiere.js";
 
 /** Raspunsul la `GET /api/stare`: serverul exista, a cui firma e si cine e intrat (null = nimeni). */
 export interface Stare {
@@ -34,6 +35,8 @@ export interface Context {
   tenantId: string;
   utilizatorId: string | null;
   nume?: string;
+  /** Unde stau fișierele (plan R2, Faza 1). Îl pune serverul; scrierile de fișiere refuză fără el. */
+  fisiere?: DepozitFisiere;
 }
 
 /** Tot ce citesc ecranele sincron; se ia la fiecare schimbare de ecran. */

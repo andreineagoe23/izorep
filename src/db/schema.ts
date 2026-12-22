@@ -266,8 +266,10 @@ export const folosireModel = pgTable("folosire_model", {
 /* ------------------------------------------------------------------------ */
 
 /**
- * Bytes, pentru fisierul clientului si pozele din carnet. Stau in baza, nu pe
- * disc: sunt putine (sute de kB, un MB o poza) si intra in acelasi backup.
+ * Bytes, pentru fisierul clientului si pozele din carnet. Pana la migrarea 0025
+ * stateau toate in baza; de atunci stau in depozitul de fisiere (R2,
+ * `src/server/depozit-fisiere.ts`), iar randul tine doar `cheie`. Coloanele
+ * `bytea` raman, golite de `npm run fisiere-r2`, pana se scot (plan R2, Faza 5).
  */
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
@@ -332,7 +334,12 @@ export const cerere = pgTable("cerere", {
   pozitii: integer("pozitii").notNull(),
   tarifate: integer("tarifate").notNull(),
   valoare: numeric("valoare", { precision: 14, scale: 2 }).notNull(),
-  fisier: bytea("fisier").notNull(),
+  /** Vechi: fișierul în bază. Nou: gol, fișierul e la `cheie` (0025). Unul din ele e mereu pus. */
+  fisier: bytea("fisier"),
+  /** Cheia fișierului în depozitul de fișiere. */
+  cheie: text("cheie"),
+  /** Amprenta fișierului, hex: „același fișier a doua oară” fără să citească fișierul. */
+  sha256: text("sha256"),
   /** extrase, editari, grosimiPropuse, descrieriSchimbate, preturiManuale. */
   lucru: jsonb("lucru").notNull(),
   creatDe: uuid("creat_de").references(() => utilizator.id, { onDelete: "set null" }),
@@ -347,6 +354,7 @@ export const cerere = pgTable("cerere", {
   actualizatDe: text("actualizat_de"),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
+  index("cerere_sha256_idx").on(t.tenantId, t.sha256),
   doarTenantul("cerere_tenant"),
 ]);
 
@@ -461,6 +469,9 @@ export const masuratoare = pgTable("masuratoare", {
   santierId: text("santier_id"),
   poza: bytea("poza"),
   tipPoza: text("tip_poza"),
+  /** Cheia pozei în depozitul de fișiere (0025); pe rândurile vechi poza e încă în `poza`. */
+  cheie: text("cheie"),
+  marime: integer("marime"),
   randuri: jsonb("randuri").notNull(),
   creatDe: uuid("creat_de").references(() => utilizator.id, { onDelete: "set null" }),
   creatLa: timestamp("creat_la", { withTimezone: true }).notNull().defaultNow(),
@@ -626,7 +637,10 @@ export const documentFurnizor = pgTable("document_furnizor", {
   numar: text("numar").notNull(),
   nume: text("nume").notNull(),
   tipFisier: text("tip_fisier").notNull(),
-  fisier: bytea("fisier").notNull(),
+  /** Vechi în bază, nou la `cheie` (0025). */
+  fisier: bytea("fisier"),
+  cheie: text("cheie"),
+  marime: integer("marime"),
   creatDe: uuid("creat_de").references(() => utilizator.id, { onDelete: "set null" }),
   creatLa: timestamp("creat_la", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -766,7 +780,9 @@ export const fisier = pgTable("fisier", {
   marime: integer("marime").notNull(),
   /** Amprenta conținutului, hex. */
   sha256: text("sha256").notNull(),
-  continut: bytea("continut").notNull(),
+  /** Vechi în bază, nou la `cheie` (0025). */
+  continut: bytea("continut"),
+  cheie: text("cheie"),
   /** incarcat | oferta | oferta_client | situatie | receptie | comanda */
   fel: text("fel").notNull(),
   /** Din ce a ieșit: versiunea ofertei, id-ul situației sau al comenzii. */

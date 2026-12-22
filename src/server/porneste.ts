@@ -26,6 +26,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { alegeAplicatia, conecteaza, verificaRolul } from "../db/client.js";
 import { tenant } from "../db/schema.js";
 import { creeazaServer } from "./app.js";
+import { deschideDepozitul } from "./depozit-fisiere.js";
 import { asiguraCont, conturiActive } from "./intrare.js";
 import { amprenteScripturi } from "./securitate.js";
 import { optiuniModelDinMediu } from "./model.js";
@@ -84,7 +85,11 @@ if (conturi === 0) console.warn("Niciun cont nu poate intra: fa unul cu npm run 
 
 // Scriptul inline al temei din pagina construita intra in CSP dupa amprenta lui.
 const pagina = existsSync("dist-web/index.html") ? readFileSync("dist-web/index.html", "utf8") : "";
-const app = creeazaServer({ db, tenantId: firma.id, model, scripturi: amprenteScripturi(pagina) });
+// Fișierele: R2 pe Render, SeaweedFS local (docs/plan-r2.md). Fără variabile în producție nu pornește.
+const { depozit: fisiere, avertisment } = await deschideDepozitul();
+console.log(`Fișierele: ${fisiere.unde}`);
+if (avertisment) console.warn(avertisment);
+const app = creeazaServer({ db, tenantId: firma.id, model, fisiere, scripturi: amprenteScripturi(pagina) });
 
 // Pagina servita de aici trebuie construita cu `npm run build:server`: cea de
 // pe Pages (`build:web`) cere fisierele de la /izorep/ si, fara server,

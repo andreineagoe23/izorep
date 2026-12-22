@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "izorep",
+      "credentials": [{ "accessKey": "izorep", "secretKey": "izorep-local" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

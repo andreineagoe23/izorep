@@ -34,6 +34,7 @@ import { eq, sql } from "drizzle-orm";
 import { alegeAplicatia, caTenant, conecteaza, URL_PROPRIETAR, type Baza } from "../src/db/client.js";
 import { sesiune, tenant, utilizator } from "../src/db/schema.js";
 import { creeazaServer } from "../src/server/app.js";
+import { deschideDepozitul } from "../src/server/depozit-fisiere.js";
 import { hashToken, tokenNou } from "../src/server/intrare.js";
 import { COOKIE } from "../src/server/securitate.js";
 import { parseFoiBuffer } from "../src/import/parse-workbook.js";
@@ -139,7 +140,9 @@ const aplicatia = process.argv[2]
   ? await alegeAplicatia({ ...process.env, DATABASE_URL_PROPRIETAR: urlProprietar })
   : { url: undefined, cuProprietarul: false };
 const app$ = conecteaza(aplicatia.url);
-const server = creeazaServer({ db: app$.db, tenantId: firma.id });
+const { depozit: fisiere, avertisment } = await deschideDepozitul();
+if (avertisment) throw new Error(avertisment);
+const server = creeazaServer({ db: app$.db, tenantId: firma.id, fisiere });
 const token = await deschideSesiunea(prop.db, firma.id);
 const erori: string[] = [];
 // Stratul de date al browserului cheama `fetch("/api/...")`: aici raspunde serverul din proces.

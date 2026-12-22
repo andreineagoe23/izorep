@@ -24,6 +24,17 @@ export const areClienti = existsSync(CLIENTI);
 export const cuClienti = it.skipIf(!areClienti);
 
 /**
+ * Depozitul de fișiere (SeaweedFS local și în CI): ca baza, cu
+ * `IZOREP_CERE_DEPOZIT=1` un depozit care nu răspunde pică testul.
+ */
+export function depozitDisponibil(disponibil: boolean, ce: string): boolean {
+  if (disponibil) return true;
+  if (process.env["IZOREP_CERE_DEPOZIT"]) throw new Error(`Depozitul de fisiere nu raspunde, iar IZOREP_CERE_DEPOZIT il cere — ${ce} nu se pot sari aici.`);
+  console.warn(`Depozitul de fisiere (SeaweedFS) nu raspunde — ${ce} se sar. Porneste: npm run db:up`);
+  return false;
+}
+
+/**
  * Sondarea bazei, la nivel de modul (vezi `db.test.ts`). Cu
  * `IZOREP_CERE_BAZA=1` baza trebuie să răspundă: o bază lipsă e o eroare, nu
  * un motiv de sărit.

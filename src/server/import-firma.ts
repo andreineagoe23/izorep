@@ -157,7 +157,7 @@ export function ruteImportFirma(o: OptiuniModel & { mapeaza?: Mapeaza }, inTenan
   app.get("/cereri-dupa-fisier", async (c) => {
     const amprenta = z.string().regex(/^[0-9a-f]{64}$/).parse(c.req.query("amprenta"));
     const rows = await inTenant(c, (tx) => tx.select({ id: cerere.id }).from(cerere)
-      .where(sql`encode(sha256(${cerere.fisier}), 'hex') = ${amprenta}`).orderBy(desc(cerere.cand)));
+      .where(eq(cerere.sha256, amprenta)).orderBy(desc(cerere.cand)));
     return c.json(rows.map((r) => r.id));
   });
 

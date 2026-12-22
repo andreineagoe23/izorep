@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { Baza } from "../src/db/client.js";
 import { ANTET_CSRF, creeazaServer, RUTA_VIATA } from "../src/server/app.js";
+import { depozitInMemorie } from "../src/server/depozit-fisiere.js";
 import { hashParola, parolaTemporara, problemaParola, verificaParola } from "../src/server/parola.js";
 import { actiuneDin } from "../src/server/jurnal.js";
 import { amprenteScripturi, blocariIntrare, limitaIncercari } from "../src/server/securitate.js";
@@ -37,7 +38,7 @@ describe("parolele", () => {
 });
 
 describe("poarta și antetele", () => {
-  const server = creeazaServer({ db: {} as Baza, tenantId: "t", scripturi: ["'sha256-abc'"] });
+  const server = creeazaServer({ db: {} as Baza, tenantId: "t", fisiere: depozitInMemorie(), scripturi: ["'sha256-abc'"] });
 
   it("fără sesiune, datele răspund 401; Render își vede viața", async () => {
     expect((await server.request("/api/date")).status).toBe(401);

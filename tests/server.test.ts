@@ -16,6 +16,7 @@ import { caTenant, conecteaza, purjeazaTenant, URL_PROPRIETAR } from "../src/db/
 import { firma, oferta, miscare, tenant } from "../src/db/schema.js";
 import { ANTET_CSRF, LIMITA_IMPLICITA, type OptiuniServer } from "../src/server/app.js";
 import { serverCuCont } from "./cu-cont.js";
+import { depozitInMemorie } from "../src/server/depozit-fisiere.js";
 import { limitaDinBaza, plafoaneDinMediu } from "../src/server/limita-model.js";
 import type { CererePeFir, DateComune, Mutare, RezultatMutare } from "../src/server/contract.js";
 import { importaFisier } from "../src/import/pipeline.js";
@@ -41,8 +42,10 @@ let tenantB = "";
 /** A2: alt server (alt calculator) al aceleiasi firme A. */
 type Firma = "A" | "A2" | "B";
 const servere = {} as Record<Firma, ReturnType<typeof serverCuCont>>;
+/** Un singur depozit de fișiere, ca R2-ul de pe Render: îl văd toate serverele (cheile sunt pe firmă). */
+const fisiere = depozitInMemorie();
 const serverPentru = (tenantId: string, extra: Partial<OptiuniServer> = {}) =>
-  serverCuCont({ db: app$.db, tenantId, ...extra });
+  serverCuCont({ db: app$.db, tenantId, fisiere, ...extra });
 
 /** O cerere ca din browser, la serverul firmei: JSON, cu antetul CSRF. */
 async function cere(cale: string, firma: Firma, init: { method?: string; body?: unknown; faraCsrf?: boolean } = {}) {

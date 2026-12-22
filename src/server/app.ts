@@ -38,6 +38,8 @@ import { actiuneDin, citesteJurnal, scrieInJurnal } from "./jurnal.js";
 import { canalNou, PING_MS, semnSesiune, type Eveniment } from "./evenimente.js";
 import { adresa, antete, blocariIntrare, cookieDin, cookieSesiune, limitaIncercari } from "./securitate.js";
 import type { Context, Stare } from "./contract.js";
+import type { DepozitFisiere } from "./depozit-fisiere.js";
+import { octetii } from "./fisiere.js";
 
 /** Ruta pe care o verifica Render ca sa stie daca serverul traieste. Publica: nu spune nimic despre firma. */
 export const RUTA_VIATA = "/api/viu";
@@ -48,6 +50,12 @@ export interface OptiuniServer {
   db: Baza;
   /** Firma servita. Toate cererile ruleaza in contextul ei. */
   tenantId: string;
+  /**
+   * Unde stau fisierele (plan R2): R2 pe Render, SeaweedFS local, in memorie in
+   * teste. Obligatoriu: un implicit in memorie ar pierde fisierele unui server
+   * adevarat la repornire.
+   */
+  fisiere: DepozitFisiere;
   /** Stratul cu model. Lipsa = fara cheie: ecranele merg pe reguli. */
   model?: OptiuniModel;
   /** Amprentele scripturilor inline din pagina (`amprenteScripturi`), pentru CSP. */
@@ -307,7 +315,7 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
 
   const inTenant = <T>(c: HonoCtx<Env>, lucru: (tx: Baza, ctx: Context) => Promise<T>): Promise<T> => {
     const om = c.get("om");
-    return caTenant(o.db, o.tenantId, (tx) => lucru(tx, { tenantId: o.tenantId, utilizatorId: om.utilizatorId, nume: om.nume }));
+    return caTenant(o.db, o.tenantId, (tx) => lucru(tx, { tenantId: o.tenantId, utilizatorId: om.utilizatorId, nume: om.nume, fisiere: o.fisiere }));
   };
   const ok = (c: HonoCtx<Env>) => c.json({ ok: true });
 
@@ -326,7 +334,7 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
   app.route("/api", ruteModel(o.model ?? optiuniModelDinMediu({})));
   // Ce învață importul pe firmă: coloanele foilor (Faza 6 din planul UX).
   app.route("/api", ruteImportFirma(o.model ?? optiuniModelDinMediu({}), inTenant));
-  app.route("/api", ruteDosare(inTenant));
+  app.route("/api", ruteDosare(inTenant, o.fisiere));
   app.route("/api", ruteFactura(inTenant));
   // Cu `ETag` (plan v2, Faza 2): pagina ține ultima copie și o trimite înapoi în
   // `If-None-Match`; neschimbată, răspunsul e 304, fără corp. Amprenta e a
@@ -376,7 +384,9 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
   app.get("/api/cereri", async (c) => c.json(await inTenant(c, (tx) => repo.listaCereri(tx))));
   app.get("/api/cereri/:id", async (c) => {
     const r = await inTenant(c, (tx) => repo.citesteCerere(tx, c.req.param("id")));
-    return r ? c.json(r) : c.json({ eroare: "Cererea nu există." }, 404);
+    if (!r) return c.json({ eroare: "Cererea nu există." }, 404);
+    // Pagina reparsează fișierul clientului: îl primește în base64, ca înainte de depozit.
+    return c.json({ ...r.cerere, fisier: (await octetii(o.fisiere, r.fisier))!.toString("base64") });
   });
   app.put("/api/cereri/:id", async (c) => {
     const corp = CererePeFir.parse(await c.req.json());
@@ -581,7 +591,7 @@ export function creeazaServer(o: OptiuniServer): Hono<Env> {
   app.get("/api/documente/:id", async (c) => {
     const d = await inTenant(c, (tx) => repo.fisierDocument(tx, c.req.param("id")));
     if (!d) return c.json({ eroare: "Documentul nu există." }, 404);
-    return c.body(new Uint8Array(d.fisier), 200, {
+    return c.body(new Uint8Array((await octetii(o.fisiere, d.fisier))!), 200, {
       "Content-Type": d.tip,
       "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(d.nume)}`,
     });

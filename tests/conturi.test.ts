@@ -12,6 +12,7 @@ import { bazaDisponibila } from "./conditii.js";
 import { caTenant, conecteaza, purjeazaTenant, URL_PROPRIETAR } from "../src/db/client.js";
 import { firma, tenant, utilizator } from "../src/db/schema.js";
 import { ANTET_CSRF, creeazaServer } from "../src/server/app.js";
+import { depozitInMemorie } from "../src/server/depozit-fisiere.js";
 import { hashParola } from "../src/server/parola.js";
 import { COOKIE, PRAG_BLOCARE } from "../src/server/securitate.js";
 import { asiguraCont } from "../src/server/intrare.js";
@@ -32,7 +33,7 @@ beforeAll(async () => {
   const [t] = await prop.db.insert(tenant).values({ denumire: `CONTURI-${Date.now()}` }).returning();
   tenantId = t!.id;
   await caTenant(prop.db, tenantId, (tx) => tx.insert(firma).values({ tenantId, cod: "radoia", denumire: "RADOIA ISOLIRUNG SRL", serieOferta: "RAD" }));
-  server = creeazaServer({ db: app$.db, tenantId });
+  server = creeazaServer({ db: app$.db, tenantId, fisiere: depozitInMemorie() });
 });
 
 afterAll(async () => {

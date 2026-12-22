@@ -7,6 +7,7 @@
 import { caTenant } from "../src/db/client.js";
 import { utilizator } from "../src/db/schema.js";
 import { ANTET_CSRF, creeazaServer, type OptiuniServer } from "../src/server/app.js";
+import { depozitInMemorie } from "../src/server/depozit-fisiere.js";
 import { COOKIE } from "../src/server/securitate.js";
 import { hashParola } from "../src/server/parola.js";
 
@@ -14,11 +15,12 @@ export const PAROLA_TEST = "parola-de-test-42";
 let hash: Promise<string> | null = null;
 let contor = 0;
 
-export function serverCuCont(o: OptiuniServer, nume = "Om de test"): {
+/** Fără `fisiere`, un depozit în memorie, nou pentru fiecare server. */
+export function serverCuCont(o: Omit<OptiuniServer, "fisiere"> & Partial<Pick<OptiuniServer, "fisiere">>, nume = "Om de test"): {
   app: ReturnType<typeof creeazaServer>;
   request: (cale: string, init?: RequestInit) => Promise<Response>;
 } {
-  const app = creeazaServer(o);
+  const app = creeazaServer({ ...o, fisiere: o.fisiere ?? depozitInMemorie() });
   let cookie: Promise<string> | null = null;
   const intra = async (): Promise<string> => {
     const email = `test-${process.pid}-${Date.now()}-${++contor}@izorep.test`;

@@ -1,4 +1,4 @@
-# Postgres local pentru dezvoltare.
+# Postgres si depozitul de fisiere (SeaweedFS, in locul lui Cloudflare R2), local.
 #
 # Versiunea majora e fixata si trebuie sa fie ACEEASI ca in productie. E
 # singura constrangere care conteaza aici: altfel descoperi diferente de
@@ -31,5 +31,20 @@ services:
       timeout: 3s
       retries: 20
 
+  # Depozitul de fisiere (docs/plan-r2.md): SeaweedFS, acelasi S3 ca R2, pe
+  # 9010. MinIO nu mai publica imagini (decembrie 2026). Cheia e doar a
+  # laptopului, ca parola Postgres, in config/seaweedfs-s3.json si in S3_LOCAL
+  # din src/server/depozit-fisiere.ts; depozitul il face serverul la pornire.
+  fisiere:
+    image: chrislusf/seaweedfs:4.59
+    container_name: izorep-fisiere
+    command: server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data
+    ports:
+      - "9010:8333"
+    volumes:
+      - izorep-fisiere:/data
+      - ./config/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+
 volumes:
   izorep-date:
+  izorep-fisiere:

@@ -9,6 +9,7 @@ import { bazaDisponibila } from "./conditii.js";
 import { caTenant, conecteaza, purjeazaTenant, URL_PROPRIETAR } from "../src/db/client.js";
 import { firma, tenant, utilizator } from "../src/db/schema.js";
 import { ANTET_CSRF, creeazaServer } from "../src/server/app.js";
+import { depozitInMemorie } from "../src/server/depozit-fisiere.js";
 import { hashParola } from "../src/server/parola.js";
 import { COOKIE } from "../src/server/securitate.js";
 import { canalNou, semnSesiune } from "../src/server/evenimente.js";
@@ -32,7 +33,7 @@ beforeAll(async () => {
     await tx.insert(firma).values({ tenantId, cod: "radoia", denumire: "RADOIA ISOLIRUNG SRL", serieOferta: "RAD" });
     await tx.insert(utilizator).values({ tenantId, email: EMAIL, nume: "Contul comun", rol: "birou", parolaHash: await hashParola(PAROLA) });
   });
-  server = creeazaServer({ db: app$.db, tenantId, pingMs: 50 });
+  server = creeazaServer({ db: app$.db, tenantId, pingMs: 50, fisiere: depozitInMemorie() });
 });
 
 afterAll(async () => {

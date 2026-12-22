@@ -35,6 +35,17 @@ services:
         generateValue: true
       - key: OPENAI_API_KEY
         sync: false
+      # Fisierele, in Cloudflare R2, jurisdictia UE (docs/plan-r2.md). Fara
+      # ele serverul nu porneste (optiuniDinMediu). Cheia are drept doar pe
+      # depozitul izorep-fisiere.
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_BUCKET
+        value: izorep-fisiere
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
       # Contul OpenAI are 30.000 de tokeni pe minut pe gpt-4.1.
       - key: IZOREP_CONCURENTA
         value: "1"

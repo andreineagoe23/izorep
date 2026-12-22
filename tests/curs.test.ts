@@ -9,6 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Baza } from "../src/db/client.js";
 import { creeazaServer } from "../src/server/app.js";
+import { depozitInMemorie } from "../src/server/depozit-fisiere.js";
 import { citesteCursBnr, VALABIL_MS } from "../src/server/curs.js";
 
 /** Forma fisierului BNR din 21 octombrie 2026, scurtat la trei monede. */
@@ -23,7 +24,7 @@ function server(raspunsuri: (() => Promise<string>)[]) {
   let ceas = 0;
   let cereri = 0;
   const app = creeazaServer({
-    db: {} as Baza, tenantId: "t",
+    db: {} as Baza, tenantId: "t", fisiere: depozitInMemorie(),
     curs: { aduce: () => raspunsuri[Math.min(cereri++, raspunsuri.length - 1)]!(), acum: () => ceas },
   });
   return {

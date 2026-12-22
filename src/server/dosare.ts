@@ -23,6 +23,8 @@ import {
 } from "../lucrari/dosare.js";
 import type { Stergere } from "../../web/stergere.js";
 import type { Context } from "./contract.js";
+import type { DepozitFisiere } from "./depozit-fisiere.js";
+import { octetii, puneFisier } from "./fisiere.js";
 import { Refuz } from "./repo.js";
 
 const iso = (d: Date): string => d.toISOString();
@@ -39,7 +41,8 @@ export async function stareDosare(tx: Baza): Promise<StareDosare> {
     fel: fisier.fel, document: fisier.document, cand: fisier.creatLa,
   }).from(fisier).orderBy(asc(fisier.creatLa), asc(fisier.id));
   const poze = await tx.select({ id: masuratoare.id, santier: masuratoare.santierId, cand: masuratoare.creatLa }).from(masuratoare)
-    .where(and(isNotNull(masuratoare.poza), isNotNull(masuratoare.santierId))).orderBy(asc(masuratoare.creatLa), asc(masuratoare.id));
+    .where(and(or(isNotNull(masuratoare.poza), isNotNull(masuratoare.cheie)), isNotNull(masuratoare.santierId)))
+    .orderBy(asc(masuratoare.creatLa), asc(masuratoare.id));
   return {
     beneficiari: ben.map((b) => ({ id: b.id, firma: b.firma ?? "", denumire: b.denumire })),
     dosare: dos.map((d) => ({
@@ -194,6 +197,18 @@ export async function dosareleLucrarilor(tx: Baza, ctx: Context): Promise<Rezult
 
 const amprenta = (b: Buffer): string => createHash("sha256").update(b).digest("hex");
 
+/**
+ * Același conținut, de același fel, e deja în același loc (`fisier_amprenta_idx`):
+ * nu se mai pune în depozit, ca să nu rămână un obiect fără rând.
+ */
+async function eDeja(tx: Baza, loc: { beneficiar: string; dosar: string | null; fel: string; sha: string }): Promise<boolean> {
+  const [f] = await tx.select({ id: fisier.id }).from(fisier).where(and(
+    eq(fisier.beneficiarId, loc.beneficiar), loc.dosar ? eq(fisier.dosarId, loc.dosar) : isNull(fisier.dosarId),
+    eq(fisier.fel, loc.fel), eq(fisier.sha256, loc.sha),
+  )).limit(1);
+  return Boolean(f);
+}
+
 /** Documentul descărcat acum din aplicație, în dosarul lucrării lui, cu octeții care au plecat. */
 export async function pastreazaDocument(
   tx: Baza, ctx: Context, x: { lucrare: Lucrarea; fel: FelDocument; document?: string | undefined; nume: string; continut: Buffer },
@@ -204,9 +219,13 @@ export async function pastreazaDocument(
   const d = await dosarulLucrarii(tx, ctx, x.lucrare);
   if (!d.id) return "fara-beneficiar";
   const [loc] = await tx.select({ ben: dosar.beneficiarId }).from(dosar).where(eq(dosar.id, d.id));
+  const sha = amprenta(x.continut);
+  if (await eDeja(tx, { beneficiar: loc!.ben, dosar: d.id, fel: x.fel, sha })) return "era";
+  const id = randomUUID();
   const pus = await tx.insert(fisier).values({
-    tenantId: ctx.tenantId, id: randomUUID(), beneficiarId: loc!.ben, dosarId: d.id, nume, tip, marime: x.continut.length,
-    sha256: amprenta(x.continut), continut: x.continut, fel: x.fel, document: x.document ?? null, creatDe: ctx.utilizatorId,
+    tenantId: ctx.tenantId, id, beneficiarId: loc!.ben, dosarId: d.id, nume, tip, marime: x.continut.length,
+    sha256: sha, cheie: await puneFisier(ctx, "fisier", id, x.continut, tip), fel: x.fel, document: x.document ?? null,
+    creatDe: ctx.utilizatorId,
   }).onConflictDoNothing().returning({ id: fisier.id });
   return pus.length ? "pus" : "era";
 }
@@ -224,9 +243,13 @@ export async function adaugaFisier(
     const [d] = await tx.select({ ben: dosar.beneficiarId }).from(dosar).where(eq(dosar.id, x.dosar));
     if (!d || d.ben !== x.beneficiar) throw new Refuz(404, "Dosarul nu mai există sau e la alt beneficiar.");
   }
+  const sha = amprenta(x.continut);
+  // Retrimis (același id) sau pus de două ori în același loc: e deja, fără un obiect în plus.
+  const [acelasi] = await tx.select({ id: fisier.id }).from(fisier).where(eq(fisier.id, x.id));
+  if (acelasi || await eDeja(tx, { beneficiar: x.beneficiar, dosar: x.dosar ?? null, fel: "incarcat", sha })) return "era";
   const pus = await tx.insert(fisier).values({
     tenantId: ctx.tenantId, id: x.id, beneficiarId: x.beneficiar, dosarId: x.dosar ?? null, nume, tip, marime: x.continut.length,
-    sha256: amprenta(x.continut), continut: x.continut, fel: "incarcat", creatDe: ctx.utilizatorId,
+    sha256: sha, cheie: await puneFisier(ctx, "fisier", x.id, x.continut, tip), fel: "incarcat", creatDe: ctx.utilizatorId,
   }).onConflictDoNothing().returning({ id: fisier.id });
   return pus.length ? "pus" : "era";
 }
@@ -367,7 +390,7 @@ const FisierZ = z.object({ id: Id, beneficiar: Id, dosar: Id.optional(), nume: z
 const caAtasament = (nume: string): string =>
   `attachment; filename*=UTF-8''${encodeURIComponent(nume).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 
-export function ruteDosare(inTenant: InTenant): Hono {
+export function ruteDosare(inTenant: InTenant, fisiere: DepozitFisiere): Hono {
   const app = new Hono();
   const trimite = (c: HonoCtx, f: { nume: string; tip: string; continut: Buffer }) =>
     c.body(new Uint8Array(f.continut), 200, { "Content-Type": f.tip, "Content-Disposition": caAtasament(f.nume) });
@@ -401,9 +424,10 @@ export function ruteDosare(inTenant: InTenant): Hono {
     return c.json({ rezultat: await inTenant(c, (tx, ctx) => adaugaFisier(tx, ctx, { ...x, continut: Buffer.from(continut, "base64") })) });
   });
   app.get("/fisiere/:id", async (c) => {
-    const [f] = await inTenant(c, (tx) => tx.select({ nume: fisier.nume, tip: fisier.tip, continut: fisier.continut }).from(fisier)
+    const [f] = await inTenant(c, (tx) => tx.select({ nume: fisier.nume, tip: fisier.tip, cheie: fisier.cheie, octeti: fisier.continut }).from(fisier)
       .where(eq(fisier.id, c.req.param("id"))));
-    return f ? trimite(c, f) : c.json({ eroare: "Fișierul nu mai există." }, 404);
+    if (!f) return c.json({ eroare: "Fișierul nu mai există." }, 404);
+    return trimite(c, { nume: f.nume, tip: f.tip, continut: (await octetii(fisiere, f))! });
   });
   app.delete("/fisiere/:id", async (c) => {
     await inTenant(c, (tx) => stergeFisier(tx, c.req.param("id")));
@@ -418,18 +442,21 @@ export function ruteDosare(inTenant: InTenant): Hono {
 
   /* Ce e deja în bază nu se copiază în dosar, doar se dă de aici. */
   app.get("/cereri/:id/fisier", async (c) => {
-    const [f] = await inTenant(c, (tx) => tx.select({ nume: cerere.nume, continut: cerere.fisier }).from(cerere)
+    const [f] = await inTenant(c, (tx) => tx.select({ nume: cerere.nume, cheie: cerere.cheie, octeti: cerere.fisier }).from(cerere)
       .where(eq(cerere.id, c.req.param("id"))));
     if (!f) return c.json({ eroare: "Cererea nu mai există." }, 404);
     const nume = numeCurat(f.nume);
+    const continut = (await octetii(fisiere, f))!;
     // Cererile vechi nu s-au verificat la încărcare: un tip necunoscut pleacă doar ca octeți.
-    return trimite(c, { nume, tip: tipFisier(nume, f.continut) ?? "application/octet-stream", continut: f.continut });
+    return trimite(c, { nume, tip: tipFisier(nume, continut) ?? "application/octet-stream", continut });
   });
   app.get("/poze/:id", async (c) => {
     const id = z.string().uuid().parse(c.req.param("id"));
-    const [p] = await inTenant(c, (tx) => tx.select({ poza: masuratoare.poza, tip: masuratoare.tipPoza, cand: masuratoare.creatLa }).from(masuratoare)
-      .where(eq(masuratoare.id, id)));
-    if (!p?.poza) return c.json({ eroare: "Poza nu mai există." }, 404);
+    const [r] = await inTenant(c, (tx) => tx.select({ cheie: masuratoare.cheie, octeti: masuratoare.poza, tip: masuratoare.tipPoza, cand: masuratoare.creatLa })
+      .from(masuratoare).where(eq(masuratoare.id, id)));
+    const poza = r ? await octetii(fisiere, r) : null;
+    const p = r && poza ? { ...r, poza } : null;
+    if (!p) return c.json({ eroare: "Poza nu mai există." }, 404);
     const ext = /^image\/(jpeg|png|webp|gif|heic|heif)$/.exec(p.tip ?? "")?.[1];
     return trimite(c, {
       nume: `Carnet ${iso(p.cand).slice(0, 10)}${ext ? `.${ext === "jpeg" ? "jpg" : ext}` : ""}`,

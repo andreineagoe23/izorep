@@ -33,7 +33,7 @@ Baza de pe Render are azi câțiva MB de fișiere: **mutarea se face acum, înai
   fără rând: îl strânge curățenia (Faza 4). Invers (rândul fără obiect) nu se poate întâmpla.
 - **Ordinea la ștergere**: întâi rândurile (tranzacția de azi), apoi cheile din R2, după commit. Un R2 căzut lasă
   obiecte fără rând, nu rânduri fără fișier.
-- **Local ca pe Render**: același cod, cu un depozit S3 local (MinIO în `docker-compose`, lângă Postgres). Fără
+- **Local ca pe Render**: același cod, cu un depozit S3 local (SeaweedFS în `docker-compose`, lângă Postgres). Fără
   variabilele R2 serverul refuză să pornească în producție (`NODE_ENV=production`), ca să nu scrie tăcut în bază.
 - **Bytea rămâne coloană, golită**, nu ștearsă: o migrare care scoate coloanele vine după ce totul e mutat și
   verificat (Faza 5), separat.
@@ -50,7 +50,7 @@ Baza de pe Render are azi câțiva MB de fișiere: **mutarea se face acum, înai
 ## Faza 1: depozitul de fișiere în cod (~1 zi)
 
 - `src/server/depozit-fisiere.ts`: interfața `DepozitFisiere { pune(cheie, octeți, tip), ia(cheie), sterge(chei) }`
-  și două implementări: **S3** (R2 și MinIO, prin `@aws-sdk/client-s3` sau `aws4fetch`; de ales cea mai mică) și
+  și două implementări: **S3** (R2 și SeaweedFS, prin `@aws-sdk/client-s3` sau `aws4fetch`; de ales cea mai mică) și
   **în memorie**, pentru teste. Se primește în `creeazaServer({ fisiere })`, ca modelul: testele nu ating rețeaua.
 - **Migrarea 0025** (scrisă de mână, citită înainte de rulare):
   - `cheie text` pe `cerere`, `fisier`, `document_furnizor`, `masuratoare`; coloanele `bytea` devin nule;
@@ -92,8 +92,8 @@ Baza de pe Render are azi câțiva MB de fișiere: **mutarea se face acum, înai
 
 Ca la fazele v2, pe ramura `r2-fisiere`:
 
-1. Suita pe Postgres + MinIO (CI: încă un serviciu, `minio/minio`, lângă `postgres:18`); typecheck; build.
-2. Local, pe `build:server` cu MinIO: cerere → ofertă (în dosar) → aviz și factură cu PDF → poze din carnet →
+1. Suita pe Postgres + SeaweedFS (CI: încă un serviciu, `minio/minio`, lângă `postgres:18`); typecheck; build.
+2. Local, pe `build:server` cu SeaweedFS: cerere → ofertă (în dosar) → aviz și factură cu PDF → poze din carnet →
    situație → recepție; fiecare fișier descărcat identic octet cu octet cu cel pus; ștergerea lucrării golește
    cheile ei; `fisiere-r2 --scrie` pe o bază cu fișiere vechi în `bytea`, apoi aceleași descărcări.
 3. Pe `izorep-fisiere-dev`, de pe laptop: aceleași, pe R2 adevărat.

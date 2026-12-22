@@ -33,6 +33,9 @@ import {
 import { numeArticol } from "../../web/stoc-vizual.js";
 import { valoareInMoneda, valoareOferta, type CerereOferta } from "../../web/oferta.js";
 import { dosareleLucrarilor, dosarulLucrarii, stareDosare, stergeDinDosare } from "./dosare.js";
+import { puneFisier, type UndeE } from "./fisiere.js";
+import { tipFisier } from "../lucrari/dosare.js";
+import { createHash, randomUUID } from "node:crypto";
 import type { NecesarLucrare, StareDepozit } from "../../web/depozit-local.js";
 import type { OfertaEmisa } from "../../web/oferte-local.js";
 import type { IntrareIstoric } from "../../web/istoric.js";
@@ -42,7 +45,7 @@ import type {
 
 /** O cerere care nu se poate face; mesajul ajunge pe ecran, deci e in romana. */
 export class Refuz extends Error {
-  constructor(public cod: 400 | 404 | 409, mesaj: string) { super(mesaj); }
+  constructor(public cod: 400 | 404 | 409 | 503, mesaj: string) { super(mesaj); }
 }
 
 const nr = (v: string | null): number | null => (v === null ? null : Number(v));
@@ -207,16 +210,32 @@ export async function listaCereri(tx: Baza): Promise<IntrareIstoric[]> {
     intrebari: sql<number | null>`(${cerere.lucru}->>'intrebari')::int`,
   }).from(cerere).orderBy(desc(cerere.cand));
   return rows.map(({ antet, deVerificat, intrebari, ...r }) => ({
-    ...meta({ ...r, tenantId: "", fisier: Buffer.alloc(0), lucru: {}, creatDe: null, actualizatLa: r.cand, versiune: 0, actualizatDe: null }),
+    ...meta({ ...r, tenantId: "", fisier: null, cheie: null, sha256: null, lucru: {}, creatDe: null, actualizatLa: r.cand, versiune: 0, actualizatDe: null }),
     ...(antet ? { antet } : {}), ...(deVerificat !== null && deVerificat !== undefined ? { deVerificat } : {}),
     ...(intrebari !== null && intrebari !== undefined ? { intrebari } : {}),
   }));
 }
 
-export async function citesteCerere(tx: Baza, id: string): Promise<CererePeFir | null> {
+/**
+ * Cererea, fără fișier: ruta îl aduce după tranzacție (`octetii`), din depozit
+ * sau, la cererile nemutate încă, din bază. Pagina îl primește în base64.
+ */
+export async function citesteCerere(tx: Baza, id: string): Promise<{ cerere: CererePeFir; fisier: UndeE } | null> {
   const [c] = await tx.select().from(cerere).where(eq(cerere.id, id));
   if (!c) return null;
-  return { ...meta(c), ...(c.lucru as object), fisier: c.fisier.toString("base64"), versiune: c.versiune } as CererePeFir;
+  return {
+    cerere: { ...meta(c), ...(c.lucru as object), versiune: c.versiune } as CererePeFir,
+    fisier: { cheie: c.cheie, octeti: c.fisier },
+  };
+}
+
+const sha256 = (b: Uint8Array): string => createHash("sha256").update(b).digest("hex");
+
+/** Fișierul clientului, pus în depozit: rândul nou primește cheia și amprenta, nu octeții. */
+async function fisierCerere(ctx: Context, id: string, nume: string, base64: string): Promise<{ cheie: string; sha256: string }> {
+  const octeti = Buffer.from(base64, "base64");
+  const tip = tipFisier(nume, octeti) ?? "application/octet-stream";
+  return { cheie: await puneFisier(ctx, "cerere", id, octeti, tip), sha256: sha256(octeti) };
 }
 
 /** Lucrul omului pe cerere: tot ce nu e metadata sau fisier. */
@@ -245,7 +264,7 @@ export async function salveazaCerere(tx: Baza, ctx: Context, c: CererePeFir): Pr
   if (!are) {
     if (c.fisier === undefined) throw new Refuz(400, "Cererea nu e pe server: trimite-o cu tot cu fișier.");
     await tx.insert(cerere).values({
-      tenantId: ctx.tenantId, id: c.id, fisier: Buffer.from(c.fisier, "base64"), creatDe: ctx.utilizatorId, ...val, versiune: 1,
+      tenantId: ctx.tenantId, id: c.id, ...await fisierCerere(ctx, c.id, c.nume, c.fisier), creatDe: ctx.utilizatorId, ...val, versiune: 1,
     });
     return 1;
   }
@@ -755,9 +774,13 @@ export async function inventariaza(
 
 export async function adaugaMasuratoare(tx: Baza, ctx: Context, m: MasuratoareDeSalvat): Promise<void> {
   const poza = m.poza?.match(/^data:([^;]+);base64,(.*)$/s);
+  // Id-ul se face aici, nu în bază: cheia pozei îl poartă, iar poza pleacă înaintea rândului.
+  const id = randomUUID();
+  const octeti = poza ? Buffer.from(poza[2]!, "base64") : null;
   await tx.insert(masuratoare).values({
-    tenantId: ctx.tenantId, scop: m.scop, santierId: m.santierId ?? null,
-    poza: poza ? Buffer.from(poza[2]!, "base64") : null, tipPoza: poza?.[1] ?? null,
+    id, tenantId: ctx.tenantId, scop: m.scop, santierId: m.santierId ?? null,
+    cheie: octeti ? await puneFisier(ctx, "masuratoare", id, octeti, poza![1]!) : null,
+    marime: octeti?.length ?? null, tipPoza: poza?.[1] ?? null,
     randuri: m.randuri ?? [], creatDe: ctx.utilizatorId,
   });
 }
@@ -776,10 +799,13 @@ export async function muta(tx: Baza, ctx: Context, d: Mutare): Promise<RezultatM
 
   for (const c of d.cereri) {
     if (!c.fisier) continue;
+    // Ce e deja pe server nu se pune din nou în depozit: s-ar rescrie degeaba.
+    const [are] = await tx.select({ id: cerere.id }).from(cerere).where(eq(cerere.id, c.id));
+    if (are) continue;
     const nou = await tx.insert(cerere).values({
       tenantId: ctx.tenantId, id: c.id, nume: c.nume, marime: c.marime, cand: new Date(c.cand), model: c.model,
       destinatie: c.destinatie ?? null, pozitii: c.pozitii, tarifate: c.tarifate, valoare: c.valoare.toFixed(2),
-      fisier: Buffer.from(c.fisier, "base64"), lucru: lucruDin(c), creatDe: ctx.utilizatorId,
+      ...await fisierCerere(ctx, c.id, c.nume, c.fisier), lucru: lucruDin(c), creatDe: ctx.utilizatorId,
     }).onConflictDoNothing().returning({ id: cerere.id });
     r.cereri += nou.length;
   }
@@ -982,16 +1008,21 @@ export async function ataseazaDocument(
   if (!c.trimisa) throw new Refuz(409, "Documentul se atașează după ce comanda a fost trimisă.");
   const f = d.fisier.match(/^data:([^;]+);base64,(.*)$/s);
   if (!f) throw new Refuz(400, "Fișierul nu are forma așteptată.");
+  // Retrimis: e deja, iar fișierul lui nu se pune din nou.
+  const [are] = await tx.select({ id: documentFurnizor.id }).from(documentFurnizor).where(eq(documentFurnizor.id, d.id));
+  if (are) return;
+  const octeti = Buffer.from(f[2]!, "base64");
   await tx.insert(documentFurnizor).values({
     tenantId: ctx.tenantId, id: d.id, comandaId: d.comanda, tip: d.tip, numar: d.numar, nume: d.nume,
-    tipFisier: f[1]!, fisier: Buffer.from(f[2]!, "base64"), creatDe: ctx.utilizatorId,
+    tipFisier: f[1]!, cheie: await puneFisier(ctx, "document_furnizor", d.id, octeti, f[1]!), marime: octeti.length,
+    creatDe: ctx.utilizatorId,
   }).onConflictDoNothing();
 }
 
-export async function fisierDocument(tx: Baza, id: string): Promise<{ nume: string; tip: string; fisier: Buffer } | null> {
-  const [r] = await tx.select({ nume: documentFurnizor.nume, tip: documentFurnizor.tipFisier, fisier: documentFurnizor.fisier })
+export async function fisierDocument(tx: Baza, id: string): Promise<{ nume: string; tip: string; fisier: UndeE } | null> {
+  const [r] = await tx.select({ nume: documentFurnizor.nume, tip: documentFurnizor.tipFisier, cheie: documentFurnizor.cheie, octeti: documentFurnizor.fisier })
     .from(documentFurnizor).where(eq(documentFurnizor.id, id));
-  return r ?? null;
+  return r ? { nume: r.nume, tip: r.tip, fisier: { cheie: r.cheie, octeti: r.octeti } } : null;
 }
 
 /* --------------------------------------------- lista Conlit (Etapa 2, N7) */

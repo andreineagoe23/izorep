@@ -61,6 +61,19 @@ jobs:
             exit 1
           fi
 
+      # Depozitul de fisiere, ca local (docker-compose.yml). Nu ca serviciu:
+      # serviciile din GitHub Actions nu primesc comanda containerului.
+      - name: Depozitul de fisiere (SeaweedFS)
+        run: |
+          docker run -d --name izorep-fisiere -p 9010:8333 \
+            -v "$PWD/config/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:4.59 server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data
+          # Raspunde (403 fara semnatura) cand S3-ul e sus.
+          for i in $(seq 1 60); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9010/)" != "000" ] && exit 0; sleep 1
+          done
+          docker logs izorep-fisiere; exit 1
+
       - name: Migrari si date
         run: npm run db:migrate && npm run db:seed
 
@@ -69,6 +82,7 @@ jobs:
       - name: Teste
         env:
           IZOREP_CERE_BAZA: "1"
+          IZOREP_CERE_DEPOZIT: "1"
         run: npx vitest run --reporter=default --reporter=json --outputFile=teste.json
 
       # Fisierele clientilor (../attachments) nu sunt in repo, deci testele pe
