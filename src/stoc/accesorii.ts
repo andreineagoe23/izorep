@@ -127,6 +127,40 @@ function asemanare(a: readonly string[], b: readonly string[]): number {
 /** Pragul potrivirii aproximative: trei cuvinte din patru, cu toate numerele la fel. */
 const PRAG = 0.75;
 
+/** Unitatile lipite de un numar („75MM X 50M”, „2,5 L”): nu deosebesc doua produse, doar scrierea. */
+const UNITATE = new Set(["MM", "CM", "M", "ML", "MP", "M2", "KG", "G", "GR", "L", "LT", "BUC", "BUCX", "ROLA", "RL", "ROL", "MY", "MIC", "U"]);
+const SINONIM: Record<string, string> = { ALUMINIU: "ALU", ALUMINIUM: "ALU", ALUM: "ALU", AL: "ALU", RANF: "RANFORSATA" };
+
+/**
+ * Cheia de comparat (22 decembrie 2026, BANDA ALU.COROPLAST 930SE 75x50 de pe
+ * Render): fara unitatea de dupa un numar, cu „aluminiu” = „alu”. Cheia
+ * exacta ramane cea de mai sus; asta e doar pentru potrivirea de rezerva.
+ */
+function comparabile(cheie: string): string[] {
+  const b = cheie.split(" ");
+  return b.filter((x, i) => !(UNITATE.has(x) && i > 0 && (eNumar(b[i - 1]!) || b[i - 1] === "X" || UNITATE.has(b[i - 1]!))))
+    .map((x) => SINONIM[x] ?? x);
+}
+
+/** `mic` apare in ordine in `mare` (numerele la fel, cuvintele cu o litera diferenta). */
+function cuprins(mic: readonly string[], mare: readonly string[]): boolean {
+  let j = 0;
+  for (const x of mare) if (j < mic.length && (eNumar(x) ? x === mic[j] : !eNumar(mic[j]!) && aproapeEgale(x, mic[j]!))) j++;
+  return j === mic.length;
+}
+
+/** Candidata cea mai buna, doar daca e singura cu scorul ei. */
+function singura(candidate: readonly { p: ProdusCatalog; s: number }[]): ProdusCatalog | null {
+  const max = Math.max(...candidate.map((c) => c.s));
+  // Aceeasi cheie scrisa de doua ori in lista („Banda alu Coroplast 930SE 75x50” si „BANDA ALU.COROPLAST
+  // 930SE 75X50”) e acelasi produs: se ia denumirea pastrata, ca la potrivirea exacta.
+  const cele = new Map(candidate.filter((c) => c.s === max).map((c) => {
+    const p = catalog().dupaCheie.get(c.p.cheie) ?? c.p;
+    return [p.denumire, p] as const;
+  }));
+  return cele.size === 1 ? [...cele.values()][0]! : null;
+}
+
 /**
  * Produsul din lista firmei pentru o denumire de pe factura. Null = niciunul
  * sigur: alege omul. Aproximativa cere aceleasi numere, in aceeasi ordine,
@@ -138,24 +172,32 @@ export function produsDinDenumire(text: string): PotrivireProdus | null {
   if (!cheie) return null;
   const exact = c.dupaCheie.get(cheie);
   if (exact) return { produs: exact, potrivire: "exacta" };
-  const b = cheie.split(" ");
-  const numere = b.filter(eNumar).join(" ");
-  const cuvinte = b.filter((x) => !eNumar(x) && x !== "X");
+  // Aceeasi denumire, doar cu unitatile scrise altfel („75mm x 50m”, „aluminiu”): ca exacta.
+  const comp = comparabile(cheie);
+  const egale = singura(c.produse.filter((p) => comparabile(p.cheie).join(" ") === comp.join(" ")).map((p) => ({ p, s: 1 })));
+  if (egale) return { produs: egale, potrivire: "exacta" };
+  // Aceleasi numere, aproape aceleasi cuvinte, in orice ordine: o singura candidata (dublurile listei sunt una).
+  const numere = comp.filter(eNumar).join(" ");
+  const cuvinte = comp.filter((x) => !eNumar(x) && x !== "X");
   if (!numere && cuvinte.length < 2) return null;
-  let cel: { p: ProdusCatalog; s: number } | null = null;
-  let alDoilea = 0;
-  const vazute = new Set<string>();
-  for (const p of c.produse) {
-    if (vazute.has(p.cheie)) continue;
-    vazute.add(p.cheie);
-    const pb = p.cheie.split(" ");
-    if (pb.filter(eNumar).join(" ") !== numere) continue;
+  const apropiate = c.produse.flatMap((p) => {
+    const pb = comparabile(p.cheie);
+    if (pb.filter(eNumar).join(" ") !== numere) return [];
     const s = asemanare(cuvinte, pb.filter((x) => !eNumar(x) && x !== "X"));
-    if (s < PRAG) continue;
-    if (!cel || s > cel.s) { alDoilea = cel?.s ?? 0; cel = { p, s }; } else if (s > alDoilea) alDoilea = s;
-  }
-  // Doua candidate la fel de aproape: nu alegem noi intre ele.
-  return cel && cel.s > alDoilea ? { produs: cel.p, potrivire: "aproximativa" } : null;
+    return s >= PRAG ? [{ p, s }] : [];
+  });
+  const apropiat = singura(apropiate);
+  if (apropiat) return { produs: apropiat, potrivire: "aproximativa" };
+  if (apropiate.length > 0) return null; // doua candidate la fel de aproape: nu alegem noi intre ele
+  // Ultima: denumirea din lista intreaga in textul facturii, cu un cod sau cuvinte in plus
+  // („100234 BANDA ALU.COROPLAST 930SE 75x50 (50m/rola)”): cea mai lunga, daca e singura.
+  const incluse = c.produse.flatMap((p) => {
+    const pc = comparabile(p.cheie);
+    const nr = pc.filter(eNumar).length;
+    return nr >= 1 && pc.length - nr >= 2 && cuprins(pc, comp) ? [{ p, s: pc.length }] : [];
+  });
+  const inclus = singura(incluse);
+  return inclus ? { produs: inclus, potrivire: "aproximativa" } : null;
 }
 
 /* ------------------------------------------------------------- unitatea */

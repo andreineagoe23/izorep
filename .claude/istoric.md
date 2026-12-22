@@ -49,6 +49,11 @@ factura direct din Lucrări → Materiale.
 - Pe rândul facturii: întâi `articolDinDenumire` ca înainte, apoi catalogul: exact → ales automat; apropiat → ales cu
   semnul `dupa_denumire`; servicii/ambalaj/transport → „nu e de stoc”. La „de ales”: căutare „sau caută un accesoriu”.
   Același lucru în `receptieDinCitire`. Teste: `tests/accesorii.test.ts`.
+- După proba lui Adrian pe Render („BANDA ALU.COROPLAST 930SE 75x50” rămânea de ales): unitățile de lângă numere
+  („75mm x 50m”) și „aluminiu” / „alu” nu mai despart produsele; dublurile din Excel („Banda alu Coroplast 930SE
+  75x50” și „BANDA ALU.COROPLAST 930SE 75X50”) sunt un singur produs, nu două candidate; o denumire din listă
+  întreagă în textul facturii (cu cod sau „50m/rolă” în plus) e aleasă, de verificat (`comparabile`, `cuprins`,
+  `singura` în `accesorii.ts`). Textul exact citit de model pe factura lui Adrian nu l-am văzut.
 - Pe fila Materiale a lucrării, „Am primit o factură (poză sau PDF)” deschide formularul pe loc (`cardFactura` /
   `legaFactura` cu șantierul), cu starea ținută separat pe fiecare șantier; după salvare rămâi pe fila Materiale.
   `#/comenzi?factura=` merge în continuare.

@@ -80,13 +80,27 @@ describe("pe rândul facturii", () => {
   });
 
   it("o denumire aproape la fel: propusă, de verificat; fără candidată sigură, de ales", () => {
-    const r = rand("BANDA ALUMINIU COROPLAST 930 SE 50X50");
+    const r = rand("BANDA ALU COROPLAST 930 SE AUTOADEZIVA 50X50");
     expect([r.articol?.denumire, r.semn]).toEqual(["Banda alu Coroplast 930SE 50x50", "dupa_denumire"]);
     // Alte numere: alt produs, nu se ghicește.
     expect(rand("BANDA ALU COROPLAST 930 SE 60X50").semn).toBe("de_ales");
     // Prea puțin scris ca să fie sigur.
     expect(rand("BANDA 50X50").semn).toBe("de_ales");
     expect(rand("Ceva ce firma n-a cumpărat niciodată").semn).toBe("de_ales");
+  });
+
+  it("aceeași bandă scrisă altfel pe factură se alege singură (Render, 22 decembrie 2026)", () => {
+    // Unitățile lângă numere și „aluminiu” nu schimbă produsul: aleasă, fără nimic de verificat.
+    for (const d of ["BANDA ALU.COROPLAST 930SE 75x50", "BANDA ALU.COROPLAST 930SE 75mmx50m",
+      "BANDA ALU. COROPLAST 930 SE 75 x 50 mm", "Banda aluminiu Coroplast 930 SE 75x50", "BANDA ALU COROPLAST 930SE 75X50 ROLA"]) {
+      const r = rand(d, "BUC");
+      expect([r.articol?.denumire, r.semn], d).toEqual(["Banda alu Coroplast 930SE 75x50", undefined]);
+    }
+    // Cu codul articolului sau cu ambalajul în denumire: aleasă, de verificat.
+    for (const d of ["1002345 BANDA ALU.COROPLAST 930SE 75x50", "BANDA ALU.COROPLAST 930SE 75X50 (50m/rola)"]) {
+      const r = rand(d, "BUC");
+      expect([r.articol?.denumire, r.semn], d).toEqual(["Banda alu Coroplast 930SE 75x50", "dupa_denumire"]);
+    }
   });
 
   it("serviciile din listă rămân în afara stocului", () => {
