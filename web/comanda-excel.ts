@@ -13,7 +13,7 @@
 import type { Comanda } from "../src/stoc/comenzi.js";
 import { cantitateComanda } from "../src/stoc/comenzi.js";
 import { denumireComanda, kgPeMp } from "../src/stoc/produse.js";
-import { esteAnulata, laFurnizor, type Miscare } from "../src/stoc/registru.js";
+import { esteAnulata, laFurnizor, umDocument, type Miscare } from "../src/stoc/registru.js";
 import { estePornire } from "../src/stoc/inventar.js";
 import { bani } from "../src/pricing/engine.js";
 
@@ -76,7 +76,7 @@ export function randEvidenta(m: Miscare, proiect: string, semn: 1 | -1, pretMedi
   const kg = kgPeMp(m.articol);
   const q = Math.abs(m.cantitate);
   const cant = semn * (kg !== null ? Math.round(q * kg * 1000) / 1000 : q);
-  const um = kg !== null ? "KG" : m.articol.um === "ml" ? "ML" : "MP";
+  const um = kg !== null ? "KG" : umDocument(m.articol.um);
   // Pretul din stoc e pe unitatea articolului; in evidenta, pe unitatea de pe factura.
   const peDoc = (v: number): number => (kg !== null ? v / kg : v);
   const r4 = (v: number): number => Math.round(v * 10000) / 10000;

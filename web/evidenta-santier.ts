@@ -20,7 +20,7 @@
 import { bani } from "../src/pricing/engine.js";
 import { denumireComanda } from "../src/stoc/produse.js";
 import { motivAfisat, notaAfisata } from "../src/stoc/motiv.js";
-import { esteAnulata, laFurnizor, pretMediu, type Miscare } from "../src/stoc/registru.js";
+import { esteAnulata, laFurnizor, pretMediu, umDocument, type Miscare } from "../src/stoc/registru.js";
 import { CAPETE_EVIDENTA, randEvidenta, type Celula } from "./comanda-excel.js";
 
 export const CAPETE_EVIDENTA_SANTIER = [...CAPETE_EVIDENTA, "TIP MISCARE", "DE UNDE / UNDE", "MOTIV / NOTA"] as const;
@@ -81,7 +81,7 @@ export function evidentaSantier(
   return {
     miscari: randuri,
     sold: [...sold.values()].map((s) => [
-      denumireComanda(s.m.articol).toUpperCase(), s.m.articol.um === "ml" ? "ML" : "MP",
+      denumireComanda(s.m.articol).toUpperCase(), umDocument(s.m.articol.um),
       r2(s.adus), r2(s.consumat), r2(s.plecat), r2(s.ajustat), r2(s.adus - s.consumat - s.plecat + s.ajustat),
     ]),
   };

@@ -20,7 +20,7 @@
  */
 import { diametreDin, lista } from "../pricing/lists.js";
 import { KG_PE_MP_PE_MM, type Categorie } from "./necesar.js";
-import { formaArticol, type Articol } from "./registru.js";
+import { denumireAccesoriu, esteAccesoriu, formaArticol, type Articol } from "./registru.js";
 
 export interface ArticolCitit {
   sistem: string;
@@ -96,7 +96,11 @@ const ROTUND = (n: number): string => n.toLocaleString("ro-RO", { maximumFractio
  * Cum se scrie articolul pe comanda. Forma e cea din comanda reala TRANSAVIA
  * (13 iulie 2026): „Cochilii caserate Ø140 x 50 mm = 350 m".
  */
-export function denumireComanda(a: Pick<Articol, "sistem" | "grosime_mm" | "rand" | "forma" | "marca">): string {
+export function denumireComanda(
+  a: Pick<Articol, "sistem" | "grosime_mm" | "rand" | "forma" | "marca"> & { cheie?: string; denumire?: string },
+): string {
+  // Accesoriul se cere cum il scrie furnizorul, din lista de produse a firmei.
+  if (esteAccesoriu(a)) return a.cheie || a.denumire ? denumireAccesoriu({ cheie: a.cheie ?? "", ...(a.denumire ? { denumire: a.denumire } : {}) }) : "Accesoriu";
   const g = a.grosime_mm !== null ? ROTUND(a.grosime_mm) : "";
   const forma = formaArticol(a);
   const brand = a.marca ? ` (${a.marca})` : "";

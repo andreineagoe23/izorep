@@ -9,12 +9,12 @@ import { MATERIAL } from "./import/text.js";
 import type { Sistem } from "../src/pricing/types.js";
 import type { Categorie, MaterialNecesar, Necesar } from "../src/stoc/necesar.js";
 import type { DeComandatSantier } from "../src/stoc/comenzi.js";
-import { articolDin, formaArticol, type UM } from "../src/stoc/registru.js";
+import { articolDin, denumireAccesoriu, esteAccesoriu, formaArticol, umScurt, type UM } from "../src/stoc/registru.js";
 
 /** 50 → „50", 0.8 → „0,8", 12.345 → „12,35". */
 export const cifra = (n: number): string => n.toLocaleString("ro-RO", { maximumFractionDigits: 2 });
 
-export const unitate = (um: UM): string => (um === "ml" ? "ml" : "m²");
+export const unitate = (um: UM): string => umScurt(um);
 
 export const cantitate = (n: number, um: UM): string => `${cifra(n)} ${unitate(um)}`;
 
@@ -29,7 +29,10 @@ const NUME_FORMA: Record<Categorie, string> = { tub: "tub", saltea: "saltea, m²
  */
 export function numeArticol(a: {
   sistem: string; grosime_mm: number | null; rand: number | null; marca?: string; forma?: Categorie; categorie?: Categorie;
+  cheie?: string; denumire?: string;
 }): string {
+  // Accesoriul (adeziv, banda, suruburi): denumirea din lista de produse a firmei.
+  if (esteAccesoriu(a)) return denumireAccesoriu({ cheie: a.cheie ?? "", ...(a.denumire ? { denumire: a.denumire } : {}) });
   const material = MATERIAL[a.sistem as Sistem] ?? a.sistem;
   const grosime = a.grosime_mm !== null ? ` ${cifra(a.grosime_mm)} mm` : "";
   const forma = a.categorie ?? formaArticol(a);

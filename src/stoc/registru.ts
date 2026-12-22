@@ -17,7 +17,28 @@ import { ambalajImplicit } from "./ambalaje.js";
 import { cheieFaraForma, cheieMaterial, formaImplicita, type Categorie, type MaterialNecesar } from "./necesar.js";
 
 export type TipMiscare = "intrare" | "transfer" | "consum" | "retur" | "ajustare";
-export type UM = "ml" | "m2";
+/**
+ * Unitatile accesoriilor (adezivi, benzi, suruburi, coturi PVC …), cum vin pe
+ * factura: izolatia e mereu in ml sau m², un accesoriu in ce scrie furnizorul.
+ */
+export const UM_ACCESORII = ["buc", "kg", "l", "rola", "set", "pachet", "cutie", "sac", "ml", "m2"] as const;
+export type UmAccesoriu = (typeof UM_ACCESORII)[number];
+/** Izolatia: ml sau m². Accesoriile: oricare din `UM_ACCESORII`. */
+export type UM = "ml" | "m2" | UmAccesoriu;
+
+/** Cum se scrie unitatea pentru om: „m²”, „rolă”, „buc”. */
+export const umScurt = (um: UM): string => (um === "m2" ? "m²" : um === "rola" ? "rolă" : um);
+/** Cum se scrie unitatea pe un document (evidenta firmei): „ML”, „MP”, „BUC”. */
+export const umDocument = (um: UM): string => (um === "m2" ? "MP" : um.toUpperCase());
+
+/**
+ * Sistemul accesoriilor: produsele din lista firmei care nu sunt izolatie pe
+ * dimensiuni (`data/referinte/denumiri-produse.json`, 22 decembrie 2026). Fara
+ * grosime, fara ø: le deosebeste denumirea, iar cheia o poarta, ca sa se poata
+ * citi si din baza (unde articolul n-are coloana pentru denumire).
+ */
+export const ACCESORIU = "accesoriu";
+export const esteAccesoriu = (a: Pick<Articol, "sistem">): boolean => a.sistem === ACCESORIU;
 
 export interface Articol {
   /** `cheieMaterial`, plus `|marca` cand articolul are marca. */
@@ -39,15 +60,29 @@ export interface Articol {
    * pe intrare, iar „De comandat" aduna toate marcile aceluiasi material.
    */
   marca?: string;
+  /** La accesorii (`ACCESORIU`): denumirea produsului din lista firmei. */
+  denumire?: string;
 }
+
+/** Accesoriul din lista de produse, in unitatea de pe factura. */
+export const articolAccesoriu = (denumire: string, um: UmAccesoriu): Articol => ({
+  cheie: `${ACCESORIU}|${um}|${denumire}`, sistem: ACCESORIU, grosime_mm: null, rand: null, um, denumire,
+});
+
+/** Denumirea accesoriului, si la cel citit din baza (doar cu cheia). */
+export const denumireAccesoriu = (a: Pick<Articol, "cheie"> & { denumire?: string }): string =>
+  a.denumire ?? a.cheie.split("|").slice(2).join("|");
 
 /** Forma articolului, si la cele scrise fara ea. */
 export const formaArticol = (a: Pick<Articol, "sistem" | "rand" | "forma">): Categorie =>
   a.forma ?? formaImplicita(a.sistem, a.rand);
 
-/** Materialul fara marca: pe ea se potriveste stocul cu necesarul. */
-export const cheieBaza = (a: Pick<Articol, "sistem" | "grosime_mm" | "rand" | "forma">): string =>
-  cheieMaterial(a.sistem, formaArticol(a), a.grosime_mm, a.rand);
+/**
+ * Materialul fara marca: pe ea se potriveste stocul cu necesarul. Accesoriul
+ * n-are marca, iar ce-l deosebeste (denumirea, unitatea) e in cheia lui.
+ */
+export const cheieBaza = (a: Pick<Articol, "sistem" | "grosime_mm" | "rand" | "forma"> & { cheie?: string }): string =>
+  esteAccesoriu(a) && a.cheie ? a.cheie : cheieMaterial(a.sistem, formaArticol(a), a.grosime_mm, a.rand);
 
 /** Cum se cumpara un articol: ambalajul si cat contine, in unitatea articolului (S13). */
 export interface Ambalaj {
@@ -132,9 +167,14 @@ export interface Sold {
 
 /** Tubul se masoara in metri; saltelele, placile si tabla pe suprafata. */
 export function articolDin(
-  m: Pick<MaterialNecesar, "sistem" | "grosime_mm" | "rand"> & { categorie?: Categorie; forma?: Categorie },
+  m: Pick<MaterialNecesar, "sistem" | "grosime_mm" | "rand"> & { categorie?: Categorie; forma?: Categorie; cheie?: string; um?: UM; denumire?: string },
   marca?: string,
 ): Articol {
+  // Accesoriul ramane cum e: denumirea si unitatea sunt in cheie, iar marca n-o are.
+  if (esteAccesoriu(m) && m.cheie) {
+    return articolAccesoriu(denumireAccesoriu({ cheie: m.cheie, ...(m.denumire ? { denumire: m.denumire } : {}) }),
+      (m.um ?? m.cheie.split("|")[1]) as UmAccesoriu);
+  }
   const forma = m.categorie ?? m.forma ?? formaImplicita(m.sistem, m.rand);
   const brand = marca?.trim();
   return {

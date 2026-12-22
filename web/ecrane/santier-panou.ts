@@ -14,7 +14,7 @@ import {
 } from "../date.js";
 import { consumPlan } from "../consum-vizual.js";
 import { consumSituatie, dinMarci } from "../../src/stoc/consum.js";
-import { cheieBaza } from "../../src/stoc/registru.js";
+import { cheieBaza, umScurt } from "../../src/stoc/registru.js";
 import { numeArticol } from "../stoc-vizual.js";
 import { depozite, ramasPeNecesar } from "../materiale.js";
 import { alegereNoua, aplicaComanda, ecranComanda, schimbaAlegerea, type AlegereComanda } from "../comanda-lipsa.js";
@@ -41,6 +41,8 @@ import { adaugaLoc, locuriPeScurt } from "../../src/lucrari/locuri.js";
 import { avertismenteMaterial, type AvertismentMaterial } from "../../src/lucrari/material-situatie.js";
 import { FARA_ZONA } from "../../src/santier/agrega.js";
 import { avertismente, butonAnulare, listaLocuri, randSub, type Completare } from "../situatie-vizual.js";
+import { cardFactura, deschideFacturaPe, facturaDeschisaPe, legaFactura } from "./factura-directa.js";
+import { modelPornit } from "../imagine.js";
 
 export type FilaSantier = "situatii" | "materiale" | "inchidere" | "plan";
 
@@ -114,6 +116,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   /** Fila Materiale: rândul cu materialele care au tot, desfăcut; „Comandă ce lipsește” deschisă. */
   let desfacut = false;
   let comanda: AlegereComanda | null = null;
+  /** „Am primit o factură” pe fila Materiale: citirea din poză sau PDF, dacă serverul are modelul. */
+  let cuModel = false;
 
   const plan = (): PlanSantier | undefined => planuri.find((p) => p.id === opt.plan);
 
@@ -197,8 +201,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       ${poateReguli && !reguli ? `<button type="button" class="secundar" data-act="reguli"${seDeschidReguli ? " disabled" : ""}>${
         seDeschidReguli ? "Se deschide…" : "Schimbă regulile de calcul"}</button>` : ""}
       <a class="secundar " href="#/masuratori/${encodeURIComponent(p.id)}/comanda">Comandă din poze</a>
-      <a class="secundar " href="#/comenzi?factura=${encodeURIComponent(p.id)}">Am primit o factură (poză sau PDF)</a>
-    </div>`;
+      ${facturaDeschisaPe(p.id) ? "" : `<button type="button" class="secundar" data-act="factura">Am primit o factură (poză sau PDF)</button>`}
+    </div>
+    ${cardFactura(cuModel, p.id)}`;
     const card = reguli?.cerere ? `${cardNecesar(reguli.cerere.necesar(reguli.r))}${
       reguli.eroare ? `<p class="alerta" role="alert">${esc(reguli.eroare)}</p>` : ""}` : "";
     // Albastru doar cât e pasul lucrării („Urmează” nu-l mai desenează pe fila asta);
@@ -286,7 +291,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       if (ultima && !p.inchis) pasi.push(`<button type="button" class="legatura pericol" data-act="scoate-situatie">Șterge</button>`);
       const pus = st === "aprobata" ? consumSituatie(miscari, s.id) : [];
       const material = pus.length === 0 ? "" : `<br><span class="hint">Material pus: ${pus.map((m) =>
-        `${esc(numeArticol(m.articol))} ${cant(m.cantitate, m.articol.um === "m2" ? "m²" : "ml")}`).join("; ")}</span>`;
+        `${esc(numeArticol(m.articol))} ${cant(m.cantitate, umScurt(m.articol.um))}`).join("; ")}</span>`;
       return `<tr>
         <td><b>Situația ${s.nr}</b> · ${esc(zi(s.data))}${s.nota ? `<br><span class="hint">${esc(s.nota)}</span>` : ""}${
           s.locuri ? `<br><span class="hint">Unde: ${esc(locuriPeScurt(s))}</span>` : ""}${material}</td>
@@ -573,6 +578,16 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     if (el && reguli?.cerere) el.outerHTML = cardNecesar(reguli.cerere.necesar(reguli.r));
   }
 
+  // Factura fara comanda, pe fila Materiale (23 decembrie 2026): formularul de pe Comenzi, montat aici pe
+  // santierul lucrarii. Primul, ca `submit`-ul lui sa nu ajunga la cel de mai jos. Dupa „Trece factura”
+  // stocul s-a schimbat: fila se redeseneaza, iar pagina isi reface antetul si „Urmează”.
+  let miscari = citesteDepozit().miscari.length;
+  legaFactura(root, () => cuModel, () => {
+    deseneaza();
+    const n = citesteDepozit().miscari.length;
+    if (n !== miscari) { miscari = n; opt.laSchimbare(); }
+  }, opt.plan);
+
   root.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-act]");
     if (!b) return;
@@ -581,6 +596,13 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     info = "";
     switch (b.dataset["act"]) {
       case "situatie-noua": deschideNoua(p); break;
+      case "factura": {
+        if (!p || p.inchis) return;
+        deschideFacturaPe(p.id);
+        deseneaza();
+        root.querySelector<HTMLElement>("[data-fd-card] summary")?.focus();
+        return;
+      }
       case "renunta": inLucru = null; dinPoze = null; completari = []; eroare = ""; cauta = ""; arataTerminate = false; mod = "noua"; break;
       case "modifica":
       case "aproba": {
@@ -607,7 +629,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
           lucrareId: p.id, nota: "în plus pe șantier, mutat în depozit",
         }));
         if (!scrieDepozit({ ...dep, miscari: [...dep.miscari, ...noi] })) mesaj = "Browserul nu permite salvarea: modificarea se pierde la reîncărcare.";
-        else info = `${numeArticol(articol)}: ${cifra(q)} ${articol.um === "m2" ? "m²" : "ml"} mutat în depozitul central.`;
+        else info = `${numeArticol(articol)}: ${cifra(q)} ${umScurt(articol.um)} mutat în depozitul central.`;
         opt.laSchimbare();
         break;
       }
@@ -905,6 +927,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   }
 
   deseneaza();
+  void modelPornit("aviz").then((da) => { if (da !== cuModel) { cuModel = da; if (fila === "materiale") deseneaza(); } });
   return {
     // Planurile din nou: șantierul poate fi redeschis între timp, de pe pagina lucrării (D23).
     arata: (f) => { planuri = citestePlanuri(); fila = f; mesaj = ""; info = ""; comanda = null; deseneaza(); },

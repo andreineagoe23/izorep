@@ -30,6 +30,7 @@ import { ruteImportFirma } from "./import-firma.js";
 import { ruteDosare } from "./dosare.js";
 import { LUNGIME_LOC } from "../lucrari/locuri.js";
 import type { PozitieNoua } from "../lucrari/situatii.js";
+import { UM_ACCESORII } from "../stoc/registru.js";
 import { ruteListe, semnulListelor } from "./liste.js";
 import { ruteFactura } from "./factura.js";
 import { DURATA_SESIUNE_MS, iesi, intra, omDinCookie, schimbaParola, type Om } from "./intrare.js";
@@ -113,7 +114,7 @@ const InapoiSituatieZ = z.object({ id: Id });
 const MiscareZ = z.object({
   id: Id, data: DataZ, tip: z.enum(["intrare", "transfer", "consum", "retur", "ajustare"]),
   cantitate: z.number().finite().min(-1e9).max(1e9), din: Id.optional(), spre: Id.optional(), nota: z.string().max(500).optional(),
-  articol: z.object({ cheie: Id, sistem: z.string(), um: z.enum(["ml", "m2"]), grosime_mm: z.number().nullable(), rand: z.number().nullable() }).passthrough(),
+  articol: z.object({ cheie: Id, sistem: z.string(), um: z.enum(UM_ACCESORII), grosime_mm: z.number().nullable(), rand: z.number().nullable() }).passthrough(),
 }).passthrough();
 // Lista de materiale: fiecare material cu cheia, sistemul și cantități reale.
 const NecesarZ = z.object({
@@ -134,7 +135,7 @@ const MasuratoareZ = z.object({
   scop: z.enum(["oferta", "situatie", "comanda"]), santierId: z.string().optional(), poza: z.string().optional(), randuri: z.unknown(),
 });
 const PretZ = z.object({ valoare: z.number().nonnegative(), moneda: z.enum(["EUR", "RON"]) });
-const ArticolZ = z.object({ cheie: Id, sistem: z.string(), um: z.enum(["ml", "m2"]), grosime_mm: z.number().nullable(), rand: z.number().nullable() }).passthrough();
+const ArticolZ = z.object({ cheie: Id, sistem: z.string(), um: z.enum(UM_ACCESORII), grosime_mm: z.number().nullable(), rand: z.number().nullable() }).passthrough();
 const ComandaZ = z.object({
   id: Id, creat: z.string(), furnizor: z.string().min(1), firma: z.string().min(1), santier: z.string().optional(), spre: Id,
   linii: z.array(z.object({

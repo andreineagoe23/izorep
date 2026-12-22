@@ -17,7 +17,7 @@ import {
 import { ceSeSterge, type Stergere, type TintaStergere } from "../../web/stergere.js";
 import { CONLIT_IMPLICIT, SISTEM_CONLIT, valideazaConlit, type ListaConlit } from "../pricing/conlit.js";
 import { aprobaSituatia, cuPozitiePeste, eAprobata, faraAprobare, inapoiLaDeTrimis, opresteSituatiaNoua, stareSituatie, valideazaSituatie, type PozitieNoua, type Situatie, type PlanSantier, type StareSituatie } from "../lucrari/situatii.js";
-import { valideazaMiscare, type Ambalaj, type Miscare } from "../stoc/registru.js";
+import { valideazaMiscare, type Ambalaj, type Miscare, type UM } from "../stoc/registru.js";
 import type { Categorie } from "../stoc/necesar.js";
 import { locuriCurate } from "../lucrari/locuri.js";
 import { anuleazaConsumSituatie, consumDinSituatie } from "../stoc/consum.js";
@@ -79,7 +79,7 @@ export async function stareDepozit(tx: Baza): Promise<StareDepozit> {
   const miscari: Miscare[] = rows.map(({ m, a }) => ({
     id: m.id, data: iso(m.data), tip: m.tip as Miscare["tip"],
     articol: {
-      cheie: a.cheie, sistem: a.sistem, grosime_mm: nr(a.grosimeMm), rand: nr(a.rand), um: a.um as "ml" | "m2",
+      cheie: a.cheie, sistem: a.sistem, grosime_mm: nr(a.grosimeMm), rand: nr(a.rand), um: a.um as UM,
       ...(a.forma ? { forma: a.forma as Categorie } : {}),
       ...(a.marca ? { marca: a.marca } : {}),
     },

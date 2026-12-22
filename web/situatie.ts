@@ -19,6 +19,7 @@ import { inMonedaPlanului, randuriSituatie, simbolPlan, type PlanSantier, type S
 import type { PusInSituatie } from "../src/stoc/consum.js";
 import { documentSituatie, numeColoana, ziRo, type DocumentSituatie, type FelSituatie } from "./document-situatie.js";
 import type { LogoRegistru } from "./registru-oferta.js";
+import { umScurt } from "../src/stoc/registru.js";
 import { numeArticol } from "./stoc-vizual.js";
 
 export type { FelSituatie } from "./document-situatie.js";
@@ -148,7 +149,7 @@ function foaiaConsum(ws: Foaie, s: Situatie, consum: readonly PusInSituatie[]): 
   ws.getRow(3).values = ["Material", "Cantitate", "UM"];
   ws.getRow(3).font = { bold: true };
   if (consum.length === 0) ws.getCell("A4").value = "Fără material socotit (șantierul n-are listă de materiale, sau situația nu e aprobată).";
-  consum.forEach((m, i) => { ws.getRow(4 + i).values = [numeArticol(m.articol), m.cantitate, m.articol.um === "m2" ? "m²" : "ml"]; });
+  consum.forEach((m, i) => { ws.getRow(4 + i).values = [numeArticol(m.articol), m.cantitate, umScurt(m.articol.um)]; });
 }
 
 export async function registruSituatie(

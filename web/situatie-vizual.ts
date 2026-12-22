@@ -5,6 +5,7 @@
  * ecran si le reimprospateaza la fiecare tasta.
  */
 import { cifra, numeArticol } from "./stoc-vizual.js";
+import { umScurt } from "../src/stoc/registru.js";
 import { esc } from "./ecrane/tip.js";
 import { LUNGIME_LOC, propuneriLocuri } from "../src/lucrari/locuri.js";
 import type { PusInMasa } from "../src/lucrari/completare.js";
@@ -31,7 +32,7 @@ export const ID_LOCURI = "locuri-propuse";
 export const listaLocuri = (plan: PlanSantier, s: Situatie): string =>
   `<datalist id="${ID_LOCURI}">${propuneriLocuri(plan, s).map((l) => `<option value="${esc(l)}"></option>`).join("")}</datalist>`;
 
-const um = (a: AvertismentMaterial["articol"]): string => (a.um === "m2" ? "m²" : "ml");
+const um = (a: AvertismentMaterial["articol"]): string => umScurt(a.um);
 
 /** Un avertisment, cum il citeste omul. `scris`: cat e in caseta randului. */
 export function textAvertisment(a: AvertismentMaterial, poz: Pick<PozitiePlan, "um">, scris: number): string {

@@ -14,7 +14,8 @@
  */
 import { z } from "zod";
 import { articolDinDenumire, kgPeMp } from "./produse.js";
-import { articolDin, cheieBaza } from "./registru.js";
+import { articolDin, cheieBaza, denumireAccesoriu, esteAccesoriu } from "./registru.js";
+import { cheieDenumire, produsDinDenumire, umAccesoriu } from "./accesorii.js";
 import type { Comanda, DocumentIntrare, PretPeUnitate } from "./comenzi.js";
 
 export const LinieCitita = z.object({
@@ -117,7 +118,27 @@ export function receptieDinCitire(c: Pick<Comanda, "linii">, citire: CitireAviz)
     ...(citire.transport && citire.transport > 0 ? { transport: citire.transport } : {}),
     linii: {}, nepotrivite: [], umGresit: [], faraUm: [],
   };
+  // Accesoriile comenzii (adeziv, banda, suruburi), pe denumirea lor normalizata.
+  const accesorii = c.linii.filter((l) => esteAccesoriu(l.articol));
+  const peAccesoriu = (text: string): (typeof c.linii)[number] | undefined => {
+    if (accesorii.length === 0 || !text.trim()) return undefined;
+    const gasit = produsDinDenumire(text);
+    const chei = new Set([cheieDenumire(text), ...(gasit && gasit.produs.fel === "produs" ? [gasit.produs.cheie] : [])]);
+    return accesorii.find((l) => chei.has(cheieDenumire(denumireAccesoriu(l.articol))));
+  };
   for (const r of citire.linii) {
+    const acc = peAccesoriu(r.denumire) ?? (r.cod ? peAccesoriu(r.cod) : undefined);
+    if (acc) {
+      // Accesoriul are unitatea de pe factura la care a fost cumparat: alta unitate nu se completeaza.
+      const um = umAccesoriu(r.um);
+      if (!(r.um ?? "").trim()) out.faraUm.push(r);
+      else if (um !== acc.articol.um) { out.umGresit.push(r); continue; }
+      const v = out.linii[acc.id] ?? { cantitate: 0 };
+      v.cantitate = Math.round((v.cantitate + r.cantitate) * 1000) / 1000;
+      if (r.pret_unitar !== null && r.pret_unitar > 0) v.pret = { valoare: r.pret_unitar, moneda: citire.moneda ?? "RON" };
+      out.linii[acc.id] = v;
+      continue;
+    }
     const a = articolDinDenumire(r.denumire) ?? (r.cod ? articolDinDenumire(r.cod) : null);
     const cheie = a ? cheieBaza(articolDin(a)) : null;
     const lc = cheie ? c.linii.find((l) => cheieBaza(l.articol) === cheie) : undefined;

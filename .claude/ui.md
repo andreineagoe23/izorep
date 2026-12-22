@@ -64,9 +64,23 @@ Ecran nou: creezi fișierul în `web/ecrane/`, îl adaugi în `ECRANE` din `main
 - **Descărcarea situației**: „Situația în Excel / PDF” cât nu e aprobată (fără prețuri), „Recepția în Excel / PDF” după.
   Amândouă din `documentSituatie` (`web/document-situatie.ts`): o schimbare de format se face acolo sau în
   `src/lucrari/format-situatie.ts`, nu în scriitorul unui singur fișier. PDF-ul poartă data situației, nu ora clicului.
-- **Fila Materiale a lucrării** are „Am primit o factură (poză sau PDF)”: duce la `#/comenzi?factura=<șantier>`, formularul deschis pe șantier (adresa se curăță).
+- **Fila Materiale a lucrării** are „Am primit o factură (poză sau PDF)” (22 decembrie 2026): deschide pe loc, sub
+  butoane, același formular ca pe Comenzi (`cardFactura(citeste, santier)`, `legaFactura(…, santier)`,
+  `deschideFacturaPe`), cu șantierul lucrării singurul loc. Factura fiecărei lucrări se ține separat de cea de pe Comenzi
+  (`sessionStorage` `izorep-factura-directa:<șantier>`). „Trece factura” redesenează fila (stocul la zi) și antetul
+  paginii; „Renunță” sau clicul pe titlul cardului îl închid și aduc butonul înapoi. `#/comenzi?factura=<șantier>`
+  merge în continuare (formularul de pe Comenzi, deschis pe șantier).
 - **Comenzi, „Am primit o factură”** (`web/ecrane/factura-directa.ts`, `web/factura-vizual.ts`); ce e scris se ține în
   `sessionStorage`; citirea documentelor e comună cu recepția (`web/citire-document.ts`).
+- **Accesoriile pe factură** (22 decembrie 2026): rândul pe care `articolDinDenumire` nu-l citește se caută în lista
+  de produse a firmei (`src/stoc/accesorii.ts`, din `data/referinte/denumiri-produse.json`, refăcut cu
+  `npx tsx scripts/denumiri-produse.ts` din Excel-ul din `../attachments/referinte/`). Aceeași denumire normalizată
+  (spații, diacritice, „06X22” = „06 X 22”, virgula zecimală, ° / ⁰): ales singur; una aproape la fel, cu aceleași
+  numere și o singură candidată: ales, „Găsit în lista de produse după o denumire apropiată” (`dupa_denumire`);
+  serviciile (transport, ambalaj, discount, palet): afară din stoc. Pe rândul „De ales”, caseta „sau caută un
+  accesoriu” (lista `fd-produse`). Accesoriul e articol de stoc: `sistem: "accesoriu"`, cheia
+  `accesoriu|<um>|<denumire>`, UM-ul facturii (buc, kg, l, rolă, set, pachet, cutie, sac, ml, m²; `umScurt` / `umDocument`
+  în `registru.ts`). Același lucru la avizul pe o comandă cu accesorii (`receptieDinCitire`).
 - **Redeschiderea**: `#/lucrari/<id>/redeschide`, `panouRedeschidere` (`web/confirmare.ts`), fără bifă. Motivele
   mișcărilor se afișează prin `motivAfisat` / `notaAfisata`.
 - **Setări › Liste de prețuri** (`web/ecrane/preturi.ts`, `web/liste-vizual.ts`): ciornele stau în modul și nu se pierd la

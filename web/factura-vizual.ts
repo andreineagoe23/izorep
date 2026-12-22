@@ -10,9 +10,10 @@ import { esc, tabel } from "./ecrane/tip.js";
 import { cifra, numeArticol, unitate } from "./stoc-vizual.js";
 import { numarInCelula, numarScris } from "./celula.js";
 import { bani } from "../src/pricing/engine.js";
-import { denumireComanda, kgPeMp } from "../src/stoc/produse.js";
-import { cheieBaza, type Articol } from "../src/stoc/registru.js";
+import { articolDinDenumire, denumireComanda, kgPeMp } from "../src/stoc/produse.js";
+import { articolAccesoriu, articolDin, cheieBaza, type Articol } from "../src/stoc/registru.js";
 import type { RandFactura } from "../src/stoc/factura-directa.js";
+import { produseDeAles, produsDinDenumire, umAccesoriu } from "../src/stoc/accesorii.js";
 
 export interface RandFormular extends Omit<RandFactura, "cantitate" | "pret"> {
   /** Cum le-a scris omul: „2,9” pe jumatate nu se pierde la redesenare. */
@@ -51,6 +52,18 @@ export const pretInCelula = (n: number): string => n.toLocaleString("ro-RO", { u
 export const umRand = (a: Articol | null, um: string | null): string =>
   a ? (kgPeMp(a) !== null ? "kg" : unitate(a.um)) : (um ?? "").toLowerCase();
 
+/**
+ * Produsul cautat de om pe rand („sau caută un accesoriu”): doar o denumire din
+ * lista firmei, aceeasi dupa normalizare, in unitatea de pe factura (fara ea,
+ * bucati). Izolatia din lista ia articolul ei, ca in stoc sa fie una singura.
+ */
+export function accesoriuCautat(text: string, um: string | null): Articol | null {
+  const g = text.trim() ? produsDinDenumire(text) : null;
+  if (!g || g.potrivire !== "exacta" || g.produs.fel !== "produs") return null;
+  const iz = g.produs.izolatie ? articolDinDenumire(g.produs.denumire) : null;
+  return iz ? articolDin(iz) : articolAccesoriu(g.produs.denumire, umAccesoriu(um) ?? "buc");
+}
+
 const simbol = (m: "RON" | "EUR"): string => (m === "EUR" ? "€" : "lei");
 const suma = (n: number): string => n.toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -75,6 +88,7 @@ export function notaRand(r: RandFormular): string {
   if (!r.articol) return "Alege materialul.";
   if (r.semn === "alt_um") return `Altă unitate pe factură. Scrie cantitatea în ${umRand(r.articol, r.um)}.`;
   if (r.semn === "dupa_dimensiuni") return "Potrivit după dimensiuni: verifică materialul.";
+  if (r.semn === "dupa_denumire") return "Găsit în lista de produse după o denumire apropiată: verifică produsul.";
   if (r.semn === "fara_um") return `Fără unitate pe factură: verifică dacă sunt ${umRand(r.articol, r.um)}.`;
   return "";
 }
@@ -113,6 +127,8 @@ function randTabel(r: RandFormular, f: FormularFactura, a: Alegeri): string {
   return `<tr>
     <td>${scris}</td>
     <td><select name="m-${id}" aria-label="Materialul" style="width:16rem;max-width:100%;min-width:0">${optiuni(r, a)}</select>
+      <input name="c-${id}" list="fd-produse" autocomplete="off" placeholder="sau caută un accesoriu" aria-label="Caută în lista de produse"
+        style="width:16rem;max-width:100%;min-width:0;margin-top:4px" />
       <span class="hint" data-fd-nota="${id}">${esc(notaRand(r))}</span></td>
     <td class="n"><input name="q-${id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(r.cantitate)}" aria-label="Cantitatea" />
       <span class="hint" data-fd-um="${id}">${esc(umRand(r.articol, r.um))}</span></td>
@@ -166,6 +182,7 @@ export function formularFactura(
         <label>Transport pe factură (opțional)<input name="transport" type="text" inputmode="decimal" autocomplete="off" value="${esc(f.transport)}" /></label>
       </div>
       <datalist id="fd-furnizori">${a.furnizori.map((x) => `<option value="${esc(x)}"></option>`).join("")}</datalist>
+      ${f.randuri.length > 0 ? `<datalist id="fd-produse">${produseDeAles().map((p) => `<option value="${esc(p.denumire)}"></option>`).join("")}</datalist>` : ""}
       <p class="alerta" role="status" data-fd-asteptare${o.asteptare ? "" : " hidden"}>${esc(o.asteptare)}</p>
       ${f.randuri.length > 0
         ? tabel(["Pe factură", "Material", "Cantitate", "Preț unitar fără TVA"], f.randuri.map((r) => randTabel(r, f, a)), ["", "", "n", "n"], true) : ""}

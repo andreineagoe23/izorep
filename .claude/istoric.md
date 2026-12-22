@@ -35,6 +35,44 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 (după-amiaza) · Adrian (popescuadi15) · `main`
+
+Calculatorul: fără Docker, fără `attachments/clienti/demo-16-nov` (de aici singurul test picat, Sun Plaza), cu
+`attachments/referinte/Denumiri_produse_RADOIA_ISORAD_2025.xlsx`. Cerut: accesoriile din Excel recunoscute pe factură;
+factura direct din Lucrări → Materiale.
+
+### Făcut
+
+- Catalogul de produse (1162 denumiri, 111 variante unite) în `data/referinte/denumiri-produse.json`, generat cu
+  `npx tsx scripts/denumiri-produse.ts`; `src/stoc/accesorii.ts`. Accesoriul e articol de stoc: `sistem: "accesoriu"`,
+  cheia `accesoriu|<um>|<denumire>` (fără migrare), UM-ul de pe factură (`UM_ACCESORII`, `umScurt`).
+- Pe rândul facturii: întâi `articolDinDenumire` ca înainte, apoi catalogul: exact → ales automat; apropiat → ales cu
+  semnul `dupa_denumire`; servicii/ambalaj/transport → „nu e de stoc”. La „de ales”: căutare „sau caută un accesoriu”.
+  Același lucru în `receptieDinCitire`. Teste: `tests/accesorii.test.ts`.
+- Pe fila Materiale a lucrării, „Am primit o factură (poză sau PDF)” deschide formularul pe loc (`cardFactura` /
+  `legaFactura` cu șantierul), cu starea ținută separat pe fiecare șantier; după salvare rămâi pe fila Materiale.
+  `#/comenzi?factura=` merge în continuare.
+
+### Verificat
+
+- Typecheck, `build:web`, suita (986 trec; Sun Plaza pică din lipsa fișierului clientului). Formularul pe fila
+  Materiale în browser (date în pagină, fără server): salvare, reîncărcare, separat de Comenzi, 390 / 1440 px.
+
+### Neverificat
+
+- Căutarea de accesorii și semnul `dupa_denumire` în browser; salvarea unei facturi cu accesorii pe Postgres
+  (`POST /api/facturi`) și citirea PDF-ului cu modelul de pe server, pe fila Materiale.
+
+### Pentru cine urmează
+
+1. Pe Render: o factură reală cu accesorii (adeziv, bandă, șuruburi) citită din fila Materiale; verifică rândurile
+   alese automat și că intră în stocul șantierului.
+
+### De hotărât de oameni
+
+- ~18 grupuri de denumiri din Excel dau aceeași cheie după normalizare (ex. „90⁰” / „90°”): se ia prima. Dacă firma
+  vrea alt nume păstrat, se trece în foaia „Variante unite”.
+
 ## 22 decembrie 2026 · Adrian (popescuadi15) · `main`
 
 Cerut de Adrian („IMPORTANT”): factura în PDF de pe fila Materiale a lucrării, cu materialele citite din ea.

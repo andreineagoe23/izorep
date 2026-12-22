@@ -15,7 +15,8 @@
  * Pur, fara I/O: ruleaza la fel in pagina, pe server si in teste.
  */
 import { articolDinDenumire, denumireComanda, kgPeMp } from "./produse.js";
-import { articolDin, cheieBaza, esteAnulata, formaArticol, type Articol, type Miscare } from "./registru.js";
+import { articolAccesoriu, articolDin, cheieBaza, esteAnulata, formaArticol, type Articol, type Miscare } from "./registru.js";
+import { produsDinDenumire, umAccesoriu } from "./accesorii.js";
 import { umPotrivita, type CitireAviz, type LinieCitita } from "./aviz.js";
 import {
   intrariPeAviz, stareComanda, valideazaReceptie, type Comanda, type DocumentIntrare, type PretPeUnitate, type Receptie,
@@ -32,8 +33,12 @@ export const furnizorCitit = (brut: string): string => numeFurnizor(brut.trim().
 
 /* --------------------------------------------- randurile, din citire */
 
-/** De ce sa se uite omul la un rand citit; lipsa = potrivit din denumire. */
-export type SemnRand = "de_ales" | "dupa_dimensiuni" | "alt_um" | "fara_um";
+/**
+ * De ce sa se uite omul la un rand citit; lipsa = potrivit din denumire.
+ * `dupa_denumire`: gasit in lista de produse a firmei dupa o denumire aproape
+ * la fel, nu identica (`produsDinDenumire`).
+ */
+export type SemnRand = "de_ales" | "dupa_dimensiuni" | "dupa_denumire" | "alt_um" | "fara_um";
 
 export interface RandFactura {
   id: string;
@@ -96,12 +101,40 @@ function potriveste(l: LinieCitita, necesar: readonly Articol[], cunoscute: read
   const citit = articolDinDenumire(l.denumire) ?? (l.cod ? articolDinDenumire(l.cod) : null);
   // Fara marca, ca receptia pe o comanda din necesar: acelasi articol in stoc pe ambele drumuri.
   const articol = citit ? articolDin(citit) : dupaDimensiuni(l.denumire, necesar) ?? dupaDimensiuni(l.denumire, cunoscute);
-  if (!articol) return { ...baza, articol: null, cantitate: l.cantitate, semn: "de_ales" };
+  if (articol) return peIzolatie(baza, l.cantitate, articol, citit ? undefined : "dupa_dimensiuni");
+  return dinLista(baza, l);
+}
+
+type BazaRand = Pick<RandFactura, "id" | "text" | "cantitateScrisa" | "um" | "pret">;
+
+/** Randul pe un material de izolatie: unitatea de pe factura fata de a articolului. */
+function peIzolatie(baza: BazaRand, cantitate: number, articol: Articol, semn?: SemnRand): RandFactura {
   const laKg = kgPeMp(articol) !== null;
   // Fara UM, tubul si placa au o singura unitate; tabla poate fi si kg, si m² (C-27).
-  if (!baza.um && !laKg) return { ...baza, articol, cantitate: l.cantitate, semn: citit ? "fara_um" : "dupa_dimensiuni" };
+  if (!baza.um && !laKg) return { ...baza, articol, cantitate, semn: semn ?? "fara_um" };
   if (!umPotrivita(baza.um, formaArticol(articol), laKg)) return { ...baza, articol, cantitate: null, semn: "alt_um" };
-  return { ...baza, articol, cantitate: l.cantitate, ...(citit ? {} : { semn: "dupa_dimensiuni" as const }) };
+  return { ...baza, articol, cantitate, ...(semn ? { semn } : {}) };
+}
+
+/**
+ * Denumirea pe care n-o citeste `articolDinDenumire`, cautata in lista de
+ * produse a firmei (22 decembrie 2026): accesoriile (adeziv, banda, suruburi,
+ * coturi PVC) intra in stoc pe denumirea lor si in unitatea de pe factura;
+ * serviciile (transport, ambalaj, discount) raman in afara stocului.
+ */
+function dinLista(baza: BazaRand, l: LinieCitita): RandFactura {
+  const gasit = produsDinDenumire(l.denumire) ?? (l.cod ? produsDinDenumire(l.cod) : null);
+  if (!gasit) return { ...baza, articol: null, cantitate: l.cantitate, semn: "de_ales" };
+  const semn = gasit.potrivire === "aproximativa" ? "dupa_denumire" as const : undefined;
+  if (gasit.produs.fel === "serviciu") return { ...baza, articol: null, cantitate: l.cantitate, afara: true };
+  // Izolatia din lista, scrisa pe factura putin altfel: articolul ei, nu un accesoriu.
+  const izolatie = gasit.produs.izolatie ? articolDinDenumire(gasit.produs.denumire) : null;
+  if (izolatie) return peIzolatie(baza, l.cantitate, articolDin(izolatie), semn);
+  const um = umAccesoriu(baza.um);
+  const articol = articolAccesoriu(gasit.produs.denumire, um ?? "buc");
+  // Unitate scrisa, dar necunoscuta: cantitatea o scrie omul, in bucati.
+  if (baza.um && !um) return { ...baza, articol, cantitate: null, semn: "alt_um" };
+  return { ...baza, articol, cantitate: l.cantitate, ...(semn ? { semn } : !um ? { semn: "fara_um" as const } : {}) };
 }
 
 /**

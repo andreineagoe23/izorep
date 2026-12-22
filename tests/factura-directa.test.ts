@@ -10,7 +10,7 @@ import {
   articoleDinEvidenta, comandaDinFactura, comenziInAsteptare, facturaDejaTrecuta, furnizorCitit, randuriDinCitire, receptieDinFactura,
   valideazaFactura, type FacturaDirecta,
 } from "../src/stoc/factura-directa.js";
-import { articolDin, solduri, type Articol, type Miscare } from "../src/stoc/registru.js";
+import { articolDin, esteAccesoriu, solduri, type Articol, type Miscare } from "../src/stoc/registru.js";
 import {
   formularFactura, liniiDinFormular, notaRand, randDinCitire, textAsteptare, textTotal, totaluri, type FormularFactura,
 } from "../web/factura-vizual.js";
@@ -42,7 +42,8 @@ function factura(peste: Partial<FacturaDirecta> = {}): FacturaDirecta {
     id: "fd-1", creat: CAND, santier: "S-1", spre: "S-1", firma: "RADOIA ISOLIRUNG SRL", furnizor: citire.furnizor!,
     document: { tip: "factura", serie: "DM", numar: "26110457", data: "2026-11-20" }, curs: 5.325,
     transport: { valoare: 250, moneda: "RON" },
-    linii: randuri.filter((r) => r.articol).map((r) => ({
+    // Doar izolatia: banda adeziva (accesoriu din lista de produse) n-are linie pe comanda din necesar.
+    linii: randuri.filter((r) => r.articol && !esteAccesoriu(r.articol)).map((r) => ({
       id: r.id, articol: r.articol!, cantitate: r.cantitate!, pret: { valoare: r.pret!, moneda: "RON" },
     })),
     ...peste,
@@ -52,11 +53,14 @@ function factura(peste: Partial<FacturaDirecta> = {}): FacturaDirecta {
 describe("randurile citite de pe factură", () => {
   const randuri = randuriDinCitire(citire, necesar, [], contor("r"));
 
-  it("fiecare rând are materialul lui; ce nu e de stoc rămâne pe ecran, de ales", () => {
+  it("fiecare rând are materialul lui; banda adezivă, din lista de produse, de verificat", () => {
     expect(randuri.map((r) => [r.articol?.rand ?? null, r.articol?.grosime_mm ?? null, r.semn ?? ""])).toEqual([
       [60, 40, ""], [89, 50, ""], [76, 50, ""], [48, 40, "dupa_dimensiuni"], [35, 40, "fara_um"], [28, 40, ""],
-      [null, null, "de_ales"],
+      [null, null, "dupa_denumire"],
     ]);
+    // 22 decembrie 2026: banda era „de ales”; acum e accesoriul „BANDA ADEZIVA ALU 50MMX50M”, în bucăți.
+    expect([randuri[6]!.articol?.sistem, randuri[6]!.articol?.denumire, randuri[6]!.articol?.um]).toEqual(
+      ["accesoriu", "BANDA ADEZIVA ALU 50MMX50M", "buc"]);
   });
 
   it("după dimensiuni doar când e un singur tub potrivit", () => {
@@ -65,8 +69,8 @@ describe("randurile citite de pe factură", () => {
     expect(una([]).articol).toBeNull();
     // Elastomerul cu aceleași cifre nu e cochilie de vată.
     expect(una([articolDin({ sistem: "elastomer", categorie: "tub", grosime_mm: 40, rand: 48 })]).articol).toBeNull();
-    // Nici pe toată evidența firmei banda adezivă nu devine material.
-    expect(randuriDinCitire({ linii: [citire.linii[6]!] }, [], articoleDinEvidenta(), contor("y"))[0]!.articol).toBeNull();
+    // Nici pe toată evidența firmei banda adezivă nu devine material de izolație: e accesoriu.
+    expect(randuriDinCitire({ linii: [citire.linii[6]!] }, [], articoleDinEvidenta(), contor("y"))[0]!.articol?.sistem).toBe("accesoriu");
   });
 
   it("altă unitate decât a materialului: cantitatea o scrie omul", () => {
@@ -165,8 +169,9 @@ describe("formularul", () => {
   const alegeri = { locuri: [{ id: "central", nume: "Depozit" }, { id: "S-1", nume: "Șantier" }], furnizori: ["Isoline"], necesar, altele: [] };
   const optiuni = { citeste: true, pastreaza: true, asteptare: "" };
 
-  it("banda adezivă oprește salvarea până o hotărăște omul; lăsată afară, totalul o spune", () => {
+  it("un rând fără material oprește salvarea până îl hotărăște omul; lăsat afară, totalul o spune", () => {
     const f = formular();
+    f.randuri[6] = { ...f.randuri[6]!, articol: null, semn: "de_ales" };
     expect(liniiDinFormular(f)).toEqual({ gresit: "Alege materialul la „BANDA ALUMINIU ADEZIVA 50MM X 50M” sau „Nu e material de stoc”." });
     f.randuri[6]!.afara = true;
     const r = liniiDinFormular(f);
@@ -186,7 +191,8 @@ describe("formularul", () => {
     expect(html).toContain('<option value="vata_minerala|tub|40|60" selected>');
     expect(html.match(/class="primar"/g)).toHaveLength(1);
     expect(html).not.toContain('type="number"');
-    expect(html).not.toMatch(/server|model|cheie/i);
+    // Denumirile din lista de produse („Cap cheie tubulara”) sunt date, nu jargon.
+    expect(html.replace(/<datalist id="fd-produse">[\s\S]*?<\/datalist>/, "")).not.toMatch(/server|model|cheie/i);
     expect(notaRand(formular().randuri[3]!)).toContain("verifică materialul");
     // Fără citire și fără loc de păstrat (linkul demo), zona de fișier lipsește.
     expect(formularFactura(formular({ stare: "gol" }), alegeri, { ...optiuni, citeste: false, pastreaza: false })).not.toContain('type="file"');

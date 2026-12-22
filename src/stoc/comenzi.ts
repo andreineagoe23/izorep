@@ -21,7 +21,9 @@
  *
  * Pur, fara I/O: ruleaza la fel in browser, pe server si in teste.
  */
-import { CERE, formaArticol, cheieBaza, esteAnulata, laFurnizor, solduri, type Articol, type Miscare } from "./registru.js";
+import {
+  CERE, formaArticol, cheieBaza, esteAccesoriu, esteAnulata, laFurnizor, solduri, umScurt, type Articol, type Miscare,
+} from "./registru.js";
 import { cantitateNecesara, articolDin, laAmbalaj, type Ambalaj } from "./registru.js";
 import { ambalajImplicit } from "./ambalaje.js";
 import { cheieFaraForma, type MaterialNecesar } from "./necesar.js";
@@ -347,6 +349,7 @@ const cifra = (n: number): string => n.toLocaleString("ro-RO", { maximumFraction
 
 /** Cantitatea cum se scrie pe comanda: metri, m², iar tabla si in kg (S13: se cumpara la kg). */
 export function cantitateComanda(l: Pick<LinieComanda, "articol" | "cantitate">): string {
+  if (esteAccesoriu(l.articol)) return `${cifra(l.cantitate)} ${umScurt(l.articol.um)}`;
   if (l.articol.um === "ml") return `${cifra(l.cantitate)} m`;
   const kg = kgPeMp(l.articol);
   return kg !== null ? `${cifra(Math.ceil(l.cantitate * kg))} kg (${cifra(l.cantitate)} m²)` : `${cifra(l.cantitate)} m²`;
@@ -593,7 +596,7 @@ export function anulareReceptie(
     const [dep, art] = [k.slice(0, k.indexOf("#")), k.slice(k.indexOf("#") + 1)];
     const sold = dupa.find((x) => x.depozit === dep && x.articol.cheie === art);
     if (sold && sold.cantitate < -0.005) {
-      const um = sold.articol.um === "m2" ? "m²" : "ml";
+      const um = umScurt(sold.articol.um);
       const lipsa = String(Math.round(-sold.cantitate * 100) / 100).replace(".", ",");
       return `Recepția nu se poate anula: din marfa ei s-a mutat, s-a pus sau s-a returnat ceva, iar pe ${nume.loc(dep)} `
         + `ar lipsi ${lipsa} ${um} de ${nume.articol(sold.articol)}. Anulează întâi acele mișcări din Istoric.`;

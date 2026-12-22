@@ -13,7 +13,7 @@ import { z } from "zod";
 import { eq, sql } from "drizzle-orm";
 import type { Baza } from "../db/client.js";
 import { comanda } from "../db/schema.js";
-import { articolDin, type Articol } from "../stoc/registru.js";
+import { ACCESORIU, articolAccesoriu, articolDin, UM_ACCESORII, type Articol, type UmAccesoriu } from "../stoc/registru.js";
 import { receptieDinFactura, valideazaFactura, type FacturaDirecta } from "../stoc/factura-directa.js";
 import type { Context } from "./contract.js";
 import { ataseazaDocument, puneComanda, receptioneaza, Refuz, santierInchis, stareDepozit, trimiteComanda } from "./repo.js";
@@ -24,12 +24,18 @@ type InTenant = <T>(c: HonoCtx<any>, lucru: (tx: Baza, ctx: Context) => Promise<
 const Id = z.string().min(1).max(200);
 const DataZ = z.string().max(40).refine((d) => !Number.isNaN(new Date(d).getTime()), "Data nu e o dată.");
 const PretZ = z.object({ valoare: z.number().finite().nonnegative().max(1e9), moneda: z.enum(["EUR", "RON"]) });
-/** Cheia si unitatea nu se cred din pagina: le reface `articolDin`. */
+/**
+ * Cheia si unitatea nu se cred din pagina: le reface `articolDin`. La accesoriu
+ * (lista de produse a firmei) din denumire si unitatea de pe factura.
+ */
 const ArticolZ = z.object({
-  sistem: z.enum(["elastomer", "vata_minerala", "tabla", "tabla_inox", "pvc"]),
+  sistem: z.enum(["elastomer", "vata_minerala", "tabla", "tabla_inox", "pvc", ACCESORIU]),
   forma: z.enum(["tub", "placa", "saltea", "tabla"]).optional(),
   grosime_mm: z.number().finite().nullable(), rand: z.number().finite().nullable(),
-});
+  denumire: z.string().trim().min(1).max(150).optional(), um: z.enum(UM_ACCESORII).optional(),
+}).refine((a) => a.sistem !== ACCESORIU || (a.denumire && a.um), "Accesoriul are nevoie de denumire și unitate.");
+const articolCurat = (a: z.infer<typeof ArticolZ>): Articol =>
+  a.sistem === ACCESORIU ? articolAccesoriu(a.denumire!, a.um as UmAccesoriu) : articolDin(a as Articol);
 export const FacturaDirectaZ = z.object({
   id: Id, creat: DataZ, santier: Id.optional(), spre: Id, firma: z.string().min(1).max(200), furnizor: z.string().min(1).max(200),
   document: z.object({
@@ -56,7 +62,7 @@ export async function treceFacturaDirecta(tx: Baza, ctx: Context, corp: FacturaP
   if (exista) return 0;
   const f = {
     ...rest,
-    linii: linii.map((l) => ({ ...l, articol: articolDin(l.articol as Articol) })),
+    linii: linii.map((l) => ({ ...l, articol: articolCurat(l.articol) })),
   } as FacturaDirecta;
   const inchis = await santierInchis(tx, [f.santier, f.spre]);
   if (inchis) throw new Refuz(409, `Șantierul ${inchis} e închis: nu mai primește material.`);

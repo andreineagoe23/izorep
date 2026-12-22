@@ -429,6 +429,9 @@ amprenta greșită, 400.
 - **Listele de prețuri** (`liste.ts`): o schimbare = o versiune nouă în `lista_preturi`; `sursa` spune dacă e din fișiere
   sau a omului (`src/db/surse-liste.ts`), iar `db:seed` reface doar listele neatinse de om. `PUT` cere `id` și `baza`; altă
   bază = 409. Serverul nu instalează niciodată un catalog (ar amesteca firmele). Semnul listelor e în `/api/date`.
+- **Accesoriile** (22 decembrie 2026, fără migrare): `articol.sistem = 'accesoriu'`, denumirea în cheie
+  (`accesoriu|<um>|<denumire>`, `denumireAccesoriu`), `grosime_mm` și `rand` nule; `POST /api/facturi` le cere `denumire` și
+  `um` (`UM_ACCESORII`). Cheile izolației nu s-au schimbat.
 
 ## Faza 9 din planul v2, anularea (22 decembrie 2026)
 
