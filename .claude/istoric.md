@@ -70,7 +70,7 @@ rectangulară în situația din poze, coturile ei cu R, cutiile plenum și schim
 
 ### De hotărât de oameni
 
-- Plenumul: fiecare latură + g o dată (formula lui Adrian), la țevi e + 2g. De confirmat că e voit.
+- ~~Plenumul: + g o dată~~: confirmat de Adrian, voit: cutiile și tubulatura rectangulară + g o dată pe latură, țevile și spiro + 2g (`tevi.md`).
 
 ## 22 decembrie 2026 (seara, mai târziu) · Adrian (popescuadi15) · `main`
 

@@ -132,6 +132,11 @@ tubulatură rectangulară m2/ml = 2 × (A + B + 4 × izolație) / 1000
 suprafață totală        m2    = m2/ml × lungime (ml)
 ```
 
+**Confirmat de Adrian (22 decembrie 2026):** la tubulatura rectangulară și la cutii (plenum, schimbătoare) fiecare
+latură crește **o singură dată** cu grosimea: m²/ml = 2 × ((A + g) + (B + g)) / 1000 = 2 × (A + B + 2g) / 1000, cum
+face codul (`mpPeMlRectangular`), nu cu 4g ca în registrul transcris; cutia: 2[(a+g)(b+g) + (a+g)(c+g) + (b+g)(c+g)].
+La țevi și la tubulatura spiro (circulară) grosimea intră de două ori: π × (φ + 2g).
+
 **Rectangularul e nou** — până acum aveam doar „perimetru × lungime, cu
 conversie, neimplementat". Formula e perimetrul desfășurat; nota din registru
 spune explicit că e tabla necesară pe metru liniar, **fără falțuri și
