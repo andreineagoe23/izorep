@@ -450,7 +450,11 @@ pasului). Rute: `POST /api/santiere/:id/situatii/:nr/netrimisa` `{ id }`, `…/n
 - Importul: mesajul cu „Anulează” rămâne până la următorul mesaj; stiva are cel mult 50 de pași, pe sesiunea de import
   (altă cerere o golește). Un șablon se învață când un pas nou ajunge peste cel care l-a adus; un pas învățat și anulat
   mai târziu rămâne în memorie. Ctrl+Z nu lucrează cât cursorul e într-o casetă (acolo e anularea browserului).
-- Testele pe bază (`tests/anulari-server.test.ts`) rulează doar în CI: calculatorul n-are Postgres.
+- Testele pe bază (`tests/anulari-server.test.ts`, 6) au rulat pe 22 decembrie pe Postgres 18 local, cu toată suita
+  (1091 de teste) și migrarea 0024; cele patru anulări, încercate și în browser. Refuzul pe șantierul închis se testează
+  pe factură: un aviz fără factură oprește închiderea.
+- Pe o recepție intrată pe un șantier închis nu mai apare butonul (ar fi refuzat mereu), ci nota „Șantierul e închis:
+  nu se mai anulează.”
 
 ## Faza 10: proba finală și predarea
 

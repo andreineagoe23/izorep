@@ -194,17 +194,16 @@ describe("„Anulează recepția”, pe server", () => {
     id, creat: "2026-12-01T10:00:00.000Z", furnizor: "Isoline", firma: "RADOIA ISOLIRUNG SRL",
     santier, spre: santier, linii: [{ id: "L1", articol: cochilie, cantitate: 100 }],
   });
-  const document = (numar: string) => ({ tip: "aviz", serie: "CS", numar, data: "2026-12-02" });
-  async function comandaPrimita(id: string, santier: string, numar: string, idIntrare: string): Promise<void> {
+  const document = (numar: string, tip: "aviz" | "factura" = "aviz") => ({ tip, serie: "CS", numar, data: "2026-12-02" });
+  async function comandaPrimita(id: string, santier: string, numar: string, idIntrare: string, tip: "aviz" | "factura" = "aviz"): Promise<void> {
     expect((await cere(`/api/comenzi/${id}`, "PUT", ciorna(id, santier))).status).toBe(200);
     expect((await cere(`/api/comenzi/${id}/trimite`, "POST", { cand: "2026-12-01T10:05:00.000Z" })).status).toBe(200);
     expect((await cere(`/api/comenzi/${id}/receptii`, "POST", {
-      document: document(numar), linii: [{ linie: "L1", cantitate: 100 }], ids: [idIntrare], data: "2026-12-02T08:00:00.000Z",
+      document: document(numar, tip), linii: [{ linie: "L1", cantitate: 100 }], ids: [idIntrare], data: "2026-12-02T08:00:00.000Z",
     })).corp).toEqual({ scrise: 1 });
   }
-  const anuleaza = (id: string, numar: string, ids: string[]) => cere(`/api/comenzi/${id}/receptii/anulare`, "POST", {
-    document: { tip: "aviz", serie: "CS", numar }, ids, data: "2026-12-03T08:00:00.000Z",
-  });
+  const anuleaza = (id: string, numar: string, ids: string[], tip: "aviz" | "factura" = "aviz") =>
+    cere(`/api/comenzi/${id}/receptii/anulare`, "POST", { document: { tip, serie: "CS", numar }, ids, data: "2026-12-03T08:00:00.000Z" });
 
   daca()("tot documentul, odată; retrimisă, 0; recepția anulată nu se mai anulează", async () => {
     await santierNou("S-AR", false);
@@ -241,10 +240,11 @@ describe("„Anulează recepția”, pe server", () => {
 
   daca()("refuz pe șantierul închis", async () => {
     await santierNou("S-AC", false);
-    await comandaPrimita("co-ac", "S-AC", "300", "ac-i1");
+    // Pe factură: un aviz fără factură ar opri închiderea.
+    await comandaPrimita("co-ac", "S-AC", "300", "ac-i1", "factura");
     const inventar = [{ cheie: cochilie.cheie, scriptic: 100, numarat: 100, destinatii: [{ unde: { fel: "depozit", depozit: "central" }, cantitate: 100 }] }];
     expect((await cere("/api/santiere/S-AC/inchide", "POST", { inventar, ids: ["ac-x1"], data: ZI })).status).toBe(200);
-    const r = await anuleaza("co-ac", "300", ["ac-s1"]);
+    const r = await anuleaza("co-ac", "300", ["ac-s1"], "factura");
     expect(r.status).toBe(409);
     expect(JSON.stringify(r.corp)).toContain("închis");
   });

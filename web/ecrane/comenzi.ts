@@ -288,17 +288,21 @@ export const ecran: Ecran = {
       // Faza 9: fiecare document primit se poate anula întreg (storno pe intrările lui, ca în Istoric).
       const receptii = receptiiPeComanda(c, st.miscari);
       const deschisa = (cheie: string): boolean => anulareReceptie$ === `${c.id}|${cheie}`;
+      // Marfa intrată pe un șantier închis nu se mai scoate: în loc de un buton refuzat mereu, o notă.
+      const inchise = new Set(citestePlanuri().filter((p) => p.inchis).map((p) => p.id));
+      const peInchis = (r: (typeof receptii)[number]): boolean => r.intrari.some((m) => !!m.spre && inchise.has(m.spre));
       const listaReceptii = receptii.length === 0 ? "" : `<h3>Ce a venit</h3>${tabel(["Documentul", "Materiale", ""], receptii.map((r) => {
         const nr = [r.document.serie, r.document.numar].filter(Boolean).join(" ");
         const doc = `${r.document.tip === "aviz" ? "Avizul" : "Factura"} ${nr}`;
         return `<tr>
           <td>${esc(doc)}<br><span class="hint">din ${esc(new Date(r.document.data).toLocaleDateString("ro-RO"))}</span></td>
           <td>${r.intrari.length === 1 ? "un material" : `${r.intrari.length} materiale`}</td>
-          <td class="fix"><button type="button" class="secundar" data-act="anuleaza-receptia" data-id="${esc(c.id)}" data-cheie="${esc(r.cheie)}">${
-            deschisa(r.cheie) ? `Sigur anulezi recepția (${r.document.tip === "aviz" ? "avizul" : "factura"} ${esc(nr)})?` : "Anulează recepția"}</button></td>
+          <td class="fix">${peInchis(r) ? `<span class="hint">Șantierul e închis: nu se mai anulează.</span>`
+            : `<button type="button" class="secundar" data-act="anuleaza-receptia" data-id="${esc(c.id)}" data-cheie="${esc(r.cheie)}">${
+              deschisa(r.cheie) ? `Sigur anulezi recepția (${r.document.tip === "aviz" ? "avizul" : "factura"} ${esc(nr)})?` : "Anulează recepția"}</button>`}</td>
         </tr>`;
-      }), ["", "", ""])}<p class="hint">„Anulează recepția” scoate din stoc tot ce a intrat cu documentul și îl trece la
-        „Rămas de primit”. Se vede în Istoric.</p>`;
+      }), ["", "", ""])}${receptii.some((r) => !peInchis(r)) ? `<p class="hint">„Anulează recepția” scoate din stoc tot ce a intrat cu
+        documentul și îl trece la „Rămas de primit”. Se vede în Istoric.</p>` : ""}`;
 
       if (s === "anulata" && avize.length === 0 && receptii.length === 0) return `<section class="imp-card">${antet}${vede ? tabelLinii : ""}</section>`;
 

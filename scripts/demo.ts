@@ -149,7 +149,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   const headers = new Headers(init?.headers);
   headers.set("cookie", `${COOKIE}=${token}`);
   const r = await server.request(input instanceof Request ? input : String(input), { ...init, headers });
-  if (!r.ok) erori.push(`${init?.method ?? "GET"} ${String(input)}: ${r.status} ${await r.clone().text()}`);
+  if (!r.ok && r.status !== 304) erori.push(`${init?.method ?? "GET"} ${String(input)}: ${r.status} ${await r.clone().text()}`);
   return r;
 }) as typeof fetch;
 

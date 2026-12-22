@@ -1,12 +1,14 @@
 # Stare curentă
 
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
-> Ultima actualizare: 21 decembrie 2026.
+> Ultima actualizare: 22 decembrie 2026.
 
-## 22 decembrie 2026: Faza 9 (anularea), pe ramură
+## 22 decembrie 2026: Faza 9 (anularea), pe `main`
 
-Pe `v2-faza-9-anulare`, neunită: migrarea 0024, anularea trimiterii și a aprobării situației (consumul stornat),
-„Anulează recepția” pe comandă, Ctrl+Z la import. Testele pe bază și browserul: nerulate. Detalii în `istoric.md`.
+Migrarea 0024, „Nu am trimis-o încă” și „Anulează aprobarea” pe situație (consumul stornat, rescris la reaprobare cu
+sufix `-2`), „Anulează recepția” pe comandă (nota în loc de buton pe șantierul închis), Ctrl+Z pe mai mulți pași la
+import, confirmare la „Scoate toată lista”. Suita pe Postgres (1091) și cele patru anulări în browser: verzi. Urmează
+Faza 10. Detalii în `istoric.md`.
 
 ## 21 decembrie 2026 (noaptea, spre 22): planul v2, Fazele 4–8
 

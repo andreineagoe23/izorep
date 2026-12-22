@@ -35,6 +35,46 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 (dimineața) · Andrei · `v2-faza-9-anulare` → `main`
+
+Calculatorul: Docker cu Postgres 18 (`izorep-db`), fișierele clienților în `../attachments`, cheia de model în `.env`.
+
+### Făcut
+
+- Faza 9 citită rând cu rând (migrarea 0024 față de 0020: se adaugă doar ramura cu `app.situatie_inapoi`), unită pe
+  `main`. Reparat: `tests/anulari-server.test.ts` „refuz pe șantierul închis” închidea un șantier cu un aviz fără
+  factură (refuzat de închidere, deci testul pica înainte de anulare): acum recepția e pe factură.
+- Pe comandă, recepția intrată pe un șantier închis arată „Șantierul e închis: nu se mai anulează.” în loc de un
+  buton refuzat mereu.
+- `scripts/demo.ts` lua 304 de la `/api/date` (ETag, Faza 2) drept refuz și se oprea: acum îl ia drept răspuns bun.
+
+### Verificat
+
+- `drizzle-kit check` și `generate` („No schema changes”), migrările 0000–0024 pe bază; typecheck; toată suita pe
+  Postgres: **1091 de teste, 0 picate** (cu cele 6 pe bază ale Fazei 9). Baza locală avea listele dinainte de 70/71:
+  `npm run db:seed` le-a refăcut (altfel `db.test.ts` pică pe catalog).
+- În browser (Playwright, `npm run build:server`, baza `izorep_f9` cu `npm run demo`): pe TRANSAVIA „Anulează
+  aprobarea” stornează cele 2 consumuri, „Nu am trimis-o încă” golește data, „Am trimis-o” + „A aprobat-o” scriu
+  consumul din nou (`…-2`), totul rămas după reîncărcare, jurnalul are ambele acțiuni. „Anulează recepția”: refuz cu
+  locul și cantitatea pe ISOLINE (marfa consumată), nota pe NISAL (închis), anulare reușită pe un aviz Banda Tech
+  primit atunci. Ctrl+Z: trei rânduri scoase la import, puse la loc pe rând, mesajul nu mai pleacă după 7 s, Ctrl+Z
+  dintr-o casetă nu atinge stiva. „Scoate toată lista”: al doilea clic o scoate, alt clic renunță.
+
+### Neverificat
+
+- Pe Render: nimic din Faza 9 încercat acolo (doar CI-ul și publicarea, care rulează 0024).
+- Excel-ul deschis în Microsoft Excel și restaurarea backup-ului: tot din Faza 10.
+
+### Pentru cine urmează
+
+1. Faza 10 (`docs/plan-v2.md`), cum scrie în intrarea de dedesubt, punctul 2.
+2. Răspunsurile firmei la 65, 67, 68, 69 și prețul manșetei pe vată, dacă există.
+
+### De hotărât de oameni
+
+- Proba pe Render din Faza 10 scrie în baza firmei (o lucrare de probă, ștearsă după): cu acordul lui Adrian, ca data
+  trecută.
+
 ## 22 decembrie 2026 (noaptea) · Adrian (popescuadi15) · `v2-faza-9-anulare` (neunită)
 
 Calculatorul: laptop de firmă, fără Docker și fără Postgres; cheia Render și contul firmei în `.env`. Sesiunea s-a
