@@ -411,7 +411,7 @@ care nu trec de schemă se lasă deoparte).
 
 `GET /api/cereri-dupa-fisier?amprenta=<sha256 hex>` (tot în
 `import-firma.ts`): id-urile cererilor cu exact acel fișier, cele mai noi
-întâi, socotit în bază (`encode(sha256(fisier), 'hex')`), fără migrare;
+întâi, din `cerere.sha256` (din 0025; înainte, `encode(sha256(fisier), 'hex')`);
 amprenta greșită, 400.
 
 ## Fazele 4–8 din planul v2 (21 decembrie 2026)
@@ -445,6 +445,18 @@ amprenta greșită, 400.
   Conlit pe `clasaEI` a rândului, iar rândurile din lista Pirorock (`protectie_foc_pirorock`) dau `pirorock` pe grosimea
   lor (`sistemPlacaFoc` în `necesar.ts`). `POST /api/facturi` le primește (`estePlacaFoc`). Stocul trecut înainte ca
   `vata_minerala|placa|…` din facturi Conlit / Techrock rămâne cum e: mișcările nu se rescriu.
+
+## Fișierele în depozitul S3 (R2), nu în bază (0025, 22 decembrie 2026, `docs/plan-r2.md`)
+
+- `creeazaServer({ fisiere })` e obligatoriu (`DepozitFisiere`, `src/server/depozit-fisiere.ts`): pe Render Cloudflare R2
+  (`R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; fără ele, refuz la pornire), local SeaweedFS din
+  `docker-compose.yml` (`npm run db:up`), în teste `depozitInMemorie()` (`serverCuCont` îl pune singur).
+- Cheia e `<tenant>/<tabel>/<id>` (`cheieFisier`), pe `cerere.cheie`, `fisier.cheie`, `document_furnizor.cheie`,
+  `masuratoare.cheie`. Scrierea: `puneFisier` înaintea `insert`-ului, în tranzacție (depozit căzut: 503, niciun rând).
+  Citirea: `octetii` după tranzacție, din depozit sau din `bytea` pe rândurile încă nemutate.
+- CHECK: exact una din `bytea` / `cheie` (`masuratoare`: cel mult una). Trigger-ele (`doar_adaugare`, `fisier_neschimbat`)
+  lasă doar mutarea `bytea` → `cheie`, cu `app.muta_fisier = <tenant>`, local tranzacției.
+- `cereri-dupa-fisier` citește `cerere.sha256`, nu mai calculează din fișier.
 
 ## Faza 9 din planul v2, anularea (22 decembrie 2026)
 

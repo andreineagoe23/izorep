@@ -90,12 +90,12 @@ describe("drumul fișierelor prin server", () => {
 
     // Același fișier se găsește după amprentă, din coloană.
     const sha = r!["sha256"] as string;
-    expect((await cere(`/api/cereri-dupa-fisier?amprenta=${sha}`)).corp).toEqual({ cereri: ["c-1"] });
+    expect((await cere(`/api/cereri-dupa-fisier?amprenta=${sha}`)).corp).toEqual(["c-1"]);
   });
 
   daca()("rândul vechi, cu fișierul în bază, se citește ca înainte", async () => {
-    await inTenant((tx) => tx.execute(sql`insert into cerere (tenant_id, id, nume, marime, cand, fisier, sha256, lucru)
-      values (${tenantId}, 'c-veche', 'veche.xlsx', 5, now(), ${Buffer.from("vechi")}, 'x', '{}')`));
+    await inTenant((tx) => tx.execute(sql`insert into cerere (tenant_id, id, nume, marime, cand, pozitii, tarifate, valoare, fisier, sha256, lucru)
+      values (${tenantId}, 'c-veche', 'veche.xlsx', 5, now(), 0, 0, 0, ${Buffer.from("vechi")}, 'x', '{}')`));
     const inapoi = await cere("/api/cereri/c-veche");
     expect(Buffer.from(inapoi.corp!["fisier"] as string, "base64").toString()).toBe("vechi");
   });
@@ -129,10 +129,10 @@ describe("drumul fișierelor prin server", () => {
 
 describe("baza ține de rând: o singură sursă, schimbat doar ca mutare", () => {
   daca()("un rând fără fișier și fără cheie, sau cu amândouă, nu intră", async () => {
-    await expect(inTenant((tx) => tx.execute(sql`insert into cerere (tenant_id, id, nume, marime, cand, lucru)
-      values (${tenantId}, 'c-gol', 'gol.xlsx', 0, now(), '{}')`))).rejects.toThrow();
-    await expect(inTenant((tx) => tx.execute(sql`insert into cerere (tenant_id, id, nume, marime, cand, fisier, cheie, lucru)
-      values (${tenantId}, 'c-doua', 'd.xlsx', 1, now(), ${Buffer.from("a")}, 'k', '{}')`))).rejects.toThrow();
+    await expect(inTenant((tx) => tx.execute(sql`insert into cerere (tenant_id, id, nume, marime, cand, pozitii, tarifate, valoare, lucru)
+      values (${tenantId}, 'c-gol', 'gol.xlsx', 0, now(), 0, 0, 0, '{}')`))).rejects.toMatchObject({ cause: { code: "23514" } });
+    await expect(inTenant((tx) => tx.execute(sql`insert into cerere (tenant_id, id, nume, marime, cand, pozitii, tarifate, valoare, fisier, cheie, lucru)
+      values (${tenantId}, 'c-doua', 'd.xlsx', 1, now(), 0, 0, 0, ${Buffer.from("a")}, 'k', '{}')`))).rejects.toMatchObject({ cause: { code: "23514" } });
   });
 
   daca()("poza se mută din bază în depozit doar cu `app.muta_fisier`, și nimic altceva nu se schimbă", async () => {

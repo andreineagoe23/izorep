@@ -35,6 +35,39 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 (noaptea, târziu) · Andrei (neagoeandrei23) · `r2-fisiere` (neunită, neurcată)
+
+Calculatorul: Docker cu Postgres 18 și SeaweedFS (`izorep-fisiere`, pe 9010), fișierele clienților, cheia de model.
+Cerut: „hai să începem implementarea” planului `docs/plan-r2.md` (fișierele pe Cloudflare R2). Ramura e mutată peste
+`main` la `d297595` (ultimele lui Adrian: pozele pe pagini, rectangularul, Pirorock, accesoriile), fără conflicte.
+
+### Făcut
+
+- Faza 1 din `docs/plan-r2.md` („Făcut” acolo): depozitul S3 (`aws4fetch`), migrarea 0025, scrierile și citirile
+  celor patru coloane prin depozit, SeaweedFS local și în CI (MinIO nu mai are imagini), `tests/fisiere-r2.test.ts`.
+
+### Verificat
+
+- Typecheck, `build:server`, `drizzle-kit check`, **1192 de teste**, nimic sărit (`IZOREP_DB=izorep_r2`, copie a lui
+  `izorep_v1`, cu `db:seed` după: listele erau vechi). 0025 pe copie: amprenta pusă pe toate cele 37 de cereri.
+- Serverul local pornește pe SeaweedFS; cu `RENDER=true` și fără variabile R2 refuză să pornească.
+
+### Neverificat
+
+- R2 adevărat: n-am cheile (le pune Andrei în `.env` și pe Render, nu în chat). Nimic pe Render.
+
+### Pentru cine urmează
+
+1. **Nu uniți `r2-fisiere` pe `main` până nu sunt pe Render `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`**
+   (`R2_BUCKET` e în `render.yaml`): fără ele serverul nu pornește după publicare.
+2. Cu cheia de dev în `.env`: `npm run server` trebuie să scrie „Fișierele: https://…/izorep-fisiere-dev”.
+3. Faza 2 (ștergerea obiectelor după commit, `npm run fisiere-r2`), apoi 3–5.
+4. Pe alt calculator: `npm run db:up` pornește acum și SeaweedFS (imagine nouă de tras).
+
+### De hotărât de oameni
+
+- Cardul pe care stă contul Cloudflare (al firmei sau al nostru, refacturat).
+
 ## 22 decembrie 2026 (noaptea, mai târziu) · Adrian (popescuadi15) · `main`
 
 Calculatorul: ca mai jos. Cerut de Adrian: pozele din carnet citite pe pagini, locul (etajul) dus de la o pagină la

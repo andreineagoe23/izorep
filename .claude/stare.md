@@ -3,6 +3,11 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 22 decembrie 2026.
 
+## 22 decembrie 2026 (noaptea): fișierele pe R2, Faza 1, pe `r2-fisiere`
+
+`docs/plan-r2.md`, Faza 1, „Făcut”: depozitul S3, migrarea 0025, SeaweedFS local și în CI, 1192 de teste. Neunită:
+pe Render trebuie întâi variabilele R2. Urmează Faza 2 (ștergerea obiectelor).
+
 ## 22 decembrie 2026: Faza 10 (proba finală), pe `main`, tag `v2.0`
 
 Proba pe Render trecută (lucrarea de probă pe ISORAD, ștearsă după, datele firmei neatinse); restul, mai jos.
@@ -713,7 +718,7 @@ schimba din interfață.
 ## Comenzi
 
 ```bash
-npm test                                       # 919 de teste (cu IZOREP_DB pe o bază de probă)
+npm test                                       # 1192 de teste (cu IZOREP_DB pe o bază de probă)
 npm run typecheck
 npm run dev                                    # UI local, /izorep/
 npm run import -- ../attachments/clienti/cerere-de-oferta-spital.xlsx   # pipeline complet

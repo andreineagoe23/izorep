@@ -34,7 +34,7 @@ Baza de pe Render are azi câțiva MB de fișiere: **mutarea se face acum, înai
 - **Ordinea la ștergere**: întâi rândurile (tranzacția de azi), apoi cheile din R2, după commit. Un R2 căzut lasă
   obiecte fără rând, nu rânduri fără fișier.
 - **Local ca pe Render**: același cod, cu un depozit S3 local (SeaweedFS în `docker-compose`, lângă Postgres). Fără
-  variabilele R2 serverul refuză să pornească în producție (`NODE_ENV=production`), ca să nu scrie tăcut în bază.
+  variabilele R2 serverul refuză să pornească în producție (`RENDER` sau `NODE_ENV=production`), ca să nu scrie tăcut în bază.
 - **Bytea rămâne coloană, golită**, nu ștearsă: o migrare care scoate coloanele vine după ce totul e mutat și
   verificat (Faza 5), separat.
 - **Pozele puse în dosar se micșorează** în browser, ca cele din carnet (2048 px). PDF-urile și Excelurile, nu.
@@ -46,6 +46,10 @@ Baza de pe Render are azi câțiva MB de fișiere: **mutarea se face acum, înai
 2. Un token API doar pentru acel depozit, „Object Read & Write”. Pe Render: `R2_ACCOUNT_ID`, `R2_BUCKET`,
    `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, toate `sync: false` în `render.yaml`. Local, în `.env`.
 3. Un al doilea depozit, `izorep-fisiere-dev`, pentru probe pe R2 adevărat de pe laptop.
+
+**Făcut / schimbat (22 decembrie 2026):** contul Cloudflare îl are Andrei; depozitele și cheile le face el, cheile nu
+trec prin chat. În loc de `R2_ACCOUNT_ID` e **`R2_ENDPOINT`** (`https://<id>.eu.r2.cloudflarestorage.com`): în UE
+adresa nu e cea obișnuită. `R2_BUCKET` e scris în `render.yaml` (`izorep-fisiere`); `R2_REGIUNE` opțional (`auto`).
 
 ## Faza 1: depozitul de fișiere în cod (~1 zi)
 
@@ -63,6 +67,25 @@ Baza de pe Render are azi câțiva MB de fișiere: **mutarea se face acum, înai
   din `bytea` (cât durează mutarea).
 - Teste: fiecare rută de fișier, cu depozitul în memorie; R2 căzut la scriere → 503 și niciun rând; la citire → 503
   cu mesaj în română („Fișierul nu se poate aduce acum.”); trigger-ele refuză orice alt UPDATE.
+
+**Făcut (22 decembrie 2026, ramura `r2-fisiere`, peste `main` la `d297595`):**
+
+- `aws4fetch` (câțiva kB, fără dependențe), nu SDK-ul AWS. `depozit-fisiere.ts`: S3 (2 reîncercări, 60 s), în memorie
+  (cu `cazut`), `cheieFisier`, `optiuniDinMediu`, `deschideDepozitul` (proba de pornire: pune, ia, șterge un obiect;
+  4xx oprește pornirea, rețeaua căzută doar se spune). `fisiere.ts`: `puneFisier` / `octetii`, cu 503 în cuvintele omului.
+- **Local: SeaweedFS, nu MinIO**: MinIO nu mai publică imagini pe Docker Hub (repo-ul nu mai există). `chrislusf/seaweedfs:4.59`,
+  pe 9010, cheia în `config/seaweedfs-s3.json`; în CI cu `docker run`. Același cod S3, probat: pune, ia, 404, 403.
+- **0025**: cheia pe cele patru tabele, `bytea` nule, `cerere.sha256` (+ index) și `marime` pe `masuratoare` și
+  `document_furnizor`, completate pe firmă cu `app.purjare` (proprietarul de pe Render e sub RLS); CHECK: exact una din
+  `bytea` / `cheie` (la `masuratoare`, cel mult una). `mutare_fisier_permisa`: `bytea` → NULL, `cheie` pusă, restul
+  neschimbat, doar cu `app.muta_fisier = <tenant>`. Rulată pe o copie a bazei `izorep_v1`: 37 de cereri cu amprenta
+  egală cu `sha256(fisier)`.
+- Scrierile pun obiectul înaintea rândului; cererea, documentul și fișierul omului se verifică întâi după id (sau loc și
+  amprentă), ca o retrimitere să nu lase un obiect în plus. Citirile din depozit, după tranzacție.
+- Teste: `tests/fisiere-r2.test.ts` (11, cu S3 pe SeaweedFS; `IZOREP_CERE_DEPOZIT=1` în CI). Suita: 1192, typecheck,
+  `build:server`, `drizzle-kit check`; serverul local pornește cu „Fișierele: http://127.0.0.1:9010/izorep-fisiere”.
+- **Nefăcut încă**: ștergerea obiectelor (Faza 2): o lucrare sau un fișier șters lasă azi obiectul în depozit, până la
+  curățenia din Faza 4. **Nu se unește pe `main` până nu sunt puse variabilele R2 pe Render**: fără ele serverul nu pornește.
 
 ## Faza 2: ștergerea și mutarea (~½ zi)
 
