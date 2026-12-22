@@ -35,6 +35,38 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 (dimineața, mai târziu) · Andrei · `v2-faza-10-proba`
+
+Calculatorul: ca în intrarea de dedesubt, plus Microsoft Excel. Cerut: „treci la faza 10”, apoi „testează tot
+cap-coadă” la sfârșit.
+
+### Făcut
+
+- `ee5a637`: banda colegului nu mai apare după propriile scrieri (`web/date.ts`); denumirea din plan fără segmente
+  repetate (`denumirea` în `web/oferta.ts`). Teste în `date-web.test.ts` și `document-oferta.test.ts`, care pică fără
+  reparații.
+- `docs/cum-lucrezi.md` / `.pdf` rescris pentru v2, 17 capturi noi (`12-conlit.png` → `12-liste.png`).
+- `docs/plan-v2.md`, Faza 10, „Făcut”; `stare.md`.
+
+### Verificat
+
+- Tot ce e în `docs/plan-v2.md`, Faza 10, „Făcut”: suita, A/B, ecranele, drumul cu două browsere (local), Excel,
+  backup-ul de pe Render restaurat (copia ștearsă după, la fel `izorep_restaurat`).
+
+### Neverificat
+
+- Proba pe Render: cere publicarea lui `ee5a637` (push pe `main`) și scrie în baza firmei o lucrare de probă, ștearsă
+  după.
+
+### Pentru cine urmează
+
+1. Unirea pe `main`, CI verde, publicarea; proba pe Render; tag-ul `v2.0`.
+2. Răspunsurile firmei la 65, 67, 68, 69 și prețul manșetei pe vată.
+
+### De hotărât de oameni
+
+- Proba la firmă cu ghidul nou (`docs/cum-lucrezi.pdf`).
+
 ## 22 decembrie 2026 (dimineața) · Andrei · `v2-faza-9-anulare` → `main`
 
 Calculatorul: Docker cu Postgres 18 (`izorep-db`), fișierele clienților în `../attachments`, cheia de model în `.env`.

@@ -463,6 +463,28 @@ același cont**, pe Render, pe tot drumul (cerere → ofertă în lei în fișie
 comandă și factură fără comandă → situație cu locuri, în Excel și PDF → închidere, redeschidere, închidere); fișierele
 deschise în Excel; backup restaurat o dată. `docs/cum-lucrezi.md` / `.pdf` cu ce e nou. Tag `v2.0`.
 
+### Făcut (22 decembrie 2026, pe `v2-faza-10-proba`)
+
+- **Suita**: 1093 de teste pe Postgres (ofertele semnate, golden, oracolul), typecheck, build.
+- **A/B** față de `a8a3b31` (înainte de Fazele 4–8): 24 de fișiere × 2 tipuri, 4.728 de rânduri, **0 diferențe**.
+- **Ecranele**: 48 de adrese × 4 lățimi × 2 teme (384 de vizite), plus cele 15 file ale lucrărilor (120): zero erori,
+  zero derulare laterală. Singurele ținte mici sunt casetele de fișier ascunse în zonele mari de încărcare.
+- **Două browsere pe același cont, local** (`build:server`, `izorep_f10`): cerere → ofertă în lei în fișierul
+  clientului → dosar → factură fără comandă → situație cu locuri, în Excel și PDF → închidere, redeschidere, închidere
+  → ștearsă; datele de dinainte neatinse. Scriptul e în scratchpad (`e2e.mjs`, ca la v1).
+- Găsite de probă și reparate: **banda colegului apărea și după propriile scrieri** (pagina A vedea „Un coleg a
+  schimbat datele” după ce scria ea): `web/date.ts` socotește acum scrierile proprii și le lasă fără bandă doar cât
+  legătura `/api/evenimente` e deschisă și n-a venit niciun mesaj străin. **Denumirea din plan repeta segmente**
+  („… | Ø100 | Ø100”, Sun Plaza): `denumirea` din `web/oferta.ts` le ia o singură dată. Teste pentru amândouă.
+- **Excel**: cele 8 fișiere descărcate (oferta în fișierul clientului și în formatul nostru, comanda, recepția,
+  situația, întrebările, cele două evidențe) deschise în Microsoft Excel, fără reparare.
+- **Backup**: exportul bazei de pe Render restaurat în Docker (`pg_restore` fără erori, 25 de migrări, 0024 inclusă,
+  rândurile pe tabele ca pe Render), apoi copia ștearsă.
+- **`docs/cum-lucrezi.md` / `.pdf`** rescris pentru v2, cu 17 capturi noi (Beneficiari, lei, factura fără comandă,
+  locul pe situație, anulările, redeschiderea, banda colegului, listele de prețuri).
+
+Rămân: proba pe Render (după publicare, lucrarea de probă ștearsă după), apoi tag-ul `v2.0`.
+
 ## Fazele 4–8 în paralel (hotărât pe 21 decembrie 2026)
 
 Pe un calculator fără Docker și fără bază locală. Patru ramuri din `v2-faza-0-pregatire`, fiecare cu copia ei de lucru

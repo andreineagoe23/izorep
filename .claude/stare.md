@@ -3,6 +3,15 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 22 decembrie 2026.
 
+## 22 decembrie 2026: Faza 10 (proba finală), pe `v2-faza-10-proba`
+
+Local, totul verde: suita (1093), A/B față de `a8a3b31` (4.728 de rânduri, 0 diferențe), 504 vizite de ecrane la 4
+lățimi × 2 teme, drumul întreg cu două browsere pe același cont (lei, fișierul clientului, dosar, factura fără comandă,
+locuri, Excel și PDF, închidere / redeschidere / închidere), 8 fișiere deschise în Excel, backup-ul de pe Render
+restaurat. Două greșeli găsite și reparate (banda colegului după propriile scrieri, segmentele repetate în denumirea din
+plan). Ghidul `docs/cum-lucrezi.md` / `.pdf` refăcut pentru v2. Rămân proba pe Render și tag-ul `v2.0`; detaliile în
+`docs/plan-v2.md`, Faza 10, „Făcut”.
+
 ## 22 decembrie 2026: Faza 9 (anularea), pe `main`
 
 Migrarea 0024, „Nu am trimis-o încă” și „Anulează aprobarea” pe situație (consumul stornat, rescris la reaprobare cu
