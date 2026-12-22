@@ -3,7 +3,11 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 22 decembrie 2026.
 
-## 22 decembrie 2026: Faza 10 (proba finală), pe `v2-faza-10-proba`
+## 22 decembrie 2026: Faza 10 (proba finală), pe `main`, tag `v2.0`
+
+Proba pe Render trecută (lucrarea de probă pe ISORAD, ștearsă după, datele firmei neatinse); restul, mai jos.
+
+### Local, înainte de publicare
 
 Local, totul verde: suita (1093), A/B față de `a8a3b31` (4.728 de rânduri, 0 diferențe), 504 vizite de ecrane la 4
 lățimi × 2 teme, drumul întreg cu două browsere pe același cont (lei, fișierul clientului, dosar, factura fără comandă,

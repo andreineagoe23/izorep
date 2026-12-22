@@ -483,7 +483,15 @@ deschise în Excel; backup restaurat o dată. `docs/cum-lucrezi.md` / `.pdf` cu 
 - **`docs/cum-lucrezi.md` / `.pdf`** rescris pentru v2, cu 17 capturi noi (Beneficiari, lei, factura fără comandă,
   locul pe situație, anulările, redeschiderea, banda colegului, listele de prețuri).
 
-Rămân: proba pe Render (după publicare, lucrarea de probă ștearsă după), apoi tag-ul `v2.0`.
+- **Pe Render** (`2cea83e`, după CI verde), două browsere pe contul firmei, lucrarea „TEST AGENT” pe ISORAD, la
+  beneficiarul existent (Sun Plaza): tot drumul de mai sus, 25 de verificări, banda la celălalt browser sub o secundă,
+  nimic la cel care scrie; ștearsă după, iar dosarele, șantierele, mișcările și beneficiarii firmei sunt ca înainte
+  (2 / 1 / 42 / 2). Fișierele descărcate de acolo se citesc (oferta cu foaia „Calcul”, situația, recepția).
+  Pe drum: pe RADOIA prima ofertă nu are număr propus (firma n-are încă oferte în aplicație), iar beneficiarii sunt pe
+  firmă, deci aceeași denumire la RADOIA face un beneficiar nou (gol după ștergere, nu se mai arată). Două încercări
+  oprite de script au lăsat o cerere fiecare, șterse din aplicație.
+
+Tag `v2.0` pe `main` după proba de pe Render.
 
 ## Fazele 4–8 în paralel (hotărât pe 21 decembrie 2026)
 

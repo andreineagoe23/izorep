@@ -35,7 +35,7 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
-## 22 decembrie 2026 (dimineața, mai târziu) · Andrei · `v2-faza-10-proba`
+## 22 decembrie 2026 (dimineața, mai târziu) · Andrei · `v2-faza-10-proba` → `main`, tag `v2.0`
 
 Calculatorul: ca în intrarea de dedesubt, plus Microsoft Excel. Cerut: „treci la faza 10”, apoi „testează tot
 cap-coadă” la sfârșit.
@@ -53,14 +53,20 @@ cap-coadă” la sfârșit.
 - Tot ce e în `docs/plan-v2.md`, Faza 10, „Făcut”: suita, A/B, ecranele, drumul cu două browsere (local), Excel,
   backup-ul de pe Render restaurat (copia ștearsă după, la fel `izorep_restaurat`).
 
+- Pe Render, după CI verde și publicarea lui `2cea83e`: drumul întreg cu două browsere pe contul firmei, lucrarea
+  „TEST AGENT” pe ISORAD, ștearsă după; datele firmei ca înainte. Două încercări oprite de script (numărul ofertei
+  citit prea devreme; RADOIA face beneficiar nou, beneficiarii fiind pe firmă) au lăsat câte o cerere, șterse din
+  aplicație. Detaliile: `docs/plan-v2.md`, Faza 10.
+- Local, la sfârșit, pe versiunea finală: suita (1093) și drumul întreg din nou, verzi.
+
 ### Neverificat
 
-- Proba pe Render: cere publicarea lui `ee5a637` (push pe `main`) și scrie în baza firmei o lucrare de probă, ștearsă
-  după.
+- Fișierele descărcate de pe Render deschise în Microsoft Excel (doar citite cu ExcelJS; cele locale, din același
+  cod, au fost deschise în Excel).
 
 ### Pentru cine urmează
 
-1. Unirea pe `main`, CI verde, publicarea; proba pe Render; tag-ul `v2.0`.
+1. Proba la firmă, cu `docs/cum-lucrezi.pdf`.
 2. Răspunsurile firmei la 65, 67, 68, 69 și prețul manșetei pe vată.
 
 ### De hotărât de oameni
