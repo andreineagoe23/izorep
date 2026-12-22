@@ -56,7 +56,12 @@ Calculatorul: ca în intrarea de dedesubt. Cerut: „urcă ramura și treci la f
 
 ### Pentru cine urmează
 
-1. Ca în intrarea de dedesubt, punctele 1–2 (variabilele R2 pe Render înainte de unire; cheia de dev în `.env`).
+1. **Cloudflare R2 e gata** (22 decembrie, cu acordul lui Andrei): depozitele `izorep-fisiere` și `izorep-fisiere-dev`,
+   amândouă în UE (create prin S3 pe adresa `.eu`), pune / ia / șterge probat pe amândouă. Pe Render sunt cele patru
+   variabile `R2_*` (fără publicare nouă: `main` nu le citește încă). În `.env`-ul lui Andrei, R2 pe `-dev`: serverul
+   local scrie „Fișierele: https://…eu.r2.cloudflarestorage.com/izorep-fisiere-dev”. **Cheia folosită peste tot e
+   `izorep-productie`, Admin pe tot contul, și a trecut prin chat**: de făcut două chei *Object Read & Write*, câte una
+   pe depozit, puse în `.env` și pe Render, apoi șterse `izorep-productie` și `izorep-dev` (doar citire, nefolosită).
 2. După unire și publicare: `npm run fisiere-r2` pe Render (IP-ul pus temporar, scos după), apoi `-- --scrie`.
 3. Faza 3 (pozele micșorate în browser), Faza 4 (backup și curățenia orfanilor), Faza 5.
 
