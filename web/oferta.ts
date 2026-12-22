@@ -329,7 +329,9 @@ export function codRand(l: LinieProcesata): string | null {
 const denumirea = (l: LinieProcesata): string => {
   const scrisa = denumireScrisa(l);
   if (scrisa) return scrisa;
-  const text = (codRand(l) ? segmente(l).slice(1) : segmente(l)).join(" | ");
+  // Segmentele identice o singură dată, ca în `textClient`: o celulă unită peste trei
+  // coloane (Sun Plaza, foaia Spiro) se citește de trei ori și ieșea „X | X | X | Ø100”.
+  const text = [...new Set(codRand(l) ? segmente(l).slice(1) : segmente(l))].join(" | ");
   const g = l.extras.grosime_mm;
   // Grosimea pe care clientul n-a scris-o (luată de la conductă, sau cea uzuală
   // confirmată de om) trebuie să apară în ofertă: e ce se vinde. Oferta 284 a

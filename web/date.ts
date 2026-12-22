@@ -112,6 +112,7 @@ async function api<T>(cale: string, metoda = "GET", corp?: unknown): Promise<T> 
     const mesaj = (json as { eroare?: string } | null)?.eroare ?? `Nu a mers (cod ${r.status}). Încearcă din nou.`;
     throw new EroareServer(r.status, mesaj);
   }
+  if (metoda !== "GET") scriseDeMine = true;
   return json as T;
 }
 
@@ -160,6 +161,18 @@ export async function cursBnr(): Promise<CursBnr | null> {
 let etagDate: string | null = null;
 
 /**
+ * De la ultima copie adusă: am scris noi (`scriseDeMine`) și poate a scris altcineva
+ * (`poateStraine`: un mesaj al altei sesiuni, o legătură ruptă sau încă nedeschisă).
+ * După scrierile noastre amprenta e veche și serverul trimite copia din nou; fără
+ * scrieri străine, ea e ce ține deja pagina, deci nu e „un coleg a schimbat datele”
+ * (găsit la proba Fazei 10: banda apărea după propria situație salvată).
+ */
+let scriseDeMine = false;
+let poateStraine = true;
+/** Legătura `/api/evenimente` e deschisă: doar atunci știm sigur că n-a scris altcineva. */
+let ascultam = false;
+
+/**
  * Copia de pe server, dupa ce au plecat scrierile in curs. Pe browser, nimic.
  * Întoarce dacă s-a schimbat ceva față de copia ținută.
  */
@@ -180,8 +193,11 @@ export async function reimprospateaza(): Promise<boolean> {
   etagDate = r.headers.get("etag");
   for (const n of copie.depozit.necesare) if (n.versiune !== undefined) versiuniNecesar.set(n.id, n.versiune);
   invechit = false;
-  await listeLaZi();
-  return true;
+  const doarAleMele = ascultam && scriseDeMine && !poateStraine;
+  scriseDeMine = false;
+  poateStraine = false;
+  const liste = await listeLaZi();
+  return !doarAleMele || liste;
 }
 
 /* ---------------------------------------------------- listele de prețuri */
@@ -244,16 +260,22 @@ export function ascultaSchimbari(laSchimbare: (e: Eveniment, aMea: boolean) => v
     es.addEventListener("eu", (m) => {
       sesiuneaMea = (JSON.parse((m as MessageEvent<string>).data) as { sesiune: string }).sesiune;
       pauza = 2000;
-      if (deschisaOData) laReluare();
+      // Cât legătura a lipsit, poate a scris cineva: copia următoare se socotește schimbată.
+      if (deschisaOData) { poateStraine = true; laReluare(); }
       deschisaOData = true;
+      ascultam = true;
     });
     es.addEventListener("schimbare", (m) => {
       const e = JSON.parse((m as MessageEvent<string>).data) as Eveniment;
-      laSchimbare(e, e.sesiune === sesiuneaMea);
+      const aMea = e.sesiune === sesiuneaMea;
+      if (!aMea) poateStraine = true;
+      laSchimbare(e, aMea);
     });
     // EventSource se reface singur după o ruptură de rețea; după un refuz (401,
     // serverul repornit pe alt cod) se închide: atunci o deschidem noi, mai rar.
     es.onerror = () => {
+      poateStraine = true;
+      ascultam = false;
       if (es.readyState !== EventSource.CLOSED) return;
       if (!stare?.eu) return;
       setTimeout(deschide, pauza);

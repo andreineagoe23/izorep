@@ -397,3 +397,21 @@ describe("pe toate cererile: documentul, registrul și planul spun același lucr
     }
   });
 });
+
+// Proba Fazei 10 (22 decembrie 2026): pe Sun Plaza, foaia „Spiro” are descrierea într-o
+// celulă unită peste trei coloane, citită de trei ori. Planul (și registrul ofertei)
+// scriau „X | X | X | Ø100”; documentul ofertei o scria deja o singură dată.
+describe("denumirea din plan, fără segmente repetate", () => {
+  const SUN = `${CLIENTI}/demo-16-nov/1. I-OFFER REQUEST_OFM_P&C Sun Plaza_ izolatii.xlsx`;
+  cuClienti("Sun Plaza, foaia Spiro: descrierea o singură dată", async () => {
+    const linii = (await importaFisier(SUN, { faraModel: true, stoc: stocInMemorie() })).linii;
+    const plan = planDinOferta(cerere(linii), "S-SUN");
+    const spiro = plan.pozitii.filter((p) => /spiro/i.test(p.denumire));
+    expect(spiro.length).toBeGreaterThan(0);
+    for (const p of spiro) {
+      const parti = p.denumire.split(" | ");
+      expect(new Set(parti).size).toBe(parti.length);
+    }
+    expect(spiro[0]!.denumire).toMatch(/^Tubulatura spiro \[m\] - {1,2}Vata minerala 30 mm \| Ø100/);
+  });
+});

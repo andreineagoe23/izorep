@@ -279,3 +279,48 @@ describe("redeschiderea șantierului (planul v2, Faza 7)", () => {
     expect(JSON.parse(String(corp))).toEqual({ inchis: INCHIS });
   });
 });
+
+// Proba Fazei 10 (22 decembrie 2026): după propria situație salvată, la următoarea
+// navigare apărea „Un coleg a schimbat datele”: amprenta copiei era veche din cauza
+// scrierii noastre, iar copia nouă de pe server se lua drept schimbarea altcuiva.
+describe("copia nouă după scrierile noastre nu e „un coleg a schimbat datele”", () => {
+  class EsFals {
+    static ultima: EsFals | null = null;
+    static readonly CLOSED = 2;
+    readyState = 1;
+    onerror: (() => void) | null = null;
+    private asc = new Map<string, (m: { data: string }) => void>();
+    constructor() { EsFals.ultima = this; }
+    addEventListener(tip: string, f: (m: { data: string }) => void): void { this.asc.set(tip, f); }
+    trimite(tip: string, corp: unknown): void { this.asc.get(tip)?.({ data: JSON.stringify(corp) }); }
+  }
+
+  it("doar scrierile noastre: nu; o scriere a altei sesiuni sau legătura ruptă: da", async () => {
+    vi.stubGlobal("EventSource", EsFals);
+    const d = await import("../web/date.js");
+    expect(await d.porneste()).toBe("server");
+    const straine: string[] = [];
+    d.ascultaSchimbari((e, aMea) => { if (!aMea) straine.push(e.actiune); }, () => undefined);
+    const es = EsFals.ultima!;
+    es.trimite("eu", { sesiune: "A" });
+    await d.reimprospateaza();
+
+    // Situația noastră: serverul are acum ce am scris, copia vine din nou (altă amprentă).
+    d.scriePlanuri([plan([sit(1)])]);
+    date = { ...(date as object), planuri: [plan([sit(1)])] };
+    es.trimite("schimbare", { sesiune: "A", cine: "Test", actiune: "a salvat o situație" });
+    expect(await d.reimprospateaza()).toBe(false);
+
+    // Altă sesiune a scris: copia nouă e o schimbare.
+    es.trimite("schimbare", { sesiune: "B", cine: "Test", actiune: "a salvat o situație" });
+    expect(straine).toEqual(["a salvat o situație"]);
+    d.scriePlanuri([plan([sit(1), sit(2)])]);
+    expect(await d.reimprospateaza()).toBe(true);
+
+    // Legătura ruptă: nu știm ce s-a scris între timp, deci e schimbare.
+    es.onerror?.();
+    d.scriePlanuri([plan([sit(1), sit(2), sit(3)])]);
+    expect(await d.reimprospateaza()).toBe(true);
+    vi.unstubAllGlobals();
+  });
+});
