@@ -1,0 +1,118 @@
+# Plan: fișierele pe Cloudflare R2, aplicația rămâne pe Render
+
+> Pentru Andrei, Adrian și agenții lor. Scris pe 22 decembrie 2026, pe `main` la `fd2370b` (`v2.0`).
+> Motivul: firma vrea în aplicație pozele, Excelurile și istoricul ei, adică zeci de GB. Ținute în Postgres pe
+> Render costă 0,30 $ pe GB pe lună, iar spațiul nu mai scade; pe R2, 0,015 $ pe GB, primii 10 GB gratuit, fără taxă
+> la descărcare. Comparația furnizorilor, în conversația din 22 decembrie: Render + R2 iese ~14 $/lună cu 50 GB,
+> fără mutarea aplicației.
+
+## Unde sunt fișierele azi
+
+Patru coloane `bytea`, toate scrise și citite doar de server:
+
+| Tabel, coloană | Ce e | Scris în | Citit în | Regula din bază |
+|---|---|---|---|---|
+| `cerere.fisier` | Excelul clientului | `salveazaCerere`, mutarea din browser (`repo.ts`) | `citesteCerere` (trimis ca base64: pagina îl reparsează), `/api/cereri/:id/fisier` (`dosare.ts`), `cereri-dupa-fisier` (`sha256(fisier)` în SQL) | nu se șterge cât are ofertă |
+| `fisier.continut` | dosarele: ofertele, situațiile, recepțiile, comenzile, fișierele omului | `pastreazaDocument`, `adaugaFisier` (`dosare.ts`) | `/api/fisiere/:id` | `fisier_neschimbat` (0021): doar se mută |
+| `document_furnizor.fisier` | avizul și factura | `ataseazaDocument`, `factura.ts` | `fisierDocument` (`/api/documente/:id`) | `doar_adaugare` (0009) |
+| `masuratoare.poza` | pozele din carnet | `adaugaMasuratoare` | `/api/poze/:id` (`dosare.ts`) | `doar_adaugare` (0006) |
+
+Pozele din carnet se micșorează deja în browser (2048 px, JPEG 0,85, `web/imagine.ts`); fișierele puse în dosar
+(`adaugaFisiere` în `web/date.ts`) pleacă cum sunt, până la 15 MB.
+
+Baza de pe Render are azi câțiva MB de fișiere: **mutarea se face acum, înainte de istoricul firmei**, cât e ieftină.
+
+## Ce hotărâm (se pot întoarce)
+
+- **Fișierele trec prin server, nu prin linkuri directe la R2.** Depozitul e privat; serverul verifică sesiunea și
+  firma (RLS), apoi trimite fișierul cu antetele de azi (`Content-Disposition: attachment`, `nosniff`). CSP-ul nu se
+  schimbă. Cu 15 MB pe fișier și câțiva oameni, serverul de 512 MB ajunge. Linkuri semnate abia dacă se simte.
+- **Cheia e pe rând, nu pe conținut**: `<tenant>/<tabel>/<id>`. Ștergerea lucrării șterge exact cheile ei; fără
+  numărat referințe. Duplicatele sunt puține (`fisier` deduplică deja pe loc și amprentă).
+- **Ordinea la scriere**: întâi obiectul în R2, apoi rândul în bază, în tranzacție. Tranzacția picată lasă un obiect
+  fără rând: îl strânge curățenia (Faza 4). Invers (rândul fără obiect) nu se poate întâmpla.
+- **Ordinea la ștergere**: întâi rândurile (tranzacția de azi), apoi cheile din R2, după commit. Un R2 căzut lasă
+  obiecte fără rând, nu rânduri fără fișier.
+- **Local ca pe Render**: același cod, cu un depozit S3 local (MinIO în `docker-compose`, lângă Postgres). Fără
+  variabilele R2 serverul refuză să pornească în producție (`NODE_ENV=production`), ca să nu scrie tăcut în bază.
+- **Bytea rămâne coloană, golită**, nu ștearsă: o migrare care scoate coloanele vine după ce totul e mutat și
+  verificat (Faza 5), separat.
+- **Pozele puse în dosar se micșorează** în browser, ca cele din carnet (2048 px). PDF-urile și Excelurile, nu.
+
+## Faza 0: conturile (oameni, nu cod)
+
+1. Cont Cloudflare **pe cardul firmei** (sau al nostru, refacturat). Depozit `izorep-fisiere`, **jurisdicția UE**
+   (de bifat la creare; nu se mai schimbă după).
+2. Un token API doar pentru acel depozit, „Object Read & Write”. Pe Render: `R2_ACCOUNT_ID`, `R2_BUCKET`,
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, toate `sync: false` în `render.yaml`. Local, în `.env`.
+3. Un al doilea depozit, `izorep-fisiere-dev`, pentru probe pe R2 adevărat de pe laptop.
+
+## Faza 1: depozitul de fișiere în cod (~1 zi)
+
+- `src/server/depozit-fisiere.ts`: interfața `DepozitFisiere { pune(cheie, octeți, tip), ia(cheie), sterge(chei) }`
+  și două implementări: **S3** (R2 și MinIO, prin `@aws-sdk/client-s3` sau `aws4fetch`; de ales cea mai mică) și
+  **în memorie**, pentru teste. Se primește în `creeazaServer({ fisiere })`, ca modelul: testele nu ating rețeaua.
+- **Migrarea 0025** (scrisă de mână, citită înainte de rulare):
+  - `cheie text` pe `cerere`, `fisier`, `document_furnizor`, `masuratoare`; coloanele `bytea` devin nule;
+    `CHECK (fisier IS NOT NULL OR cheie IS NOT NULL)` (la `masuratoare`, poza rămâne opțională).
+  - `cerere.sha256 text`, completat din `encode(sha256(fisier), 'hex')`, ca `cereri-dupa-fisier` să nu mai citească
+    fișierul; `marime` există deja.
+  - Trigger-ele `doar_adaugare` și `fisier_neschimbat` lasă un singur UPDATE în plus: `bytea` → NULL și `cheie` pusă,
+    restul rândului neschimbat, doar cu `app.muta_fisier = <tenant>`, local tranzacției (tiparul din 0023 / 0024).
+- Scrierile (cele patru de mai sus) pun obiectul, apoi rândul cu `cheie`; citirile iau din R2 când e `cheie`, altfel
+  din `bytea` (cât durează mutarea).
+- Teste: fiecare rută de fișier, cu depozitul în memorie; R2 căzut la scriere → 503 și niciun rând; la citire → 503
+  cu mesaj în română („Fișierul nu se poate aduce acum.”); trigger-ele refuză orice alt UPDATE.
+
+## Faza 2: ștergerea și mutarea (~½ zi)
+
+- `stergeLucrarea` întoarce și cheile rândurilor șterse; ruta le șterge din R2 după commit. La fel `stergeFisier`,
+  `stergeDinDosare` și purjarea unui tenant (testele).
+- `npm run fisiere-r2` (citește), `npm run fisiere-r2 -- --scrie`: pe fiecare rând cu `bytea` și fără `cheie`, pune
+  obiectul, îl citește înapoi și compară sha256, apoi golește `bytea` sub `app.muta_fisier`. Repetat, nu face nimic.
+  Pe loturi de 50, ca să nu țină o tranzacție lungă.
+- Pe Render se rulează ca `npm run dosare`: de pe laptop, cu IP-ul pus temporar în lista bazei și scos după.
+
+## Faza 3: ecranele (~½ zi)
+
+- `adaugaFisiere`: pozele peste 2048 px se micșorează înainte de trimitere (`web/imagine.ts`); în dosar rămâne
+  numele original. Setări › Contul meu (`/api/marime`) arată mărimea din bază ca acum, plus cât e pe R2.
+- Mesajele noi (fișierul nu se poate aduce) în cuvintele obișnuite; nimic despre „R2” sau „depozit” pe ecran.
+
+## Faza 4: backup-ul și curățenia (~½ zi)
+
+- **Baza**: ca azi (exportul Render, restaurat o dată, pașii în `docs/productie.md`). Fără fișiere în ea, exportul rămâne mic.
+- **R2**: obiectele nu se rescriu niciodată, deci copia e simplă: `rclone sync` lunar de pe R2 pe discul firmei sau
+  pe al nostru, plus, dacă R2 o are pe jurisdicția UE, o regulă de păstrare care oprește ștergerea în primele N
+  zile (de verificat la creare). Pașii în `docs/productie.md`, „Backup”, cu restaurarea încercată o dată.
+- **Curățenia**: `npm run fisiere-r2 -- --orfani` listează obiectele fără rând mai vechi de o zi; `--sterge-orfani`
+  le șterge. Lunar, odată cu backup-ul.
+
+## Faza 5: verificarea și unirea (~½ zi)
+
+Ca la fazele v2, pe ramura `r2-fisiere`:
+
+1. Suita pe Postgres + MinIO (CI: încă un serviciu, `minio/minio`, lângă `postgres:18`); typecheck; build.
+2. Local, pe `build:server` cu MinIO: cerere → ofertă (în dosar) → aviz și factură cu PDF → poze din carnet →
+   situație → recepție; fiecare fișier descărcat identic octet cu octet cu cel pus; ștergerea lucrării golește
+   cheile ei; `fisiere-r2 --scrie` pe o bază cu fișiere vechi în `bytea`, apoi aceleași descărcări.
+3. Pe `izorep-fisiere-dev`, de pe laptop: aceleași, pe R2 adevărat.
+4. `main`, CI verde, publicarea (0025 rulează la pornire); pe Render, `fisiere-r2` fără `--scrie`, apoi cu el;
+   proba din Faza 10 (`e2e.mjs`, ISORAD, ștearsă după) și descărcarea fișierelor vechi ale firmei.
+5. După o săptămână fără probleme: migrarea care scoate coloanele `bytea` (separat, cu backup-ul făcut înainte).
+
+## Ce nu intră aici
+
+- **Importul istoricului firmei**: depinde de ce au (câți GB, poze, PDF-uri, Exceluri, cum sunt ordonate). Cu
+  depozitul ăsta gata, e un script care pune fișierele în dosarele beneficiarilor (`fel = 'incarcat'`), plan separat
+  după ce vedem arhiva.
+- Linkurile semnate, previzualizarea pozelor în pagină, căutarea în fișiere.
+
+## Costul și efortul
+
+| | |
+|---|---|
+| Lucru | ~3 zile, cu verificarea |
+| Render | neschimbat: Starter 7 $, baza 6 $ + 0,30 $/GB (rămâne ~1 GB) |
+| R2 | 0 $ până la 10 GB, apoi 0,015 $/GB (50 GB ≈ 0,60 $/lună) |
+| De la firmă | contul Cloudflare și cardul; ce are în arhivă, pentru planul de import |
