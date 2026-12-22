@@ -1602,3 +1602,9 @@ tr.sit-sub > td { padding: 0 12px 14px 0; border-top: 0; }
   table.stiva tr.sit-sub { border-top: 0; padding: 0 0 14px; }
   table.stiva tr.sit-sub[hidden] { display: none; }
 }
+
+/* Istoricul facturilor pe fila Materiale: documentul șters rămâne, gri și tăiat. */
+tr.doc-sters td { color: var(--slab); }
+tr.doc-sters .doc-nr { text-decoration: line-through; }
+/* Coloana butonului destul de lată pentru „Șterge factura”; refuzul de sub el se rupe pe rânduri. */
+td.doc-actiuni { min-width: 13rem; }

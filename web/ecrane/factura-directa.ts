@@ -113,6 +113,11 @@ export function deschideFacturaPe(santier: string): void {
   tine();
 }
 
+/** „Factura … e trecută” nu mai e adevarat dupa ce omul a sters-o din istoricul filei Materiale. */
+export function uitaConfirmarea(santier: string): void {
+  delete stare(santier).trecut;
+}
+
 /** Cat e deschis formularul lucrarii: fila Materiale ascunde atunci butonul care il deschide. */
 export const facturaDeschisaPe = (santier: string): boolean => stare(santier).deschis;
 

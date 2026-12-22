@@ -70,6 +70,19 @@ Ecran nou: creezi fișierul în `web/ecrane/`, îl adaugi în `ECRANE` din `main
   (`sessionStorage` `izorep-factura-directa:<șantier>`). „Trece factura” redesenează fila (stocul la zi) și antetul
   paginii; „Renunță” sau clicul pe titlul cardului îl închid și aduc butonul înapoi. `#/comenzi?factura=<șantier>`
   merge în continuare (formularul de pe Comenzi, deschis pe șantier).
+- **Istoricul facturilor pe fila Materiale** (23 decembrie 2026): cardul „Facturile și avizele șantierului”, sub
+  materialul șantierului, câte un rând pe document intrat pe comenzile șantierului (`spre` / `santier`), cele mai noi
+  sus: data de pe document, furnizorul, ce a adus, valoarea (lei când factura e în lei), linkul fișierului atașat.
+  Datele: `documenteSantier` (`src/stoc/documente-santier.ts`), din mișcări, fără tabel nou. „Șterge factura” (alb; a
+  doua apăsare: „Sigur ștergi factura X? Marfa ei iese din stoc.”) e „Anulează recepția” de pe Comenzi, prin
+  `anuleazaDocumentul` (`web/anulare-document.ts`, comun cu Comenzi): stornouri pe intrări, apoi, dacă era singurul
+  document de pe o comandă făcută din „Am primit o factură” (`comandaDeAnulat`), și comanda, altfel ar rămâne „comandat,
+  vine”. Pe o comandă din necesar recepția se anulează, comanda rămâne deschisă. Rândul șters rămâne gri, tăiat,
+  „ștearsă pe …”; avizul înlocuit de factură: „înlocuit de factura …”. Refuzul (marfa pusă sau mutată, șantier închis)
+  stă pe rândul lui. Aceeași factură se poate trece din nou (`facturaDejaTrecuta` ignoră intrările anulate).
+- **„Schimbă regulile de calcul”** apare cât șantierul n-are situații, și cu comenzi sau facturi trecute (planul și
+  necesarul își păstrează id-urile la „Refă lista”); cu comenzi, cardul spune „Comenzile și facturile deja trecute
+  rămân; lista nouă arată ce mai lipsește după ele.”
 - **Comenzi, „Am primit o factură”** (`web/ecrane/factura-directa.ts`, `web/factura-vizual.ts`); ce e scris se ține în
   `sessionStorage`; citirea documentelor e comună cu recepția (`web/citire-document.ts`).
 - **Accesoriile pe factură** (22 decembrie 2026): rândul pe care `articolDinDenumire` nu-l citește se caută în lista

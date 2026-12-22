@@ -35,6 +35,33 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 (seara, mai târziu) · Adrian (popescuadi15) · `main`
+
+Calculatorul: ca mai jos. Cerut de Adrian, care lucra pe Render pe fila Materiale: istoricul facturilor pe lucrare,
+ștergerea unei facturi greșite, „Refă lista” care nu apărea.
+
+### Făcut
+
+- Fila Materiale a lucrării: cardul „Facturile și avizele șantierului” (`documenteSantier` în
+  `src/stoc/documente-santier.ts`), cu „Șterge factura” (a doua apăsare confirmă): stornează recepția, iar comanda
+  făcută din factura fără comandă se anulează și ea (`comandaDeAnulat`, `web/anulare-document.ts`), deci materialul
+  revine la „Lipsește” și factura se poate trece din nou. Rândul șters rămâne, tăiat. Pe Comenzi, „Anulează recepția”
+  pe o comandă din factură anulează acum și comanda.
+- „Schimbă regulile de calcul” („Refă lista”) apare și cu comenzi, cât șantierul n-are situații.
+
+### Verificat
+
+- Typecheck, `build:web`, suita (1035; Sun Plaza pică din lipsa fișierului). În browser, fără server: factură trecută,
+  ștearsă, „Lipsește” revenit, trecută din nou; refuzul după consum; „Refă lista” cu facturi; 390 / 1440 px.
+
+### Neverificat
+
+- Pe Postgres / Render: cele două cereri (anularea recepției, apoi a comenzii) și „Vezi factura”.
+
+### Pentru cine urmează
+
+1. Pe Render, pe lucrarea lui Adrian: o factură ștearsă și trecută din nou; „Refă lista” pentru plăcile de foc.
+
 ## 22 decembrie 2026 (seara) · Adrian (popescuadi15) · `main`
 
 Calculatorul: ca în intrarea de dedesubt, plus `../attachments/achizitii/`. Cerut: Conlit (EI60 / EI120) și Pirorock

@@ -123,7 +123,7 @@ const procent = (x: number): string => cifra(Math.round(x * 1000) / 10);
  * „Oferta”, cu „Creează șantierul”; acum e „Schimbă regulile de calcul” pe fila
  * Materiale a lucrării, iar butonul reface lista cu regulile scrise.
  */
-export function cardNecesar(n: Necesar): string {
+export function cardNecesar(n: Necesar, cuComenzi = false): string {
   const randuri = n.materiale.map((m) => {
     const um = articolDin(m).um;
     const seComanda = um === "ml" ? m.ml : m.m2;
@@ -168,7 +168,10 @@ export function cardNecesar(n: Necesar): string {
     ${fara > 0 ? `<p class="hint">${fara === 1 ? "O poziție nu are" : `${fara} poziții nu au`} necesar calculat
       (preț pus de mână sau închideri la foc): materialul lor se adaugă de mână, în „Materiale”.</p>` : ""}
     <p class="hint">„Refă lista” pune pe șantier lista calculată cu regulile de mai sus. Ce ai schimbat de mână pe
-      listă (cantități, „Îl dă clientul”, materialul adăugat) rămâne.</p>
+      listă (cantități, „Îl dă clientul”, materialul adăugat) rămâne.</p>${cuComenzi
+      // Lista nouă e necesarul; „Lipsește” scade din el ce a venit și ce e comandat (`deComandatSantier`).
+      ? `
+    <p class="hint">Comenzile și facturile deja trecute rămân; lista nouă arată ce mai lipsește după ele.</p>` : ""}
     <div class="imp-formular-butoane">
       <button type="button" class="primar" data-act="refa-lista">Refă lista</button>
       <button type="button" class="secundar" data-act="reguli-renunta">Renunță</button>

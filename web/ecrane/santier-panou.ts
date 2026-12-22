@@ -9,7 +9,7 @@
  */
 import { esc, stare, suma, tabel } from "./tip.js";
 import {
-  adaugaPozitiePeste, anuleazaAprobarea, aprobaSituatiaPe, citesteDepozit, citestePlanuri, idNou, inchideSantier, puneComanda, salveazaSituatie, schimbaSituatia,
+  adaugaPozitiePeste, anuleazaAprobarea, aprobaSituatiaPe, citesteDepozit, citestePlanuri, idNou, inchideSantier, linkDocument, puneComanda, salveazaSituatie, schimbaSituatia,
   nuAmTrimisSituatia, scrieDepozit, stergeUltimaSituatie, trimiteSituatia,
 } from "../date.js";
 import { consumPlan } from "../consum-vizual.js";
@@ -41,8 +41,10 @@ import { adaugaLoc, locuriPeScurt } from "../../src/lucrari/locuri.js";
 import { avertismenteMaterial, type AvertismentMaterial } from "../../src/lucrari/material-situatie.js";
 import { FARA_ZONA } from "../../src/santier/agrega.js";
 import { avertismente, butonAnulare, listaLocuri, randSub, type Completare } from "../situatie-vizual.js";
-import { cardFactura, deschideFacturaPe, facturaDeschisaPe, legaFactura } from "./factura-directa.js";
+import { cardFactura, deschideFacturaPe, facturaDeschisaPe, legaFactura, uitaConfirmarea } from "./factura-directa.js";
 import { modelPornit } from "../imagine.js";
+import { documenteSantier, type DocumentSantier } from "../../src/stoc/documente-santier.js";
+import { anuleazaDocumentul } from "../anulare-document.js";
 
 export type FilaSantier = "situatii" | "materiale" | "inchidere" | "plan";
 
@@ -118,8 +120,14 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   let comanda: AlegereComanda | null = null;
   /** „Am primit o factură” pe fila Materiale: citirea din poză sau PDF, dacă serverul are modelul. */
   let cuModel = false;
+  /** Istoricul facturilor: rândul cu „Sigur ștergi…?” deschis și refuzul ștergerii, pe rândul lui. */
+  let stergeDoc: string | null = null;
+  let eroareDoc: { rand: string; text: string } | null = null;
 
   const plan = (): PlanSantier | undefined => planuri.find((p) => p.id === opt.plan);
+  /** Comenzi (și facturi trecute) pe șantier: cardul regulilor spune că ele rămân. */
+  const areComenziPe = (p: PlanSantier | undefined): boolean =>
+    !!p && (citesteDepozit().comenzi ?? []).some((c) => c.spre === p.id || c.santier === p.id);
 
   const venita = preiaSituatie();
   const tinta = venita && venita.plan === opt.plan ? plan() : undefined;
@@ -187,16 +195,18 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     const necesar = dep.necesare.find((n) => n.santier === p.id);
     const materiale = dep.necesare.filter((n) => n.santier === p.id).flatMap((n) => n.materiale);
     const scoase = dep.necesare.filter((n) => n.santier === p.id).flatMap((n) => n.scoase ?? []);
-    if (p.inchis) return cardInchis(cifreInchidere(p, materiale, dep.miscari, scoase));
+    if (p.inchis) return cardInchis(cifreInchidere(p, materiale, dep.miscari, scoase)) + cardDocumente(p);
     if (comanda && necesar && comanda.id === necesar.id) {
       const nume = (id?: string): string => depozite().find((d) => d.id === id)?.nume ?? "—";
       return ecranComanda(dep, necesar, comanda, nume);
     }
     const ramas = necesar ? ramasPeNecesar(dep, necesar) : [];
     const lipsa = ramas.some((d) => d.ramas > 0);
-    const areComenzi = (dep.comenzi ?? []).some((c) => c.spre === p.id || c.santier === p.id);
-    // Regulile se schimbă cât lista n-a plecat încă în lume: fără comenzi și fără situații.
-    const poateReguli = !!opt.cerere && !areComenzi && p.situatii.length === 0;
+    const areComenzi = areComenziPe(p);
+    // Regulile se schimbă cât șantierul n-are situații (pozițiile planului se refac). Comenzile și facturile
+    // nu opresc: planul și necesarul își păstrează id-urile, iar „Lipsește” se socotește după ce a venit și
+    // ce e comandat (23 decembrie 2026: după câteva facturi trecute, butonul dispărea).
+    const poateReguli = !!opt.cerere && p.situatii.length === 0;
     const butoane = `<div class="mat-actiuni">
       ${poateReguli && !reguli ? `<button type="button" class="secundar" data-act="reguli"${seDeschidReguli ? " disabled" : ""}>${
         seDeschidReguli ? "Se deschide…" : "Schimbă regulile de calcul"}</button>` : ""}
@@ -204,18 +214,62 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
       ${facturaDeschisaPe(p.id) ? "" : `<button type="button" class="secundar" data-act="factura">Am primit o factură (poză sau PDF)</button>`}
     </div>
     ${cardFactura(cuModel, p.id)}`;
-    const card = reguli?.cerere ? `${cardNecesar(reguli.cerere.necesar(reguli.r))}${
+    const card = reguli?.cerere ? `${cardNecesar(reguli.cerere.necesar(reguli.r), areComenzi)}${
       reguli.eroare ? `<p class="alerta" role="alert">${esc(reguli.eroare)}</p>` : ""}` : "";
     // Albastru doar cât e pasul lucrării („Urmează” nu-l mai desenează pe fila asta);
     // cu tot executat, pasul e închiderea, iar comanda e albă.
     const butonComanda = !lipsa || !necesar ? undefined : progresPlan(p) < 100 ? "primar" as const : "secundar" as const;
     // Cu regulile deschise, lista lor e singura de pe filă și „Refă lista” singurul albastru:
     // dedesubt era și lista șantierului, cu „Comandă ce lipsește” (15 noiembrie 2026).
-    if (card) return `${butoane}${card}`;
+    if (card) return `${butoane}${card}${cardDocumente(p)}`;
     return `${butoane}${cardMaterial(
       { materiale: necesar?.materiale ?? [], ramas, santier: materialSantier(p, materiale, dep.miscari, dep.comenzi ?? [], scoase), consum: consumPlan(p, dep) },
       { ...(butonComanda ? { comanda: butonComanda } : {}), desfacut },
-    )}`;
+    )}${cardDocumente(p)}`;
+  }
+
+  /**
+   * Facturile și avizele șantierului (23 decembrie 2026): câte un rând pe document, cele mai noi sus, și cele
+   * șterse (tăiate, gri), ca să se știe ce s-a trecut aici. „Șterge factura” e „Anulează recepția” de pe Comenzi.
+   */
+  function cardDocumente(p: PlanSantier): string {
+    const dep = citesteDepozit();
+    const docs = documenteSantier(p.id, dep.comenzi ?? [], dep.miscari, dep.documente ?? []);
+    if (docs.length === 0) {
+      return p.inchis ? "" : `<section class="imp-card"><h2>Facturile și avizele șantierului</h2>
+        <p class="hint" style="margin:0">Încă nicio factură sau aviz pe șantierul ăsta. Ce treci cu „Am primit o factură”
+          sau primești pe o comandă apare aici.</p></section>`;
+    }
+    const randuri = docs.map((d) => randDocument(p, d));
+    return `<section class="imp-card" id="documente-santier"><h2 tabindex="-1">Facturile și avizele șantierului · ${docs.length}</h2>
+      ${tabel(["Documentul", "Ce a adus", "Valoarea", ""], randuri, ["", "", "n", ""])}
+      ${docs.some((d) => d.activ) && !p.inchis ? `<p class="hint">„Șterge factura” scoate din stoc tot ce a intrat cu ea:
+        materialul apare din nou la „Lipsește”, iar factura se poate trece din nou. Rândul rămâne aici, tăiat.</p>` : ""}
+    </section>`;
+  }
+
+  function randDocument(p: PlanSantier, d: DocumentSantier): string {
+    const rand = `${d.comanda.id}|${d.cheie}`;
+    const fel = d.document.tip === "aviz" ? "avizul" : "factura";
+    const nr = [d.document.serie, d.document.numar].filter(Boolean).join(" ");
+    const titlu = `${d.document.tip === "aviz" ? "Aviz" : "Factură"} ${nr}`;
+    const adus = d.intrari.map((m) => `${esc(numeArticol(m.articol))} ${cant(m.cantitate, umScurt(m.articol.um))}`).join("; ");
+    const valoare = d.valoare ? (d.valoare.lei !== undefined ? suma(d.valoare.lei, "lei") : suma(d.valoare.eur, "€")) : "—";
+    const fisier = d.atasat ? `<a href="${esc(linkDocument(d.atasat.id))}" target="_blank" rel="noopener">Vezi ${fel}</a>` : "";
+    const starea = d.inlocuitDe ? `<br>${stare(`înlocuit de factura ${d.inlocuitDe}`, "neutru")}`
+      : d.anulat ? `<br>${stare(`${d.document.tip === "aviz" ? "șters" : "ștearsă"} pe ${zi(d.anulat)}`, "neutru")}` : "";
+    const sigur = stergeDoc === rand;
+    const buton = !d.activ ? "" : p.inchis ? `<span class="hint">Șantierul e închis: nu se mai șterge.</span>`
+      : `<button type="button" class="secundar" data-act="sterge-doc" data-rand="${esc(rand)}">${
+        sigur ? `Sigur ștergi ${esc(fel)} ${esc(nr)}? Marfa ${d.document.tip === "aviz" ? "lui" : "ei"} iese din stoc.` : `Șterge ${esc(fel)}`}</button>`;
+    const eroareRand = eroareDoc?.rand === rand ? `<p class="alerta" role="alert" style="margin:8px 0 0">${esc(eroareDoc.text)}</p>` : "";
+    return `<tr${d.activ ? "" : ` class="doc-sters"`}>
+      <td><b class="doc-nr">${esc(titlu)}</b> · ${esc(zi(d.document.data))}<br><span class="hint">${esc(d.furnizor)}${
+        d.dinFactura ? "" : " · pe o comandă"}</span>${starea}</td>
+      <td>${adus}</td>
+      <td class="n">${valoare}</td>
+      <td class="doc-actiuni"><div class="imp-formular-butoane" style="margin:0">${fisier}${buton}</div>${eroareRand}</td>
+    </tr>`;
   }
 
   function panouInchidere(p: PlanSantier): string {
@@ -575,7 +629,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
   /** Doar cardul regulilor, ca să nu se piardă cursorul din câmpul în care se scrie. */
   function redeseneazaReguli(): void {
     const el = root.querySelector("#necesar");
-    if (el && reguli?.cerere) el.outerHTML = cardNecesar(reguli.cerere.necesar(reguli.r));
+    if (el && reguli?.cerere) el.outerHTML = cardNecesar(reguli.cerere.necesar(reguli.r), areComenziPe(plan()));
   }
 
   // Factura fara comanda, pe fila Materiale (23 decembrie 2026): formularul de pe Comenzi, montat aici pe
@@ -594,8 +648,31 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     const p = plan();
     mesaj = "";
     info = "";
+    // Orice alt clic renunță la „Sigur ștergi…?”, ca pe Comenzi.
+    if (b.dataset["act"] !== "sterge-doc") { stergeDoc = null; eroareDoc = null; }
     switch (b.dataset["act"]) {
       case "situatie-noua": deschideNoua(p); break;
+      case "sterge-doc": {
+        const rand = b.dataset["rand"] ?? "";
+        if (!p || p.inchis) return;
+        eroareDoc = null;
+        if (stergeDoc !== rand) { stergeDoc = rand; deseneaza(); root.querySelector<HTMLElement>(`[data-rand="${CSS.escape(rand)}"]`)?.focus(); return; }
+        stergeDoc = null;
+        const [comandaId, ...rest] = rand.split("|");
+        const r = anuleazaDocumentul(comandaId!, rest.join("|"));
+        if ("eroare" in r) eroareDoc = { rand, text: r.eroare };
+        else {
+          uitaConfirmarea(p.id);
+          info = r.comandaAnulata ? "Factura e ștearsă: marfa ei a ieșit din stoc, iar ce adusese apare din nou la „Lipsește”."
+            : "Documentul e șters: marfa lui a ieșit din stoc. Comanda pe care venise rămâne deschisă, ca pe Comenzi.";
+          opt.laSchimbare();
+        }
+        tine();
+        deseneaza();
+        // Butonul a plecat odată cu rândul: focusul pe istoric, nu pe începutul paginii.
+        (root.querySelector<HTMLElement>(`[data-rand="${CSS.escape(rand)}"]`) ?? root.querySelector<HTMLElement>("#documente-santier h2"))?.focus();
+        return;
+      }
       case "factura": {
         if (!p || p.inchis) return;
         deschideFacturaPe(p.id);

@@ -25,7 +25,7 @@
  */
 import { esc, stare, tabel, type Ecran } from "./tip.js";
 import {
-  anuleazaComanda, anuleazaReceptia, ataseazaDocument, citesteDepozit, citestePlanuri, idNou, linkDocument, modDate, puneComanda, receptioneaza,
+  anuleazaComanda, ataseazaDocument, citesteDepozit, citestePlanuri, idNou, linkDocument, modDate, puneComanda, receptioneaza,
   returneaza, stergeComanda, treceFactura, trimiteComanda,
 } from "../date.js";
 import { cantitate, cifra, fileMateriale, numeArticol, unitate } from "../stoc-vizual.js";
@@ -35,6 +35,7 @@ import { descarcaInDosar, legaturaComenzii } from "../pastrare.js";
 import { modelPornit } from "../imagine.js";
 import { citesteDocument, mesajCitire, pregatesteFisier } from "../citire-document.js";
 import { cardFactura, deschideFacturaPentru, legaFactura } from "./factura-directa.js";
+import { anuleazaDocumentul } from "../anulare-document.js";
 import { registruComanda, registruEvidenta, randuriEvidenta } from "../comanda-excel.js";
 import { FURNIZORI } from "../../src/stoc/furnizori.js";
 import {
@@ -658,11 +659,9 @@ export const ecran: Ecran = {
           const cheie = b.dataset["cheie"] ?? "";
           if (anulareReceptie$ !== `${c.id}|${cheie}`) { anulareReceptie$ = `${c.id}|${cheie}`; deseneaza(); return; }
           anulareReceptie$ = null;
-          const r = receptiiPeComanda(c, citesteDepozit().miscari).find((x) => x.cheie === cheie);
-          if (!r) break;
-          const loc = (d: string): string => (d === CENTRAL ? "depozitul central" : `„${numeDepozit(d)}”`);
-          const gresit = anuleazaReceptia(c.id, r, { loc, articol: numeArticol });
-          eroare = gresit ? { id: c.id, text: gresit } : null;
+          // Comun cu „Șterge factura” de pe fila Materiale: comanda făcută doar din factură pleacă și ea.
+          const r = anuleazaDocumentul(c.id, cheie);
+          eroare = "eroare" in r ? { id: c.id, text: r.eroare } : null;
           break;
         }
         case "anuleaza":
