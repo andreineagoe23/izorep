@@ -35,7 +35,7 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
-## 22 decembrie 2026 (noaptea, și mai târziu) · Andrei (neagoeandrei23) · `r2-fisiere` (neunită)
+## 22 decembrie 2026 (noaptea, și mai târziu) · Andrei (neagoeandrei23) · `r2-fisiere` → `main`
 
 Calculatorul: ca în intrarea de dedesubt. Cerut: „urcă ramura și treci la faza 2”.
 
@@ -62,8 +62,12 @@ Calculatorul: ca în intrarea de dedesubt. Cerut: „urcă ramura și treci la f
    local scrie „Fișierele: https://…eu.r2.cloudflarestorage.com/izorep-fisiere-dev”. **Cheia folosită peste tot e
    `izorep-productie`, Admin pe tot contul, și a trecut prin chat**: de făcut două chei *Object Read & Write*, câte una
    pe depozit, puse în `.env` și pe Render, apoi șterse `izorep-productie` și `izorep-dev` (doar citire, nefolosită).
-2. După unire și publicare: `npm run fisiere-r2` pe Render (IP-ul pus temporar, scos după), apoi `-- --scrie`.
-3. Faza 3 (pozele micșorate în browser), Faza 4 (backup și curățenia orfanilor), Faza 5.
+   Apoi Andrei a făcut `izorep-dev` tot Admin: e cheia din `.env` acum (probată pe `-dev`).
+2. **Unită pe `main` și publicată** (`f2fc79e`, CI verde, cu SeaweedFS): pe Render 0025 a rulat, serverul scrie
+   „Fișierele: https://…eu.r2.cloudflarestorage.com/izorep-fisiere”, `/api/viu` 200. Ramurile `r2-fisiere` și `plan-r2`
+   șterse. Fișierele vechi sunt încă în baza de pe Render (se citesc din `bytea`).
+3. Mai departe: `npm run fisiere-r2` pe Render (IP-ul pus temporar, scos după), apoi `-- --scrie`.
+4. Faza 3 (pozele micșorate în browser), Faza 4 (backup și curățenia orfanilor), Faza 5.
 
 ### De hotărât de oameni
 

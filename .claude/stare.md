@@ -3,11 +3,12 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 22 decembrie 2026.
 
-## 22 decembrie 2026 (noaptea): fișierele pe R2, Fazele 1–2, pe `r2-fisiere`
+## 22 decembrie 2026 (noaptea): fișierele pe R2, Fazele 1–2, pe `main` și pe Render
 
 `docs/plan-r2.md`, Fazele 1 și 2, „Făcut”: depozitul S3, migrarea 0025, SeaweedFS local și în CI; ștergerea obiectelor
 după commit, `npm run fisiere-r2` (probat pe `izorep_r2`: 39 de fișiere mutate, amprentele egale). 1197 de teste.
-Neunită: pe Render trebuie întâi variabilele R2. Urmează Faza 3 (pozele micșorate în browser).
+Pe Render din 22 decembrie seara: fișierele noi merg în R2 (`izorep-fisiere`, UE); cele vechi sunt încă în bază, până la
+`npm run fisiere-r2 -- --scrie` pe Render. Urmează Faza 3 (pozele micșorate în browser).
 
 ## 22 decembrie 2026: Faza 10 (proba finală), pe `main`, tag `v2.0`
 
