@@ -61,6 +61,9 @@ oprit la limita de folosire, în mijlocul Fazei 9.
 - Faza 9: diff-ul nu l-am citit rând cu rând, testele pe bază nu au rulat (doar CI le poate rula aici), nimic văzut în
   browser. **Nu o uniți pe `main` fără CI verde**: migrarea 0024 rulează pe Render la publicare.
 - Restaurarea backup-ului (cere Docker), fișierele deschise în Microsoft Excel (logo-ul pe fiecare pagină).
+- Factura PDF: citirea e verificată pe Render (22 dec., `POST /api/aviz`, fără salvare) pe
+  `exemple-AI/exemplu-1-abur-industrial/6-factura-cochilii-DM-26110457.pdf`: furnizorul, seria, data, cursul, transportul
+  și toate cele 7 linii, în 9 s. Salvarea facturii de pe Comenzi („Am primit o factură”) pe Render: neîncercată.
 
 ### Pentru cine urmează
 
