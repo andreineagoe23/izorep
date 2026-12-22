@@ -71,6 +71,10 @@ Citirea noastră, de confirmat cu firma (legenda e și în
 | `ml`, `CT`, `Teu`, `ROB`, `flanșă`, `reductor 320 → 250` | metri liniari, cot, teu, robinet, flanșă, reducție (pe diametrul mare) |
 | `× 2` lângă un grup încadrat | fiecare termen din grup, de două ori |
 | `(preț dublu)` | vezi mai sus |
+| `500/300 = 1,5` (și `500x300`, `500×300`) | tubulatură de ventilație rectangulară A × B, în ml (22 decembrie 2026, Adrian, „PROMENADA AMERO”): `diametru_tip: "rectangular"`, A în `diametru_valoare`, B în `latura_b_mm`. Spre import: „Izolatie tubulatura rectangulara 500x300 cu vata minerala 30 mm”, preț pe m² pe metru (`rectangular_pe_ml`, 2 × (A + B + 2g) / 1000). 300 × 500 = 500 × 300 (cheia rândului, amprenta planului: `|rect:500x300`) |
+| `+ (4 CT R=0,55)` pe un rând A × B | 4 coturi rectangulare; R = lungimea unui cot, în metri (Adrian, 22 decembrie 2026: „scrie-l ca cot R=1,8 metri, dar la calcul ca 1,8 metri liniari”), în `lungime_cot_m`. Spre import: „Izolatie tubulatura rectangulara 400x300 R=0,55 m cu vata minerala 30 mm - COT”, buc; prețul pe cot = R × prețul pe metru al aceleiași tubulaturi (`lungimeCot` în `nucleu.ts`, motivul `rectangular_pe_ml`). Alt R = alt rând, altă poziție (amprenta `|R:0.55`). Fără R: „De completat”, iar la import „Fără preț” (`fara_diametru`) |
+| `plenum 500/300/200 VM30 = 2`, `500/300 h=200`, `schimbător` | cutie paralelipipedică (element `plenum` sau `schimbator`), A × B × C în `diametru_valoare`, `latura_b_mm`, `latura_c_mm`; după „=” bucățile (fără număr, 1). Suprafața cu formula lui Adrian, fiecare latură + g o dată: 2 × [(a+g)(b+g) + (a+g)(c+g) + (b+g)(c+g)] (500/300/200, VM30: 0,7454 m²), × prețul pe m² al straturilor, pe bucată (`dimensiuniCutie`, `suprafataCutie`, motivul `cutie_paralelipiped`). Aceeași cutie în orice ordine (cheia, amprenta `|box:500x300x200`); necesarul ia m² din `suprafata_mp` |
+| `PARTER (VT 30)` în antet | vată minerală 30 mm pe toată zona |
 
 ## Care model citește pozele
 

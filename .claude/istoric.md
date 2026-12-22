@@ -35,6 +35,43 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 (noaptea) · Adrian (popescuadi15) · `main`
+
+Calculatorul: ca mai jos. Cerut de Adrian, cu pozele din carnet de la „PROMENADA AMERO”: tubulatura de ventilație
+rectangulară în situația din poze, coturile ei cu R, cutiile plenum și schimbătoarele de căldură.
+
+### Făcut
+
+- Pozele din carnet citesc tubulatura A × B („500/300 = 1,5” ml): `diametru_tip: "rectangular"`, B în `latura_b_mm`;
+  pe ecran ø / DN / „A × B” cu două casete. Spre import „Izolatie tubulatura rectangulara 500x300 …”, preț pe m² pe
+  metru (`rectangular_pe_ml`). Tubulatura doar cu tablă, în ml, cu A × B: acum din formulă (înainte lua metrii drept m²).
+- Cotul rectangular „CT R=1,80” (Adrian: R e în metri, se socotește ca R ml): `lungime_cot_m`, prețul pe ml × R, în
+  buc; fără R, „Fără preț”. Citit și din Excel-ul clientului (`lungimeCot`; peste 10 fără unitate = mm).
+- Cutii plenum și schimbătoare (`plenum`, `schimbator`, `latura_c_mm`): S = 2[(a+g)(b+g)+(a+g)(c+g)+(b+g)(c+g)],
+  fiecare latură + g o dată, cum a scris Adrian (500/300/200 VM30 = 0,7454 m²); preț pe bucată = S × prețul pe m²,
+  motivul `cutie_paralelipiped`. „VM30” = vată 30 mm, „(VT 30)” în antet = vată 30 pe zonă.
+- Amprenta planului are `|rect:`, `|R:`, `|box:` (laturile sortate): potrivirea pe situație ține cont de dimensiuni.
+
+### Verificat
+
+- Typecheck, `build:web`, suita (1047; Sun Plaza pică din lipsa fișierului). Pe cele 22 de fișiere de client și
+  exemple, ambele tipuri: niciun rând nu intră pe ramurile noi (verificat ramura, nu diff de prețuri întreg).
+  În browser, fără server: rând A × B, cot R=1,8, plenum, „Gata”; 390 / 1440 px.
+
+### Neverificat
+
+- Modelul real pe pozele lui Adrian, cu promptul nou (`compara-poze` nerulat). Potrivirea pe o ofertă reală cu tubulatură.
+- Planurile salvate înainte cu tubulatură rectangulară în ml au amprenta veche: rândurile din poze nu se potrivesc pe
+  ele până la „Refă lista” (cât n-au situații).
+
+### Pentru cine urmează
+
+1. Pe Render: pozele PROMENADA AMERO pe „Pentru situație”, rândurile 500/300, „CT R=…” și un plenum.
+
+### De hotărât de oameni
+
+- Plenumul: fiecare latură + g o dată (formula lui Adrian), la țevi e + 2g. De confirmat că e voit.
+
 ## 22 decembrie 2026 (seara, mai târziu) · Adrian (popescuadi15) · `main`
 
 Calculatorul: ca mai jos. Cerut de Adrian, care lucra pe Render pe fila Materiale: istoricul facturilor pe lucrare,

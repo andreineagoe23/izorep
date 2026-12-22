@@ -21,7 +21,9 @@ export const JACHETE = ["aluminiu", "inox", "pvc"] as const;
  */
 export const ELEMENTE = [
   "ml", "manseta", "cot", "teu", "reductie", "robinet", "vana", "flansa",
-  "contor", "pompa", "filtru", "distribuitor", "alt",
+  "contor", "pompa", "filtru", "distribuitor",
+  // Cutiile paralelipipedice (22 decembrie 2026): A × B × C, pe bucata.
+  "plenum", "schimbator", "alt",
 ] as const;
 
 export type Izolatie = (typeof IZOLATII)[number];
@@ -31,9 +33,28 @@ export type Element = (typeof ELEMENTE)[number];
 export const TermenPoza = z.object({
   /** Antetul zonei de deasupra, cum e scris: „A) Zona ...", „Soda 1". */
   zona: z.string().nullable(),
+  /** La tubulatura rectangulara: latura A, in mm. */
   diametru_valoare: z.number().nullable(),
-  /** `ø` = diametrul exterior al tevii, `DN` = diametrul nominal. */
-  diametru_tip: z.enum(["exterior", "DN"]).nullable(),
+  /**
+   * `ø` = diametrul exterior al tevii, `DN` = diametrul nominal, `rectangular` =
+   * tubulatura de ventilatie A × B („500/300”): n-are diametru, are doua laturi,
+   * iar pretul e pe m² pe metru, ca in oferta (`mpPeMlRectangular`). Fara tipul
+   * asta, „500/300 = 1,5” iesea „lipseste diametrul” si omul n-avea unde scrie B.
+   */
+  diametru_tip: z.enum(["exterior", "DN", "rectangular"]).nullable(),
+  /**
+   * Latura B a tubulaturii rectangulare, in mm; null pe teava rotunda. Modelul
+   * il da mereu (schema stricta de mai jos), dar aici e optional: termenii scrisi
+   * inainte de 22 decembrie 2026 nu-l au.
+   */
+  latura_b_mm: z.number().nullable().optional(),
+  /** A treia latura (inaltimea) a unei cutii plenum / schimbator; null in rest. Optional: date vechi. */
+  latura_c_mm: z.number().nullable().optional(),
+  /**
+   * „R=1,80” langa un cot de tubulatura rectangulara: lungimea cotului, in metri
+   * (Adrian, 22 decembrie 2026: „la calcul ca 1,8 metri liniari”). Null in rest.
+   */
+  lungime_cot_m: z.number().nullable().optional(),
   /** null = fara izolatie, doar jacheta („doar Al"). */
   izolatie: z.enum(IZOLATII).nullable(),
   grosime_mm: z.number().nullable(),
@@ -78,13 +99,16 @@ export const JSON_SCHEMA_POZA = {
           type: "object",
           additionalProperties: false,
           required: [
-            "zona", "diametru_valoare", "diametru_tip", "izolatie", "grosime_mm", "jacheta",
+            "zona", "diametru_valoare", "diametru_tip", "latura_b_mm", "latura_c_mm", "lungime_cot_m", "izolatie", "grosime_mm", "jacheta",
             "element", "cantitate", "multiplicator", "pret_dublu", "text", "nesigur",
           ],
           properties: {
             zona: { type: ["string", "null"] },
             diametru_valoare: { type: ["number", "null"] },
-            diametru_tip: { type: ["string", "null"], enum: ["exterior", "DN", null] },
+            diametru_tip: { type: ["string", "null"], enum: ["exterior", "DN", "rectangular", null] },
+            latura_b_mm: { type: ["number", "null"] },
+            latura_c_mm: { type: ["number", "null"] },
+            lungime_cot_m: { type: ["number", "null"] },
             izolatie: { type: ["string", "null"], enum: [...IZOLATII, null] },
             grosime_mm: { type: ["number", "null"] },
             jacheta: { type: ["string", "null"], enum: [...JACHETE, null] },

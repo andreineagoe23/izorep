@@ -23,6 +23,16 @@ intră în ofertă până răspunde. Unde secțiunile de mai jos spun altfel, e 
 - **Peste ultima grosime din listă** (elastomer 40 mm pe m²): fără extrapolare, „Fără preț”.
 - **Tubulatura rectangulară în metri**: 2 × (A + B + 2g) / 1000 m²/ml × prețul pe m²
   (`mpPeMlRectangular`, motivul dovedit `rectangular_pe_ml`); la fel protecția la foc pe ml.
+  Din 22 decembrie 2026 și tubulatura doar cu tablă (fără vată) în ml, cu A × B: înainte cădea pe „doar jacheta fără
+  diametru” și lua metrii drept m². Cotul / piesa de tubulatură A × B fără R rămâne „Fără preț” (`fara_diametru`).
+- **Cotul rectangular cu „R=1,8 m”** (22 decembrie 2026, Adrian): R metri din aceeași tubulatură, pe bucată:
+  prețul pe metru (2 × (A + B + 2g) / 1000 × prețul pe m²) × R, `suprafata_mp` = m²/ml × R (`lungimeCot`; fără unitate,
+  peste 10 e mm). Și pe rândul din Excel-ul clientului care scrie A × B și R pe un cot.
+- **Cutia plenum / schimbătorul paralelipipedic** (22 decembrie 2026, Adrian): cuvântul (plenum, schimbător, heat
+  exchanger, Wärmetauscher) și trei laturi („500x300x200”, „500/300/200”, „500/300 h=200”), fără diametru: suprafața
+  2 × [(a+g)(b+g) + (a+g)(c+g) + (b+g)(c+g)] / 10⁶ (fiecare latură + g o dată, cum a scris el; patru zecimale) × prețul pe
+  m² al fiecărui strat, pe bucată (`suprafataCutie`, `cutie_paralelipiped`, dovedit). A/B pe `../attachments/clienti` și
+  `exemple-AI`, ambele tipuri: niciun rând atins (Sun Plaza lipsea de pe calculator).
 - **Tabla**: grosimea nu contează, prețul de la diametru (era deja dovedit).
 - **Conlit** fără grosime: 60 mm. **Demontarea izolației**: „Fără preț”, preț de mână (`demontare`).
 - **Fără UM**: „De verificat” (`um_lipsa`), afară de piesă numită sau „ML” în text.

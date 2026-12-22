@@ -1,4 +1,4 @@
-import type { RandSantier } from "../src/santier/agrega.js";
+import { esteCotRectangular, esteCutie, esteRectangular, laturi, laturiCutie, type RandSantier } from "../src/santier/agrega.js";
 import type { Element, Izolatie, Jacheta } from "../src/santier/schema.js";
 import type { Destinatie } from "../src/pricing/lists.js";
 import { esc, nr, stare, tabel } from "./ecrane/tip.js";
@@ -44,6 +44,8 @@ export const ELEMENT: Record<Element, { nume: string; um: string }> = {
   pompa: { nume: "Pompe", um: "buc" },
   filtru: { nume: "Filtre", um: "buc" },
   distribuitor: { nume: "Distribuitoare", um: "buc" },
+  plenum: { nume: "Cutii plenum", um: "buc" },
+  schimbator: { nume: "Schimbătoare de căldură", um: "buc" },
   alt: { nume: "Altceva", um: "buc" },
 };
 
@@ -60,14 +62,25 @@ export function straturi(r: Pick<RandSantier, "izolatie" | "grosime_mm" | "jache
   return iz || "—";
 }
 
-export function diametru(r: Pick<RandSantier, "diametru_valoare" | "diametru_tip">): string {
+export function diametru(r: Pick<RandSantier, "diametru_valoare" | "diametru_tip" | "latura_b_mm" | "latura_c_mm" | "lungime_cot_m" | "element">): string {
+  const c = (n: number | null | undefined): string => (n != null ? cifra(n) : "—");
+  if (esteCutie(r)) return `${c(r.diametru_valoare)} × ${c(r.latura_b_mm)} × ${c(r.latura_c_mm)}`;
+  if (esteCotRectangular(r)) return `${c(r.diametru_valoare)} × ${c(r.latura_b_mm)}, R=${c(r.lungime_cot_m)} m`;
+  if (esteRectangular(r)) return `${r.diametru_valoare !== null ? cifra(r.diametru_valoare) : "—"} × ${r.latura_b_mm != null ? cifra(r.latura_b_mm) : "—"}`;
   if (r.diametru_valoare === null) return "—";
   return r.diametru_tip === "DN" ? `DN${cifra(r.diametru_valoare)}` : `ø${cifra(r.diametru_valoare)}`;
 }
 
 /** Ce lipseste ca randul sa poata fi tarifat: diametrul, cantitatea, orice strat. */
 export function lipsa(r: RandSantier): string | null {
-  if (r.diametru_valoare === null) return "lipsește diametrul";
+  // Tubulatura de ventilație n-are diametru, are A × B: cere amândouă laturile.
+  // Cutia (plenum, schimbător) cere trei laturi; cotul rectangular și R (lungimea lui, în m).
+  if (esteCutie(r)) { if (laturiCutie(r) === null) return "lipsesc dimensiunile (A × B × C)"; }
+  else if (esteRectangular(r)) {
+    if (laturi(r) === null) return "lipsesc dimensiunile (A × B)";
+    if (r.element === "cot" && !((r.lungime_cot_m ?? 0) > 0)) return "lipsește R (lungimea cotului, în m)";
+  }
+  else if (r.diametru_valoare === null) return "lipsește diametrul";
   if (!(r.cantitate > 0)) return "lipsește cantitatea";
   if (!r.izolatie && !r.jacheta) return "lipsește izolația sau protecția";
   return null;
@@ -103,6 +116,36 @@ export const cineRand = (r: RandSantier): string => `${diametru(r)} · ${ELEMENT
 const CAPETE = ["Diametru", "Piesă", "Izolație", "Grosime (mm)", "Protecție", "Cantitate", "UM", "Stare"];
 const CAP_PRET = "Preț (€)";
 
+const NOTATII: ["exterior" | "DN" | "rectangular", string][] = [["exterior", "ø"], ["DN", "DN"], ["rectangular", "A × B"]];
+
+/**
+ * Coloana Diametru: notația și cifra, ca până acum; la tubulatura de ventilație
+ * („500/300” în carnet, Adrian, 22 decembrie 2026) „A × B” și două casete pe un
+ * rând, sub notație, în locul diametrului: rândul n-are diametru și nu se
+ * completează cu unul.
+ */
+function celulaDiametru(r: RandSantier, cine: string, date: { pag: string; rand: string },
+  sel: (camp: string, eticheta: string, html: string) => string): string {
+  const caseta = (ed: string, valoare: number | null | undefined, eticheta: string, gol: string): string =>
+    celulaNumar({ ed, valoare: valoare ?? null, eticheta: `${eticheta}, ${cine}`, gol, date });
+  // Cutia n-are notație de ales: A × B pe un rând, înălțimea C dedesubt (coloana e îngustă pentru trei).
+  if (esteCutie(r)) {
+    return `<div class="ver-straturi"><div class="ver-diametru ver-ab">${caseta("diam", r.diametru_valoare, "Latura A a cutiei, în mm", "A")}<span aria-hidden="true">×</span>${
+      caseta("latb", r.latura_b_mm, "Latura B a cutiei, în mm", "B")}</div>${
+      caseta("latc", r.latura_c_mm, "Latura C (înălțimea) a cutiei, în mm", "C (h)")}</div>`;
+  }
+  const notatie = sel("diametru_tip", "Notația diametrului", optiuni(NOTATII, r.diametru_tip ?? "exterior"));
+  if (!esteRectangular(r)) {
+    return `<div class="ver-diametru">${notatie}${celulaNumar({ ed: "diam", valoare: r.diametru_valoare, eticheta: `Diametrul, ${cine}`, gol: "—", date })}</div>`;
+  }
+  return `<div class="ver-straturi">${notatie}<div class="ver-diametru ver-ab">${
+    celulaNumar({ ed: "diam", valoare: r.diametru_valoare, eticheta: `Latura A a tubulaturii, în mm, ${cine}`, gol: "A", date })
+  }<span aria-hidden="true">×</span>${
+    celulaNumar({ ed: "latb", valoare: r.latura_b_mm ?? null, eticheta: `Latura B a tubulaturii, în mm, ${cine}`, gol: "B", date })}</div>${
+    // Cotul: R, lungimea unui cot în metri, socotit ca metri din aceeași tubulatură.
+    r.element === "cot" ? caseta("lcot", r.lungime_cot_m, "R, lungimea cotului, în m", "R (m)") : ""}</div>`;
+}
+
 /**
  * Un rând citit din poză, ca la „Verificare” din import (Andrei, 21 octombrie
  * 2026): fiecare câmp se scrie direct în tabel, fără „Modifică”, și se aplică
@@ -129,9 +172,7 @@ function randEditabil(p: PaginaSantier, r: RandSantier, preturi?: PreturiPagina)
       ? `<button type="button" class="secundar" data-act="confirma" ${atr}>Confirmă</button>`
       : `<span class="imp-stare" data-stare="gata">Gata</span>`;
   return `<tr class="ver-poz" data-stare="${lipseste || r.nesigur ? "de_validat" : "gata"}">
-    ${td("Diametru", `<div class="ver-diametru">${sel("diametru_tip", "Notația diametrului",
-      optiuni([["exterior", "ø"], ["DN", "DN"]], r.diametru_tip ?? "exterior"))}${
-      celulaNumar({ ed: "diam", valoare: r.diametru_valoare, eticheta: `Diametrul, ${cine}`, gol: "—", date })}</div>`)}
+    ${td("Diametru", celulaDiametru(r, cine, date, sel))}
     ${td("Piesă", sel("element", "Piesa", optiuni(PIESE, r.element)))}
     ${td("Izolație", sel("izolatie", "Izolația", optiuni(IZOLATII, r.izolatie)))}
     ${td("Grosime (mm)", celulaNumar({ ed: "gros", valoare: r.grosime_mm, eticheta: `Grosimea izolației, ${cine}`, gol: "—", date }))}

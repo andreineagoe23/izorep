@@ -21,7 +21,7 @@ import { parseFoiBuffer } from "../import/parse-workbook.js";
 import { proceseazaRegistru } from "../import/nucleu.js";
 import { stocInMemorie } from "../import/memorie.js";
 import type { Destinatie } from "../pricing/lists.js";
-import { FARA_ZONA, type RandSantier } from "../santier/agrega.js";
+import { FARA_ZONA, dimensiuniComplete, type RandSantier } from "../santier/agrega.js";
 import { bani } from "../pricing/engine.js";
 import { spreCerere } from "../santier/spre-cerere.js";
 import { registruCerere } from "../santier/registru.js";
@@ -170,7 +170,8 @@ export type PretRand =
  */
 export async function preturiPeRanduri(plan: PlanSantier, randuri: readonly RandSantier[]): Promise<Map<string, PretRand>> {
   // Un rand fara diametru sau fara niciun strat nu e inca o lucrare: pretul apare cand e complet.
-  const complete = randuri.filter((r) => r.cantitate > 0 && r.diametru_valoare !== null && (r.izolatie || r.jacheta));
+  // Tubulatura rectangulara e completa cu ambele laturi (si R la cot), cutia cu trei.
+  const complete = randuri.filter((r) => r.cantitate > 0 && dimensiuniComplete(r) && (r.izolatie || r.jacheta));
   const vechi = ePlanVechi(plan);
   const executat = vechi ? [] : await executatDinMasuratori(complete, plan.destinatie as Destinatie);
   return new Map(complete.map((r, i): [string, PretRand] => {

@@ -181,6 +181,7 @@ export const MOTIV: Record<CodMotiv, string> = {
   pirorock_fara_pret: "Pirorock: grosimea n-are preț în lista Pirorock",
   um_lipsa: "Fără unitate de măsură: socotit în metri",
   rectangular_pe_ml: "Tubulatură rectangulară în metri: m² pe metru după regula firmei",
+  cutie_paralelipiped: "Cutie plenum sau schimbător: suprafața cutiei, cu izolația, × prețul pe m²",
   pat_cabluri: "Pat de cabluri: dimensiunea golului de verificat",
   caseta_armaturi: "Casetă de armături: socotită ca la flanșă",
   echipament: "Izolare de echipament fără D și L: preț de pus manual",

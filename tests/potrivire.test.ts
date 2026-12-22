@@ -92,3 +92,39 @@ describe("potrivirea măsurătorilor cu planul", () => {
     expect(p.nepotrivite).toHaveLength(1);
   });
 });
+
+describe("tubulatura rectangulară din carnet, pe planul ofertei (22 decembrie 2026)", () => {
+  it("se potrivește pe poziția cu aceleași laturi, material și grosime; 300 × 500 = 500 × 300", async () => {
+    const plan = await planDin([
+      { zona: "Parter", text: "Izolare tubulatura rectangulara 300x500 cu vata minerala 30 mm", um: "ml", cantitate: 20 },
+      { zona: "Parter", text: "Izolare tubulatura rectangulara 1000x600 cu vata minerala 30 mm", um: "ml", cantitate: 30 },
+      { zona: "Parter", text: "Izolare tubulatura rectangulara 300x500 cu vata minerala 50 mm", um: "ml", cantitate: 10 },
+    ]);
+    const r = (a: number, b: number, cantitate: number, grosime_mm = 30): RandSantier =>
+      rand({ zona: "Parter", diametru_tip: "rectangular", diametru_valoare: a, latura_b_mm: b, grosime_mm, jacheta: null, cantitate });
+    const p = potriveste(plan, await executatDinMasuratori([r(500, 300, 1.5), r(600, 1000, 16.5), r(500, 400, 1.5), r(500, 300, 2, 50)], "rezidential"));
+    const [p1, p2, p3] = plan.pozitii.map((x) => x.nr);
+    expect(p.cantitati).toEqual({ [p1!]: 1.5, [p2!]: 16.5, [p3!]: 2 });
+    // 500 × 400 nu e in oferta: nu cade pe 500 × 300 doar pentru ca are aceeasi vata.
+    expect(p.nepotrivite.map((x) => x.text)).toEqual(["Izolatie tubulatura rectangulara 500x400 cu vata minerala 30 mm"]);
+    expect(p.deAles).toEqual([]);
+  });
+});
+
+describe("cotul rectangular cu R și cutia plenum, pe planul ofertei (22 decembrie 2026)", () => {
+  it("cotul cade pe cotul cu același R; cutia pe cutia cu aceleași laturi, în orice ordine", async () => {
+    const plan = await planDin([
+      { zona: "Parter", text: "Cot tubulatura rectangulara 900x600 R=1,8 m cu vata minerala 30 mm - COT", um: "buc", cantitate: 2 },
+      { zona: "Parter", text: "Izolare cutie plenum 500x300x200 cu vata minerala 30 mm", um: "buc", cantitate: 3 },
+    ]);
+    const baza = { zona: "Parter", diametru_tip: "rectangular" as const, grosime_mm: 30, jacheta: null };
+    const p = potriveste(plan, await executatDinMasuratori([
+      rand({ ...baza, element: "cot", diametru_valoare: 600, latura_b_mm: 900, lungime_cot_m: 1.8, cantitate: 1 }),
+      rand({ ...baza, element: "cot", diametru_valoare: 900, latura_b_mm: 600, lungime_cot_m: 1, cantitate: 1 }),
+      rand({ ...baza, element: "plenum", diametru_valoare: 200, latura_b_mm: 500, latura_c_mm: 300, cantitate: 2 }),
+    ], "rezidential"));
+    const [cot, cutie] = plan.pozitii.map((x) => x.nr);
+    expect(p.cantitati).toEqual({ [cot!]: 1, [cutie!]: 2 });
+    expect(p.nepotrivite.map((x) => x.text)).toEqual(["Izolatie tubulatura rectangulara 900x600 R=1 m cu vata minerala 30 mm - COT"]);
+  });
+});

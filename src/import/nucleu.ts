@@ -678,7 +678,48 @@ export function mpPeMlRectangular(text: string, grosime: number): { a: number; b
 }
 
 /**
- * Tubulatura rectangulară fără diametru (D7, 21 decembrie 2026): rândul pe care
+ * Cotul de tubulatura rectangulara cu „R=1,8” (carnetul, Adrian, 22 decembrie
+ * 2026): R e lungimea cotului, in metri, iar cotul se socoteste ca R metri din
+ * aceeasi tubulatura. Fara unitate, peste 10 e in mm (nimeni nu scrie un cot de
+ * 15 m). Doar pe rand rectangular cu A × B: altundeva „R” poate fi orice.
+ */
+const RE_R_COT = /(?<![\p{L}\d])R\s*=\s*(\d+(?:[.,]\d+)?)\s*(mm|m)?(?![\p{L}\d])/iu;
+export function lungimeCot(text: string): number | null {
+  const m = text.match(RE_R_COT);
+  if (!m) return null;
+  const v = Number(m[1]!.replace(",", "."));
+  if (!(v > 0)) return null;
+  const mm = m[2]?.toLowerCase() === "mm" || (m[2] === undefined && v > 10);
+  return mm ? v / 1000 : v;
+}
+
+/**
+ * Cutia plenum si schimbatorul de caldura paralelipipedic (Adrian, 22 decembrie
+ * 2026): „500/300/200”, „500x300x200” sau „500/300 h=200”, langa cuvantul care
+ * spune ce e. Fara cuvant, trei numere pot fi orice (un gol, o tava).
+ */
+const RE_CUTIE = /plenum|schimb[aă]t[oa]r|heat\s*exchanger|w[aä]rme(?:ü|ue|u)?bertrager|w[aä]rmetauscher/i;
+const RE_A_B_C = /(?<![\d.,])(\d{2,4})\s*[x×X*/]\s*(\d{2,4})\s*(?:[x×X*/]|,?\s*h\s*=)\s*(\d{2,4})(?![\d.,])/;
+export function dimensiuniCutie(text: string): [number, number, number] | null {
+  if (!RE_CUTIE.test(text)) return null;
+  const m = text.match(RE_A_B_C);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/**
+ * Suprafata izolata a unei cutii, formula data de Adrian: fiecare latura creste
+ * cu grosimea izolatiei O DATA (500 + 30 = 530), nu cu 2g:
+ * 2 × [(a+g)(b+g) + (a+g)(c+g) + (b+g)(c+g)], in m². 500/300/200 cu vata 30:
+ * 0,53 × 0,33 × 2 + 0,53 × 0,23 × 2 + 0,33 × 0,23 × 2 = 0,7454 m². Patru
+ * zecimale, ca in exemplul lui; banii se rotunjesc dupa, pe strat.
+ */
+export function suprafataCutie([a, b, c]: readonly [number, number, number], g: number): number {
+  const [x, y, z] = [a + g, b + g, c + g];
+  return Math.round(2 * (x * y + x * z + y * z) / 1e6 * 1e4) / 1e4;
+}
+
+/**
+ * Tubulatură rectangulară fără diametru (D7, 21 decembrie 2026): rândul pe care
  * verificarea arată „A × B” în coloana Diametru. Dimensiunile scrise de om stau
  * în câmpurile golului (`gol_latime_mm`, `gol_inaltime_mm`), care pe altceva
  * decât o închidere de gol nu se folosesc; altfel, cele din text.
@@ -932,10 +973,74 @@ function tarifeazaIzolatie(
     if (extras.sistem !== null && extras.forma === "mp") {
       return { pret: cuNote(tarifeazaPeMp({ straturi, cantitate, destinatie })) };
     }
+    // Tubulatura rectangulara in metri, cu A × B pe rand: suprafata pe metru
+    // dupa regula firmei, × pretul pe m² al straturilor (`mpPeMlRectangular`).
+    // Inaintea „doar jachetei fara diametru”: tubulatura doar cu tabla (carnetul,
+    // „500/300 (doar Al)”, 22 decembrie 2026) lua altfel metrii drept m².
+    const izolatie = straturi.filter((x) => !JACHETE.has(x.sistem));
+    const g = izolatie.reduce((sum, x) => sum + (x.grosime_mm ?? 0), 0);
+    // A × B scrise de om în verificare (D7, în câmpurile golului) bat cele din text.
+    const cuGrosimi = izolatie.every((x) => x.grosime_mm !== undefined);
+    // Cutia plenum / schimbatorul: suprafata cutiei pe bucata, × pretul pe m² al straturilor.
+    const cutie = textLucrare !== undefined && cuGrosimi ? dimensiuniCutie(textLucrare) : null;
+    if (cutie) {
+      const sup = suprafataCutie(cutie, g);
+      const peMp = tarifeazaPeMp({ straturi, cantitate: 1, destinatie });
+      const pe = peMp.straturi.map((x) => ({ ...x, multiplicator: sup }));
+      const unitar = bani(pe.reduce((sum, x) => sum + bani(x.pret_unitar * sup), 0));
+      const [a, b, c] = cutie;
+      const r = cuNote({
+        ...peMp, straturi: pe, pret_unitar: unitar, multiplicator: sup, cantitate, total: bani(unitar * cantitate),
+        suprafata_mp: sup, note: (peMp.note ?? []).slice(1),
+      });
+      const m = (n: number): string => String(Math.round((n + g) / 10) / 100).replace(".", ",");
+      marcheaza(r, `cutie ${a} × ${b} × ${c}, izolatie ${g} mm: ${m(a)} × ${m(b)} × 2 + ${m(a)} × ${m(c)} × 2 + ${m(b)} × ${m(c)} × 2 = `
+        + `${String(sup).replace(".", ",")} m² pe bucata, × pretul pe m²`, "cutie_paralelipiped");
+      return { pret: r };
+    }
+    // Cotul rectangular cu R: R metri din aceeasi tubulatura (pretul pe metru × R).
+    const cotR = extras.forma === "cot" && textLucrare !== undefined ? lungimeCot(textLucrare) : null;
+    const dim = textLucrare !== undefined && (extras.forma === "ml" || extras.forma === null || cotR !== null)
+      && cuGrosimi ? dimensiuniRectangulare(extras, textLucrare) : null;
+    const rect = dim?.a && dim.b ? { a: dim.a, b: dim.b, mp: bani(2 * (dim.a + dim.b + 2 * g) / 1000) } : null;
+    if (rect && cotR !== null) {
+      const peMp = tarifeazaPeMp({ straturi, cantitate: 1, destinatie });
+      const peMl = bani(peMp.straturi.reduce((sum, x) => sum + bani(x.pret_unitar * rect.mp), 0));
+      const unitar = bani(peMl * cotR);
+      const sup = Math.round(rect.mp * cotR * 1e4) / 1e4;
+      const pe = peMp.straturi.map((x) => ({ ...x, multiplicator: sup }));
+      const r = cuNote({
+        ...peMp, straturi: pe, pret_unitar: unitar, multiplicator: sup, cantitate, total: bani(unitar * cantitate),
+        suprafata_mp: sup, note: (peMp.note ?? []).slice(1),
+      });
+      const R = String(cotR).replace(".", ",");
+      marcheaza(r, `cot de tubulatura rectangulara ${rect.a} × ${rect.b}, R=${R} m = ${R} ml: `
+        + `${String(peMl).replace(".", ",")} €/ml (2 × (${rect.a} + ${rect.b} + 2 × ${g}) / 1000 = ${String(rect.mp).replace(".", ",")} m²/ml) × ${R}`,
+        "rectangular_pe_ml");
+      return { pret: r };
+    }
+    if (rect && extras.forma !== "cot") {
+      const peMp = tarifeazaPeMp({ straturi, cantitate: 1, destinatie });
+      const pe = peMp.straturi.map((x) => ({ ...x, multiplicator: rect.mp }));
+      const unitar = bani(pe.reduce((sum, x) => sum + bani(x.pret_unitar * rect.mp), 0));
+      // `suprafata_mp`: necesarul comandă din ea (testul complet, 26 noiembrie 2026). Fără ea vedea un
+      // strat fără diametru și socotea ca la o țeavă de ø0: 500×400, vată 40, 30 ml → 8,25 m² în loc de 64,68.
+      const r = cuNote({
+        ...peMp, straturi: pe, pret_unitar: unitar, multiplicator: rect.mp, cantitate, total: bani(unitar * cantitate),
+        suprafata_mp: rect.mp, note: (peMp.note ?? []).slice(1),
+      });
+      marcheaza(r, `tubulatura rectangulara ${rect.a} × ${rect.b} in metri: 2 × (${rect.a} + ${rect.b} + 2 × ${g}) / 1000 = `
+        + `${String(rect.mp).replace(".", ",")} m²/ml (regula firmei), × pretul pe m²`, "rectangular_pe_ml");
+      return { pret: r };
+    }
     // Doar jacheta, fara diametru si fara m² pe UM: spitalul, „Sistem complet de
     // protectie mecanica a izolatiilor ... din tabla zincata", 56 si 22 „buc."
     // in doua sectiuni unde celelalte scriu mp. Tabla se masoara pe suprafata.
-    if (straturi.every((s) => JACHETE.has(s.sistem))) {
+    // O piesa (cotul) de tubulatura rectangulara A × B nu e o suprafata de tabla:
+    // lista n-are coeficient de cot pe rectangular, deci ramane „Fara pret” mai jos.
+    const piesaRect = extras.forma !== null && extras.forma !== "ml" && textLucrare !== undefined
+      && !!dimensiuniRectangulare(extras, textLucrare)?.b;
+    if (straturi.every((s) => JACHETE.has(s.sistem)) && !piesaRect) {
       const r = cuNote(tarifeazaPeMp({ straturi, cantitate, destinatie }));
       marcheaza(r, "protectie cu tabla fara diametru: tarifata pe mp, cantitatea luata ca m²", "um_bucata");
       return { pret: r };
@@ -951,28 +1056,6 @@ function tarifeazaIzolatie(
         forma: "ml", cantitate, destinatie,
       }));
       marcheaza(r, `banda autoadeziva pe armaturi: pretul elastomerului de 9 mm pe randul ${rand}, pe metru`, "banda_armaturi");
-      return { pret: r };
-    }
-    // Tubulatura rectangulara in metri, cu A × B pe rand: suprafata pe metru
-    // dupa regula firmei, × pretul pe m² al straturilor (`mpPeMlRectangular`).
-    const izolatie = straturi.filter((x) => !JACHETE.has(x.sistem));
-    const g = izolatie.reduce((sum, x) => sum + (x.grosime_mm ?? 0), 0);
-    // A × B scrise de om în verificare (D7, în câmpurile golului) bat cele din text.
-    const dim = textLucrare !== undefined && (extras.forma === "ml" || extras.forma === null)
-      && izolatie.every((x) => x.grosime_mm !== undefined) ? dimensiuniRectangulare(extras, textLucrare) : null;
-    const rect = dim?.a && dim.b ? { a: dim.a, b: dim.b, mp: bani(2 * (dim.a + dim.b + 2 * g) / 1000) } : null;
-    if (rect) {
-      const peMp = tarifeazaPeMp({ straturi, cantitate: 1, destinatie });
-      const pe = peMp.straturi.map((x) => ({ ...x, multiplicator: rect.mp }));
-      const unitar = bani(pe.reduce((sum, x) => sum + bani(x.pret_unitar * rect.mp), 0));
-      // `suprafata_mp`: necesarul comandă din ea (testul complet, 26 noiembrie 2026). Fără ea vedea un
-      // strat fără diametru și socotea ca la o țeavă de ø0: 500×400, vată 40, 30 ml → 8,25 m² în loc de 64,68.
-      const r = cuNote({
-        ...peMp, straturi: pe, pret_unitar: unitar, multiplicator: rect.mp, cantitate, total: bani(unitar * cantitate),
-        suprafata_mp: rect.mp, note: (peMp.note ?? []).slice(1),
-      });
-      marcheaza(r, `tubulatura rectangulara ${rect.a} × ${rect.b} in metri: 2 × (${rect.a} + ${rect.b} + 2 × ${g}) / 1000 = `
-        + `${String(rect.mp).replace(".", ",")} m²/ml (regula firmei), × pretul pe m²`, "rectangular_pe_ml");
       return { pret: r };
     }
     if (extras.sistem !== null) {
@@ -1676,6 +1759,9 @@ export const MOTIVE_DOVEDITE: ReadonlySet<MotivVerificare> = new Set<MotivVerifi
   "serie_cupru",
   // Tubulatura rectangulara in metri: regula scrisa de firma pe 23 noiembrie 2026.
   "rectangular_pe_ml",
+  // Cotul rectangular cu R (lungimea lui, ca metri de tubulatura) si cutia
+  // paralelipipedica: regulile date de Adrian pe 22 decembrie 2026.
+  "cutie_paralelipiped",
   // Protectia la foc a tubulaturii din lista Conlit a firmei (30 noiembrie 2026, N7):
   // clasa fara pret in lista nu mai ajunge aici, iese „Fara pret”.
   "protectie_foc",

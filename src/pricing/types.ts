@@ -177,6 +177,8 @@ export type MotivVerificare =
   | "tabla_fara_material"
   /** Tubulatura rectangulara in metri: suprafata pe metru cu regula firmei, 2 × (A + B + 2g). */
   | "rectangular_pe_ml"
+  /** Cutie plenum / schimbator paralelipipedic: suprafata cu formula data de Adrian (22 decembrie 2026). */
+  | "cutie_paralelipiped"
   /** Randul n-are UM: pretul e pe metru liniar, dedus. */
   | "um_lipsa"
   /** Inchidere de gol pe un pat de cabluri: dimensiunea scrisa poate fi a patului, nu a golului. */

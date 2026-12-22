@@ -1,4 +1,4 @@
-import type { CampuriRand, RandSantier } from "./agrega.js";
+import { esteCutie, esteRectangular, type CampuriRand, type RandSantier } from "./agrega.js";
 
 /**
  * Randurile confirmate, scrise ca liniile unei cereri de oferta.
@@ -38,6 +38,22 @@ function straturi(r: CampuriRand): string {
 }
 
 function diametru(r: CampuriRand): string {
+  // „tubulatura” face randul rectangular pentru import (`RE_RECTANGULAR`), iar
+  // „500x300” sunt laturile pe care le citeste `mpPeMlRectangular`: pretul iese
+  // pe m² pe metru, cu regula firmei, ca la un rand din oferta clientului.
+  // Cutia: cuvantul („plenum”, „schimbator”) si cele trei laturi le citeste
+  // `dimensiuniCutie`; pretul e suprafata cutiei × pretul pe m².
+  if (esteCutie(r)) {
+    const v = [r.diametru_valoare, r.latura_b_mm ?? null, r.latura_c_mm ?? null];
+    const cuvant = r.element === "plenum" ? "cutie plenum" : "schimbator de caldura";
+    return v.every((x) => x !== null) ? `${cuvant} ${v.join("x")}` : cuvant;
+  }
+  if (esteRectangular(r)) {
+    const b = r.latura_b_mm ?? null;
+    // „R=1,8 m” pe cot: importul il ia ca 1,8 metri din aceeasi tubulatura (`lungimeCot`).
+    const R = r.element === "cot" && r.lungime_cot_m ? ` R=${String(r.lungime_cot_m).replace(".", ",")} m` : "";
+    return `tubulatura rectangulara${r.diametru_valoare !== null && b !== null ? ` ${r.diametru_valoare}x${b}` : ""}${R}`;
+  }
   if (r.diametru_valoare === null) return "";
   return r.diametru_tip === "DN" ? `DN${r.diametru_valoare}` : `ø${r.diametru_valoare}`;
 }
@@ -68,7 +84,9 @@ const COADA: Partial<Record<CampuriRand["element"], string>> = {
 export function textRand(r: CampuriRand): string {
   const d = diametru(r);
   const s = straturi(r);
-  const conducta = r.izolatie ? "Izolatie conducta" : "Protectie conducta";
+  // Pe tubulatura nu e „conducta”: „Izolatie tubulatura rectangulara 500x300 …”.
+  const pe = esteRectangular(r) || esteCutie(r) ? "" : " conducta";
+  const conducta = r.izolatie ? `Izolatie${pe}` : `Protectie${pe}`;
   const text = [CASETA[r.element] ?? conducta, d, s].filter(Boolean).join(" ") + (COADA[r.element] ?? "");
   return r.pret_dublu ? `${text} ${MARCA_PRET_DUBLU}` : text;
 }

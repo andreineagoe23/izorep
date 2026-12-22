@@ -506,7 +506,9 @@ export async function montezaPoze(
     const x = camp ? randDin(t) : null;
     if (!camp || !x) return;
     const v = t.value;
-    schimbat(x.p, x.r, camp === "diametru_tip" ? { diametru_tip: v === "DN" ? "DN" : "exterior" }
+    // Trecut pe rotund, latura B pleacă: altfel rândul ar avea o latură fără tubulatură.
+    schimbat(x.p, x.r, camp === "diametru_tip" ? (v === "rectangular" ? { diametru_tip: "rectangular" }
+      : { diametru_tip: v === "DN" ? "DN" : "exterior", latura_b_mm: null })
       : camp === "element" ? { element: v as Element }
       : camp === "izolatie" ? { izolatie: (v || null) as Izolatie | null }
       : { jacheta: (v || null) as Jacheta | null });
@@ -542,6 +544,9 @@ export async function montezaPoze(
         return true;
       }
       const campuri: Partial<RandSantier> = el.dataset["ed"] === "diam" ? { diametru_valoare: n }
+        : el.dataset["ed"] === "latb" ? { latura_b_mm: n }
+        : el.dataset["ed"] === "latc" ? { latura_c_mm: n }
+        : el.dataset["ed"] === "lcot" ? { lungime_cot_m: n }
         : el.dataset["ed"] === "gros" ? { grosime_mm: n }
         : el.dataset["ed"] === "cant" ? { cantitate: n ?? 0 } : {};
       schimbat(x.p, x.r, campuri);

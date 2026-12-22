@@ -1308,7 +1308,11 @@ dinainte de ofertă nu au încă un șantier.
   loc (`legaCelule`, alegerile la `change`), fără „Modifică” și fără editorul
   de sub zonă. Câmpul schimbat scoate rândul din „De verificat”; cantitatea
   diferită de ce s-a citit din poză e galbenă, cu citirea sub mouse. Coloana
-  „Pe foaie” („6 + 4 + 2”) a ieșit: citirea scrisului de mână greșea des. Numele zonei se
+  „Pe foaie” („6 + 4 + 2”) a ieșit: citirea scrisului de mână greșea des. Din 22 decembrie 2026 notația are și
+  „A × B” (tubulatura de ventilație): sub listă, două casete pe un rând (A `diam`, B `latb`, mm), iar „De completat”
+  spune „lipsesc dimensiunile (A × B)”. La cotul A × B, sub laturi, „R (m)” (`lcot`; fără el „lipsește R (lungimea
+  cotului, în m)”); la „Cutii plenum” și „Schimbătoare de căldură”, fără notație, A × B pe un rând și „C (h)” dedesubt
+  (`latc`; „lipsesc dimensiunile (A × B × C)”), cantitatea în buc. Numele zonei se
   scrie pe loc. „Scoate” e ✕ (`.cel-scoate`). Tot pe 21, noaptea: „Scoate pagina” e ✕ în
   antetul paginii; cu rânduri, primul clic întreabă „Sigur scoți pagina?”
   (`deScos`), orice alt clic renunță. Sub 1000 px de tabel rândul
