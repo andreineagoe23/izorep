@@ -33,9 +33,10 @@ describe("denumirile de pe factură", () => {
     ["CONLIT PLUS ALU120 60/1200/1000", "conlit_ei120", 60],
     ["CONLIT PLUS ALU 120*1200*1000", "conlit_ei120", 60],
     ["Placa Conlit EI 120 60 mm", "conlit_ei120", 60],
+    // „ALU 60” e EI60 (Adrian, 22 decembrie 2026), ca „ALU 120” e EI120.
+    ["CONLIT PLUS ALU 60*1200*1000", "conlit_ei60", 60],
+    ["CONLIT PLUS ALU 60/1200/1000", "conlit_ei60", 60],
     // Clasa nescrisă: Conlit fără clasă, nu vată minerală.
-    ["CONLIT PLUS ALU 60*1200*1000", "conlit", 60],
-    ["CONLIT PLUS ALU 60/1200/1000", "conlit", 60],
     ["ROCKWOOL placi Conlit 2000*1000*50", "conlit", 50],
     ["ROCKWOOL placi Conlit 2000*1000*60", "conlit", 60],
     // Pirorock (Techrock), pe grosime.
@@ -144,7 +145,7 @@ let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "izorep-foc-")); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
-async function linii(randuri: (string | number | null)[][]) {
+async function linii(randuri: (string | number | null)[][], preturiManuale?: Map<number, number>) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Lista");
   ws.addRow(["Nr. crt.", "Denumire articol", "UM", "Cantitate"]);
@@ -155,7 +156,7 @@ async function linii(randuri: (string | number | null)[][]) {
   const conlit = { valabil: "2026-12-22", pe_mp: { 60: 48, 120: 70, 180: null } };
   // Lista Pirorock pornește goală: aici cu prețuri, ca rândurile Techrock să intre în ofertă.
   const pirorock = { valabil: "2026-12-22", pe_mp: { 40: 20, 60: 26 } };
-  return (await proceseazaRegistru(await parseFoi(cale), { stoc: stocInMemorie(), conlit, pirorock })).linii;
+  return (await proceseazaRegistru(await parseFoi(cale), { stoc: stocInMemorie(), conlit, pirorock: preturiManuale ? { valabil: "2026-12-22", pe_mp: { 40: null, 60: null } } : pirorock, ...(preturiManuale ? { preturiManuale } : {}) })).linii;
 }
 
 describe("necesarul din ofertă", () => {
@@ -177,6 +178,19 @@ describe("necesarul din ofertă", () => {
     ]);
     expect(n.materiale.find((m) => m.sistem === "conlit_ei60")!.pierdere).toBe(0);
     expect(necesarDinLinii(l).materiale[0]!.pierdere).toBe(0.1);
+  });
+
+  it("și pe rândul cu preț de mână și pe cel care doar numește placa (22 decembrie 2026)", async () => {
+    const l = await linii([
+      [1, "Izolatie conducta DN100 cu vata minerala Conlit 60 mm", "ml", 15],
+      [2, "Protectie la foc pentru tubulatura de desfumare, placi Pirorock 40 mm", "mp", 5],
+    ], new Map([0, 1, 2, 3, 4].map((i) => [i, 30])));
+    // Fără preț în lista Pirorock, cu preț de mână: placa rămâne, pe suprafața ei.
+    const n = necesarDinLinii(l, { pierderi: { placa: 0 } });
+    expect(n.materiale.map((m) => [m.sistem, m.grosime_mm, m.categorie])).toEqual([
+      ["conlit", 60, "placa"], ["pirorock", 40, "placa"],
+    ]);
+    expect(n.materiale.find((m) => m.sistem === "pirorock")!.m2).toBe(5);
   });
 
   it("textul rândului alege placa", () => {

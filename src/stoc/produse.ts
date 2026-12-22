@@ -140,7 +140,9 @@ function conlitDin(t: string): { clasa: string | null; grosime: number } | null 
   const ei = t.match(/\bEI\s*-?\s*(\d{2,3})(?!\d)/)?.[1];
   const inainteDeAls = t.match(/CONLIT\s+(?:PLUS\s+)?(?:ALU\s*)?(\d{2,3})\s*ALS\b/)?.[1];
   const lipitDeAlu = t.match(/ALU\s*(\d{2,3})\s+\d{2,3}\s*[*\/X]/)?.[1];
-  const peLoculGrosimii = t.match(/ALU\s*(120|180)\s*[*\/X]\s*\d{3,4}\s*[*\/X]\s*\d{3,4}/)?.[1];
+  // „CONLIT PLUS ALU 60/1200/1000”, „ALU 120*1200*1000”: numarul din fata dimensiunilor e clasa, placa e de 60 mm
+  // (Adrian, 22 decembrie 2026: „ALU 60 e EI60”; firma n-a cumparat Conlit mai gros de 60).
+  const peLoculGrosimii = t.match(/ALU\s*(60|120|180)\s*[*\/X]\s*\d{3,4}\s*[*\/X]\s*\d{3,4}/)?.[1];
   const clasa = ei ?? inainteDeAls ?? lipitDeAlu ?? peLoculGrosimii ?? null;
   const g = peLoculGrosimii && !ei && !inainteDeAls && !lipitDeAlu ? 60 : grosimePlaca(t);
   return g !== null ? { clasa, grosime: g } : null;

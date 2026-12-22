@@ -26,7 +26,7 @@ import { PIROROCK_IMPLICIT, estePirorock, grosimePirorock, pretPirorock, type Li
 import { tarifeazaGolFoc } from "../pricing/goluri-foc.js";
 import {
   PozitieNetarifata,
-  type CodNetarifare, type MotivVerificare, type RezultatGolFoc, type RezultatTarifare,
+  type CodNetarifare, type MotivVerificare, type RezultatGolFoc, type RezultatTarifare, type StratTarifat,
 } from "../pricing/types.js";
 
 export { esteProtectieLaFocTubulatura } from "./extract-regex.js";
@@ -600,6 +600,23 @@ function suprafataPeMetru(extras: LinieExtrasa, text: string, grosime: number): 
     if (r) mpPeMl = r.mp;
   }
   return { mpPeMl, od };
+}
+
+/**
+ * Placa de foc a unui rand cu pret pus de mana, cand lista n-are pret pe el:
+ * stratul (geometria, fara pret) si motivul, ca la randul tarifat din lista.
+ */
+function placaFocDeMana(
+  extras: LinieExtrasa, text: string, cod: CodNetarifare | undefined,
+): { straturi: StratTarifat[]; motiv: "protectie_foc" | "protectie_foc_pirorock" } | null {
+  const pirorock = cod === "pirorock_fara_pret";
+  if (!pirorock && cod !== "protectie_foc_fara_pret") return null;
+  const grosime = (pirorock ? grosimePirorock(text) : null) ?? extras.grosime_mm ?? 60;
+  const { mpPeMl, od } = suprafataPeMetru(extras, text, grosime);
+  return {
+    straturi: [{ sistem: "vata_minerala", grosime_mm: grosime, diametru_geometric: od, rand_lista: 0, pret_unitar: 0, multiplicator: mpPeMl, inclus: true }],
+    motiv: pirorock ? "protectie_foc_pirorock" : "protectie_foc",
+  };
 }
 
 /**
@@ -1603,8 +1620,12 @@ function construiesteLinii(
       // cel din liste, iar necesarul il comanda (16 octombrie 2026: pe
       // TRANSAVIA, un pret schimbat scotea 8.899 € de material din necesar).
       const dinLista = t.pret && "straturi" in t.pret ? t.pret : undefined;
+      // Protectia la foc fara pret in lista (Pirorock porneste goala, Conlit EI180): placa ramane, pe
+      // suprafata ei, ca necesarul s-o comande (22 decembrie 2026, Adrian: Pirorock iesea fara material).
+      const foc = !dinLista ? placaFocDeMana(extras, b.text, proc.codEroare ?? t.codEroare) : null;
       proc.pret = {
-        straturi: dinLista?.straturi ?? [], pret_unitar: bani(manual), multiplicator: 1, cantitate,
+        straturi: dinLista?.straturi ?? foc?.straturi ?? [], pret_unitar: bani(manual), multiplicator: 1, cantitate,
+        ...(foc ? { motiveDeVerificat: [foc.motiv] } : {}),
         ...(dinLista?.suprafata_mp !== undefined ? { suprafata_mp: dinLista.suprafata_mp } : {}),
         total: bani(manual * cantitate), moneda: "EUR", manual: true,
         note: [`pret unitar pus de om: ${bani(manual)} €; ${dinListe}`],

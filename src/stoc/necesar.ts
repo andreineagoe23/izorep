@@ -300,7 +300,12 @@ export function necesarDinLinii(linii: LinieProcesata[], o: OptiuniNecesar = {})
     const pirorock = motive.includes("protectie_foc_pirorock");
     const foc = pirorock || motive.includes("protectie_foc");
     // Pretul din lista Pirorock e placa Pirorock; din lista Conlit, Conlit pe clasa randului.
-    const placaFoc = pirorock ? SISTEM_PIROROCK : foc ? sistemPlacaFoc(l.bruta.text) : null;
+    // Si dupa text (22 decembrie 2026, Adrian: „la materialul santierului apare tot vata minerala”): pretul
+    // pus de mana nu mai poarta motivul (Pirorock se pune de mana), iar o conducta izolata „cu Conlit” nu e
+    // protectie de tubulatura. Placa numita pe rand e placa aceea; protectia la foc fara nume, Conlit.
+    const numita = PLACA_FOC_IN_TEXT.test(l.bruta.text);
+    const focDeMana = "manual" in l.pret && l.pret.manual && PROTECTIE_FOC_IN_TEXT.test(l.bruta.text);
+    const placaFoc = pirorock ? SISTEM_PIROROCK : foc || numita || focDeMana ? sistemPlacaFoc(l.bruta.text) : null;
     // O piesa e un metru de teava impartit la cate piese ies din el.
     const piesa = forma !== "ml" && forma !== "mp";
     const metri = piesa ? cantitate / piesePeMetru(teava) : cantitate;
@@ -368,6 +373,11 @@ export function necesarDinLinii(linii: LinieProcesata[], o: OptiuniNecesar = {})
     pestePrag: [...pestePrag].sort((a, b) => a - b), materiale, faraNecesar,
   };
 }
+
+/** Placa de foc numita pe rand: Conlit, Techrock, Pirorock. */
+const PLACA_FOC_IN_TEXT = /conlit|techrock|p[iy]rorock/i;
+/** Protectia la foc a tubulaturii, scrisa pe rand (pentru randul cu pret de mana, care nu mai are motivul). */
+const PROTECTIE_FOC_IN_TEXT = /protec[țt]i[ae]\s+la\s+foc|rezistent\w*\s+la\s+foc|desfum|\bEI\s?\d{2,3}\b/i;
 
 /**
  * Placa de foc a unui rand de protectie la foc a tubulaturii: Pirorock cand

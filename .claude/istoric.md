@@ -46,6 +46,10 @@ Calculatorul: ca în intrarea de dedesubt, plus `../attachments/achizitii/`. Cer
   (clasa nescrisă), `pirorock` (pe grosime), placă în m². Citite pe factură și aviz (`conlitDin` în `produse.ts`), din
   lista de produse și în necesarul din ofertă (clasa de pe rând; Techrock / Pirorock → `pirorock`).
   `data/preturi-furnizori.json` refăcut: Techrock și Conlit au ieșit de pe vata minerală placă.
+- După proba lui Adrian („la materialul șantierului apare tot vată minerală”): necesarul alege placa și după textul
+  rândului (Conlit / Techrock / Pirorock numite; protecția la foc cu preț de mână), iar rândul de protecție la foc cu
+  preț de mână, fără preț în listă, își păstrează placa și suprafața (`placaFocDeMana` în `nucleu.ts`). „CONLIT PLUS
+  ALU 60/…” și „60*…” sunt EI60 (confirmat de Adrian). Șantierele pornite înainte au necesarul salvat: „Refă lista”.
 - Lista Pirorock (`src/pricing/pirorock.ts`, `protectie_foc_pirorock`, `GET`/`PUT /api/liste/pirorock`, fila „Pirorock” în
   Setări › Liste de prețuri): pe m², 40 și 60 mm, pornește goală. Rândul de ofertă cu Techrock / Pirorock (fără Conlit) ia
   prețul de aici; altă grosime sau lista goală: „Fără preț”; fără grosime: întrebare. Detalii: `pricing.md`, `backend.md`.
@@ -66,7 +70,6 @@ Calculatorul: ca în intrarea de dedesubt, plus `../attachments/achizitii/`. Cer
 ### De hotărât de oameni
 
 - „CONLIT PLUS ALU 120*1200*1000” e citit EI120, 60 mm (firma n-a cumpărat Conlit mai gros de 60; prețul e al EI120).
-  „CONLIT PLUS ALU 60/…” și „60*…” au rămas fără clasă, deși prețul arată EI60: de confirmat, e o schimbare de un rând.
 - Stocul trecut înainte ca „vată minerală placă” din facturi Conlit / Techrock a rămas cum era.
 
 ## 22 decembrie 2026 (după-amiaza) · Adrian (popescuadi15) · `main`
