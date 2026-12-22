@@ -1,5 +1,7 @@
 import { micsoreaza, PlafonModel, rutaModel, stareModel, type StareModel } from "../imagine.js";
-import { agrega, type RandSantier } from "../../src/santier/agrega.js";
+import { agrega, unesteRanduri, type RandSantier } from "../../src/santier/agrega.js";
+import { continuaLocurile, inOrdine, rezumatLocuri, type LegaturaPagina } from "../../src/santier/pagini.js";
+import { numeLoc } from "../../src/santier/loc.js";
 import { RaspunsPoza, type Element, type Izolatie, type Jacheta } from "../../src/santier/schema.js";
 import { legaCelule, numarScris, pastreazaCursorul } from "../celula.js";
 import { ceriSpatiu } from "../meniu-stare.js";
@@ -9,7 +11,8 @@ import type { Destinatie } from "../../src/pricing/lists.js";
 import { preda, predaSituatie } from "../predare.js";
 import { adaugaPozitiePeste, citesteDepozit, citestePlanuri, modDate, puneComanda, salveazaMasuratori } from "../date.js";
 import {
-  cardComparatie, cardIncarca, cardPagina, cardTrimite, cineRand, pretAratat, previzualizare, type ListaClient, type PaginaSantier, type SantierAles, type Scop,
+  cardComparatie, cardIncarca, cardPagina, cardRezumat, cardTrimite, cineRand, lipsa, pretAratat, previzualizare,
+  type ListaClient, type PaginaSantier, type SantierAles, type Scop, type ValoareRand,
 } from "../santier-vizual.js";
 import { incarca as incarcaImport, listeaza as listeazaImporturi } from "../date.js";
 import { stocSabloane } from "../stoc-sabloane.js";
@@ -82,6 +85,45 @@ const preturi = new Map<string, PretRand>();
 let ceasPreturi: ReturnType<typeof setTimeout> | undefined;
 let randPreturi = 0;
 
+/**
+ * Pretul din liste al fiecarui rand, la pozele pentru oferta: doar pentru
+ * rezumatul pe locuri (null = fara pret in liste). Socotit prin import, amanat.
+ */
+const preturiLista = new Map<string, number | null>();
+let ceasLista: ReturnType<typeof setTimeout> | undefined;
+let randLista = 0;
+
+/** Ce s-a legat pe fiecare pagina la ultima trecere (`continuaLocurile`), pe id-ul ei. */
+const legaturi = new Map<string, LegaturaPagina>();
+/** Ordinea paginilor la ultima desenare: schimbata, se redeseneaza tot ecranul. */
+let ordineDesenata = "";
+
+/**
+ * Leaga locurile peste pagini (Adrian, 22 decembrie 2026): randurile fara antet
+ * iau locul paginii de dinainte, locurile fara izolatie pe a locului de dinainte.
+ * O pagina ale carei randuri s-au schimbat acum se verifica din nou. Intoarce
+ * paginile schimbate.
+ */
+function lega(): Set<string> {
+  const schimbate = new Set<string>();
+  legaturi.clear();
+  for (const l of continuaLocurile(pagini)) {
+    legaturi.set(l.id, l);
+    if (l.schimbata) {
+      schimbate.add(l.id);
+      const p = pagini.find((x) => x.id === l.id);
+      if (p) p.verificata = false;
+    }
+  }
+  return schimbate;
+}
+
+/** Toate randurile, in ordinea carnetului, unite pe loc si element peste pagini. */
+function toateRandurile(): RandSantier[] {
+  lega();
+  return unesteRanduri(inOrdine(pagini).flatMap((p) => p.randuri));
+}
+
 /** Lucrul din IndexedDB se reface o singura data, la prima deschidere dupa incarcarea paginii. */
 let refacut = false;
 
@@ -123,7 +165,7 @@ function salveazaLucru(): void {
         const poza = fisiere.get(p.id);
         return poza ? [{
           id: p.id, nume: p.nume, poza, stare: p.stare, eroare: p.eroare, randuri: p.randuri, note: p.note,
-          verificata: p.verificata, faraModel: p.faraModel,
+          verificata: p.verificata, faraModel: p.faraModel, numar: p.numar ?? null, antete: p.antete ?? [],
         }] : [];
       }),
     }, cheie);
@@ -217,6 +259,7 @@ export async function montezaPoze(
     ${fix ? `<p style="margin:0"><a class="legatura" href="${esc(inapoi)}">← Înapoi la lucrare</a></p>` : ""}
     <div id="sant-incarca"></div>
     <div id="sant-pagini" class="imp-pagina"></div>
+    <div id="sant-rezumat"></div>
     <div id="sant-trimite"></div>
     <div id="sant-comparatie"></div>
     ${previzualizare()}
@@ -234,8 +277,11 @@ export async function montezaPoze(
   const incarca = (): string => cardIncarca({ eroare, trimisa, model });
 
   const deseneaza = (): void => {
+    lega();
+    const ordonate = inOrdine(pagini);
+    ordineDesenata = ordonate.map((p) => p.id).join("|");
     gazda.querySelector("#sant-incarca")!.innerHTML = incarca();
-    gazda.querySelector("#sant-pagini")!.innerHTML = pagini
+    gazda.querySelector("#sant-pagini")!.innerHTML = ordonate
       .map((p, i) => `<div data-pagina="${p.id}">${cardPagina(p, i + 1, optiuniPagina(p))}</div>`).join("");
     deseneazaTrimite();
     legaDrop();
@@ -245,6 +291,8 @@ export async function montezaPoze(
     ceriSpatiu(gazda, pagini.length > 0);
   };
   const deseneazaTrimite = (): void => {
+    gazda.querySelector("#sant-rezumat")!.innerHTML = pagini.some((p) => p.stare === "gata" && p.randuri.length > 0)
+      ? cardRezumat(rezumatLocuri(pagini), { scop, valoare }) : "";
     gazda.querySelector("#sant-trimite")!.innerHTML = cardTrimite({
       pagini, titlu, scop, lucreaza, santier: santiere().find((x) => x.id === planAles) ?? null,
       ...(scop === "oferta" ? { liste, comparaCu } : {}),
@@ -259,10 +307,16 @@ export async function montezaPoze(
    * redeseneze pagina 1, unde omul poate scrie chiar atunci.
    */
   const deseneazaPagina = (id: string): void => {
-    const i = pagini.findIndex((p) => p.id === id);
+    // Locul dus peste pagini: o schimbare aici poate muta randuri pe alta pagina, sau ordinea lor.
+    const schimbate = lega();
+    const ordonate = inOrdine(pagini);
+    if (ordonate.map((p) => p.id).join("|") !== ordineDesenata || [...schimbate].some((x) => x !== id)) {
+      return pastreazaCursorul(gazda, deseneaza);
+    }
+    const i = ordonate.findIndex((p) => p.id === id);
     const loc = gazda.querySelector(`[data-pagina="${CSS.escape(id)}"]`);
     if (i < 0 || !loc) return deseneaza();
-    loc.innerHTML = cardPagina(pagini[i]!, i + 1, optiuniPagina(pagini[i]!));
+    loc.innerHTML = cardPagina(ordonate[i]!, i + 1, optiuniPagina(ordonate[i]!));
     deseneazaTrimite();
     salveazaLucru();
     cautaPreturile();
@@ -279,6 +333,7 @@ export async function montezaPoze(
   };
   /** Caută prețurile, amânat: importul rulează o dată după ce omul termină de scris, nu la fiecare tastă. */
   const cautaPreturile = (): void => {
+    if (scop === "oferta") return cautaPreturileListei();
     if (scop !== "situatie") return;
     clearTimeout(ceasPreturi);
     const acum = ++randPreturi;
@@ -295,8 +350,46 @@ export async function montezaPoze(
       }).catch((e: unknown) => console.error(e));
     }, 300);
   };
+  /**
+   * Preturile din liste, pentru rezumat, la pozele pentru oferta: acelasi import
+   * ca oferta, amanat ca la situatie. Tipul ofertei se alege abia la verificare,
+   * deci aici e cel de sus (implicit rezidential).
+   */
+  const cautaPreturileListei = (): void => {
+    clearTimeout(ceasLista);
+    const acum = ++randLista;
+    const complete = pagini.flatMap((p) => p.randuri).filter((r) => r.cantitate > 0 && !lipsa(r));
+    if (complete.length === 0) return;
+    ceasLista = setTimeout(() => {
+      void import("../../src/lucrari/potrivire.js").then(({ executatDinMasuratori }) => executatDinMasuratori(complete, destinatie)).then((ex) => {
+        if (acum !== randLista) return;
+        preturiLista.clear();
+        complete.forEach((r, i) => preturiLista.set(r.id, ex[i]?.pretLista ?? null));
+        if (gazda.isConnected && !gazda.querySelector("#sant-trimite")!.contains(document.activeElement)) deseneazaTrimite();
+      }).catch((e: unknown) => console.error(e));
+    }, 300);
+  };
+  /** Valoarea unui rand in rezumat: din oferta santierului la situatie, din liste la oferta. */
+  const valoare = (r: RandSantier): ValoareRand | undefined => {
+    if (lipsa(r)) return undefined;
+    if (scop === "situatie") {
+      const v = preturi.get(r.id);
+      if (!v) return { fel: "se_cauta" };
+      if (v.fel === "din_plan") return { fel: "plan", bani: v.pret * r.cantitate };
+      if (v.fel === "in_plus") return r.pret !== undefined ? { fel: "plus", bani: r.pret * r.cantitate } : { fel: "nu_e" };
+      if (v.fel === "de_ales") return { fel: "de_ales" };
+      return { fel: "nu_e" };
+    }
+    if (scop === "oferta") {
+      if (!preturiLista.has(r.id)) return { fel: "se_cauta" };
+      const u = preturiLista.get(r.id);
+      return u == null ? { fel: "fara_pret" } : { fel: "lista", bani: u * r.cantitate };
+    }
+    return undefined;
+  };
   const optiuniPagina = (p: PaginaSantier) => ({
     destinatie: destinatiaPaginii(), cuModel: model === "pornit", deScos: deScos === p.id,
+    totalPagini: pagini.length, ...(legaturi.get(p.id) ? { legatura: legaturi.get(p.id)! } : {}),
     ...(scop === "situatie" ? { preturi } : {}),
   });
   redeseneaza = (id) => (id ? deseneazaPagina(id) : deseneaza());
@@ -315,6 +408,8 @@ export async function montezaPoze(
    */
   const schimbat = (p: PaginaSantier, r: RandSantier, campuri: Partial<RandSantier>): void => {
     Object.assign(r, campuri, { nesigur: false });
+    // Straturile schimbate de om sunt ale lui: nu se mai iau de la loc.
+    if ("izolatie" in campuri || "grosime_mm" in campuri || "jacheta" in campuri) delete r.straturi_de_la;
     if (r.izolatie === null) r.grosime_mm = null;
     p.verificata = false;
     // Alt diametru sau alt strat e altă poziție: prețul vechi nu mai e al rândului. Cantitatea nu-l schimbă.
@@ -337,11 +432,13 @@ export async function montezaPoze(
         method: "POST", headers: { "Content-Type": "application/json", "X-Izorep": "1" },
         body: JSON.stringify({ imagine }), signal: AbortSignal.timeout(400_000),
       });
-      const corp = (await r.json()) as { termeni?: unknown; note?: unknown; eroare?: string };
+      const corp = (await r.json()) as { termeni?: unknown; note?: unknown; numar_pagina?: unknown; antete?: unknown; eroare?: string };
       if (r.status === 429 && corp.eroare) throw new PlafonModel(corp.eroare);
       if (!r.ok) throw new Error(corp.eroare ?? `HTTP ${r.status}`);
       // Ce vine de la server trece prin aceeasi schema inca o data.
-      const citit = RaspunsPoza.parse({ termeni: corp.termeni, note: corp.note });
+      const citit = RaspunsPoza.parse({ termeni: corp.termeni, note: corp.note, numar_pagina: corp.numar_pagina ?? null, antete: corp.antete ?? [] });
+      p.numar = citit.numar_pagina ?? null;
+      p.antete = citit.antete ?? [];
       p.randuri = cuId(agrega(citit.termeni));
       p.note = citit.note;
       p.stare = "gata";
@@ -380,6 +477,8 @@ export async function montezaPoze(
     legaDrop();
     gazda.querySelector("#sant-pagini")!.insertAdjacentHTML("beforeend", noi.map(({ p }, k) =>
       `<div data-pagina="${p.id}">${cardPagina(p, inainte + k + 1, optiuniPagina(p))}</div>`).join(""));
+    // Paginile fara numar inca stau dupa ultima incarcata: la capat, unde s-au pus.
+    ordineDesenata = inOrdine(pagini).map((p) => p.id).join("|");
     deseneazaTrimite();
     ceriSpatiu(gazda, true);
     let i = 0;
@@ -489,7 +588,7 @@ export async function montezaPoze(
           return;
         }
         deScos = null;
-        if (p) { URL.revokeObjectURL(p.url); fisiere.delete(p.id); pagini = pagini.filter((x) => x !== p); }
+        if (p) { URL.revokeObjectURL(p.url); fisiere.delete(p.id); legaturi.delete(p.id); pagini = pagini.filter((x) => x !== p); }
         deseneaza();
         return;
       default:
@@ -503,6 +602,15 @@ export async function montezaPoze(
   gazda.addEventListener("change", (e) => {
     const t = e.target as HTMLSelectElement;
     const camp = t.dataset["sc"];
+    if (camp === "numar") {
+      // Alt numar = alt loc in carnet: locurile se leaga din nou si pagina se muta.
+      const p = pagina(t.dataset["pag"]);
+      if (!p) return;
+      p.numar = t.value ? Number(t.value) : null;
+      deseneaza();
+      gazda.querySelector<HTMLSelectElement>(`select[data-sc="numar"][data-pag="${CSS.escape(p.id)}"]`)?.focus();
+      return;
+    }
     const x = camp ? randDin(t) : null;
     if (!camp || !x) return;
     const v = t.value;
@@ -523,9 +631,10 @@ export async function montezaPoze(
       if (el.dataset["ed"] === "zona") {
         if (peLoc) return false;
         const p = pagina(el.dataset["pag"]);
-        const nume = (el.textContent ?? "").trim() || "Fără zonă";
+        const nume = numeLoc(el.textContent) || "Fără zonă";
         if (!p || nume === el.dataset["zona"]) return false;
-        for (const r of p.randuri) if (r.zona === el.dataset["zona"]) r.zona = nume;
+        // Scris de om, locul nu mai e dus de pe pagina de dinainte.
+        for (const r of p.randuri) if (r.zona === el.dataset["zona"]) { r.zona = nume; delete r.zona_continuata; }
         p.verificata = false;
         deRedesenat = p.id;
         return true;
@@ -568,6 +677,8 @@ export async function montezaPoze(
     pagini = [];
     fisiere.clear();
     preturi.clear();
+    preturiLista.clear();
+    legaturi.clear();
     titlu = "";
     comparatie = null;
     salveazaLucru();
@@ -597,7 +708,7 @@ export async function montezaPoze(
         descrieriSchimbate: new Set(s.descrieriSchimbate ?? []),
         preturiManuale: new Map(s.preturiManuale ?? []),
       });
-      const masurat = await executatDinMasuratori(pagini.flatMap((p) => p.randuri), destinatie);
+      const masurat = await executatDinMasuratori(toateRandurile(), destinatie);
       comparatie = { lista: s.nume, c: comparaCuLista(randuriDinLista(rez.linii), masurat) };
       eroare = "";
     } catch (e) {
@@ -642,7 +753,7 @@ export async function montezaPoze(
     try {
       // Importul (ExcelJS) se incarca abia acum, ca la citirea unui fisier.
       const { cuLucrariInPlus, executatDinMasuratori, locuriDinPoze, potriveste } = await import("../../src/lucrari/potrivire.js");
-      const executat = await executatDinMasuratori(pagini.flatMap((p) => p.randuri), plan.destinatie as Destinatie);
+      const executat = await executatDinMasuratori(toateRandurile(), plan.destinatie as Destinatie);
       // Ce nu e în ofertă și are prețul scris de om devine lucrare în plus, cu aceeași operație ca butonul din situație.
       const { potrivire } = cuLucrariInPlus(plan, potriveste(plan, executat), (x) => adaugaPozitiePeste(plan.id, x));
       predaSituatie({ plan: plan.id, potrivire, locuri: locuriDinPoze(potrivire), pagini: pagini.length });
@@ -678,7 +789,7 @@ export async function montezaPoze(
       ]);
       const dep = citesteDepozit();
       const al = dep.necesare.find((n) => n.santier === plan.id);
-      const nec = await necesarDinMasuratori(pagini.flatMap((p) => p.randuri), plan.destinatie as Destinatie, {
+      const nec = await necesarDinMasuratori(toateRandurile(), plan.destinatie as Destinatie, {
         ...(al?.pierderi ? { pierderi: al.pierderi } : {}), ...(al?.pragTub !== undefined ? { pragTub: al.pragTub } : {}),
         ...(al?.tuburiPeste ? { tuburiPeste: al.tuburiPeste } : {}),
       });
@@ -716,7 +827,7 @@ export async function montezaPoze(
     if (pagini.some((p) => !p.verificata)) return;
     if (scop === "situatie") return puneInSituatie();
     if (scop === "comanda") return faComanda();
-    const linii = spreCerere(pagini.flatMap((p) => p.randuri));
+    const linii = spreCerere(toateRandurile());
     if (linii.length === 0) return;
     const nume = titlu.trim() || "Măsurători de șantier";
     const buf = await registruCerere(linii, nume);

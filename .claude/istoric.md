@@ -35,6 +35,37 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 22 decembrie 2026 (noaptea, mai târziu) · Adrian (popescuadi15) · `main`
+
+Calculatorul: ca mai jos. Cerut de Adrian: pozele din carnet citite pe pagini, locul (etajul) dus de la o pagină la
+alta, rezumat pe etaje cu totalul.
+
+### Făcut
+
+- Paginile se așază după cifra încercuită (`numar_pagina`; fără ea, ordinea încărcării), schimbabilă pe ecran („Nr.
+  pagină”). Rândurile fără loc continuă ultimul loc al paginii de dinainte; numele se normalizează („ET 1”, „ETAJ 1”,
+  „Et. 1”, „E1” = Etaj 1; „(VT 30)” și numele proiectului scoase), deci un etaj reluat după 7 pagini se adună la el.
+  Locul nou fără izolație ia izolația locului de dinainte, marcat „izolația luată de la X”, fără să blocheze
+  (`src/santier/loc.ts`, `src/santier/pagini.ts`).
+- Rezumatul înainte de trimis: pe fiecare loc, paginile, cantitățile pe izolație › ø / A × B › piesă, valoarea (pe
+  situație din prețurile ofertei, separat ce nu e în ofertă; pe ofertă din listă), totalul.
+- Locul ajunge în situație (`situatie.locuri`).
+
+### Verificat
+
+- Typecheck, `build:web`, suita (1058; Sun Plaza pică din lipsa fișierului), `tests/pagini-carnet.test.ts` pe scenariul
+  celor 6 poze ale lui Adrian. În browser, fără server, cu `/api/poza` simulat: ordinea, continuarea, mutarea unei
+  pagini, rezumatul; 390 px și lat.
+
+### Neverificat
+
+- Modelul real cu promptul nou (cifra paginii, antetele). Rezumatul pe situație pe un plan real. Render.
+
+### De hotărât de oameni
+
+- Situația ține o cantitate și un text de loc pe poziție: aceeași poziție pe Parter și pe Etaj 1 iese o sumă, cu locul
+  „Parter, Etaj 1”. Cantitate separată pe fiecare loc cere o structură nouă (întrebat pe Adrian).
+
 ## 22 decembrie 2026 (noaptea) · Adrian (popescuadi15) · `main`
 
 Calculatorul: ca mai jos. Cerut de Adrian, cu pozele din carnet de la „PROMENADA AMERO”: tubulatura de ventilație

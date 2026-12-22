@@ -1,4 +1,5 @@
 import type { RandSantier } from "../src/santier/agrega.js";
+import type { AntetPagina } from "../src/santier/schema.js";
 import type { Destinatie } from "../src/pricing/lists.js";
 import type { PaginaSantier, Scop } from "./santier-vizual.js";
 
@@ -33,6 +34,9 @@ export interface PaginaSalvata {
   note: string[];
   verificata: boolean;
   faraModel: boolean;
+  /** Lipsesc pe lucrul salvat inainte de 22 decembrie 2026. */
+  numar?: number | null;
+  antete?: AntetPagina[];
 }
 
 export interface LucruSalvat {
@@ -53,6 +57,7 @@ export function paginaRefacuta(p: PaginaSalvata, url: string): PaginaSantier {
   const intrerupta = p.stare === "citeste";
   return {
     id: p.id, nume: p.nume, url, randuri: p.randuri, note: p.note, verificata: p.verificata, faraModel: p.faraModel,
+    numar: p.numar ?? null, antete: p.antete ?? [],
     stare: intrerupta ? "eroare" : p.stare,
     eroare: intrerupta ? "Citirea s-a oprit când s-a reîncărcat pagina." : p.eroare,
   };

@@ -11,12 +11,17 @@ import { JSON_SCHEMA_POZA, RaspunsPoza } from "./schema.js";
  */
 const PROMPT = `Primesti poza unei pagini dintr-un carnet de santier, scrisa de mana, pentru o firma de IZOLATII TERMICE pe conducte. Pagina are masuratori pe zone. Le transcrii ca termeni, fara sa aduni nimic.
 
+PAGINA SI LOCUL:
+- "numar_pagina": cifra incercuita sau scrisa intr-un colt al paginii (de obicei sus, in stanga): "①", "(3)", "3" incercuit -> 3. Fara numar de pagina scris: null. NU numara tu paginile.
+- Un antet de loc sau de zona, de obicei subliniat, incercuit sau pe primul rand: "PARTER (VT 30)", "PROMENADA AMERO / PARTER (VT 30)", "ET 1 (VT 30)", "(A) ZONA ...", "b) Zona filtre", "SODA 1". Pune-l in "zona", cum e scris, pentru toti termenii de sub el, pana la urmatorul antet.
+- In "antete" pui fiecare antet de pe pagina, in ordine: "zona" cum e scris, iar izolatie, grosime_mm, jacheta = straturile scrise IN antet ("(VT 30)" = vata_minerala, 30, null). Antet fara straturi: toate trei null. Pagina fara niciun antet: "antete" e gol.
+- O pagina poate continua pagina de dinainte: incepe direct cu masuratori, fara antet. Termenii de deasupra primului antet de pe pagina au "zona" null, iar straturile lor sunt null daca linia nu si le scrie. NU ghici locul si NU copia izolatia din alta parte: le pune codul, din pagina de dinainte.
+
 NOTATIA DE PE FOAIE:
-- Un antet de zona, de obicei subliniat sau incercuit: "(A) ZONA ...", "b) Zona filtre", "SODA 1". Pune-l in "zona", cum e scris, pentru toti termenii de sub el, pana la urmatorul antet.
 - O linie incepe cu diametrul: "ø60" = diametrul exterior al tevii 60 mm (diametru_tip "exterior"); "DN400" = diametru nominal (diametru_tip "DN").
 - TUBULATURA DE VENTILATIE RECTANGULARA: o linie care incepe cu doua numere legate de "/", "x", "X" sau "×" ("500/300", "500x300", "1200/600") NU e diametru si NU e fractie: e tubulatura rectangulara cu laturile A x B in mm. Pune diametru_tip "rectangular", diametru_valoare = primul numar (A), latura_b_mm = al doilea (B), in ordinea scrisa. Cantitatea de dupa "=" e in metri liniari (element "ml"), chiar daca nu scrie "ml": "500/300 = 1,50" = 1.5 ml. Fiecare pereche A x B e alta linie: "500/300" si "500/400" nu se amesteca. "CT" pe o astfel de linie = cot rectangular (element "cot"), cu aceleasi laturi. "R=1,80", "R=0,55" scris langa cot = lungimea FIECARUI cot, in metri: pune-o in lungime_cot_m (1.8, 0.55) si pastreaz-o si in "text" ("1 CT R=1,80"). NU e cantitate si NU e diametru: "4 CT R=0,55" = cantitate 4, lungime_cot_m 0.55. Pe teava rotunda (ø, DN) latura_b_mm si lungime_cot_m sunt null.
 - CUTII PARALELIPIPEDICE: dupa "plenum", "cutie plenum", "schimbator" sau "schimbator de caldura", trei dimensiuni in mm: "500/300/200", "500x300x200" sau "500/300 h=200". Element "plenum" (plenum, cutie plenum) sau "schimbator" (schimbator de caldura); diametru_tip "rectangular", diametru_valoare = A, latura_b_mm = B, latura_c_mm = C (h). Numarul de dupa "=" e numarul de bucati; fara numar, cantitate 1. "VM30", "VM 30" = vata minerala 30 mm. Pe orice alt rand latura_c_mm e null.
-- Un antet de zona cu straturile in paranteza ("PARTER (VT 30)", "ET 1 (VT 30)"): "VT 30" = vata minerala 30 mm, pentru TOTI termenii zonei, cat linia nu-si scrie alte straturi.
+- Un antet de zona cu straturile in paranteza ("PARTER (VT 30)", "ET 1 (VT 30)"): "VT 30" = vata minerala 30 mm, pentru TOTI termenii de sub antet, pe pagina asta, cat linia nu-si scrie alte straturi.
 - In paranteza, straturile: "v.50" sau "v 50" = vata minerala 50 mm; "Al" = jacheta din tabla de aluminiu; "inox" = tabla inox; "elastomer 19" = elastomer 19 mm.
 - "(doar Al)" = numai tabla de aluminiu, FARA vata: izolatie null, grosime null. Daca "(doar Al)" e in antetul zonei, se aplica tuturor liniilor din zona.
 - Dupa "=" urmeaza cantitatile, legate cu "+", care pot continua pe randurile de dedesubt. Toate apartin diametrului liniei pana cand incepe o linie noua cu alt "ø", "DN" sau alte laturi A/B.

@@ -31,7 +31,11 @@ export type Jacheta = (typeof JACHETE)[number];
 export type Element = (typeof ELEMENTE)[number];
 
 export const TermenPoza = z.object({
-  /** Antetul zonei de deasupra, cum e scris: „A) Zona ...", „Soda 1". */
+  /**
+   * Antetul zonei de deasupra, cum e scris: „A) Zona ...", „Soda 1". Null pe
+   * termenii de deasupra primului antet: pagina continua locul paginii de
+   * dinainte, iar locul il pune codul (`continuaLocurile`), nu modelul.
+   */
   zona: z.string().nullable(),
   /** La tubulatura rectangulara: latura A, in mm. */
   diametru_valoare: z.number().nullable(),
@@ -77,7 +81,28 @@ export const TermenPoza = z.object({
 });
 export type TermenPoza = z.infer<typeof TermenPoza>;
 
+/**
+ * Un antet de loc de pe pagina („PARTER (VT 30)”, „ET 1 (VT 30)”), cu straturile
+ * scrise in el; null unde antetul nu le scrie. Din el codul stie ce izolatie
+ * continua pe paginile fara antet (`src/santier/pagini.ts`): pe carnetul lui
+ * Adrian (22 decembrie 2026) doar prima pagina a fiecarui loc are antet.
+ */
+export const AntetPagina = z.object({
+  zona: z.string(),
+  izolatie: z.enum(IZOLATII).nullable(),
+  grosime_mm: z.number().nullable(),
+  jacheta: z.enum(JACHETE).nullable(),
+});
+export type AntetPagina = z.infer<typeof AntetPagina>;
+
 export const RaspunsPoza = z.object({
+  /**
+   * Cifra incercuita din coltul paginii (①, ②…): ordinea paginilor. Null cand
+   * nu e scrisa. Optional: citirile de dinainte de 22 decembrie 2026 n-o au.
+   */
+  numar_pagina: z.number().nullable().optional(),
+  /** Anteturile de loc, in ordinea de pe pagina; gol = pagina continua locul de pe pagina de dinainte. */
+  antete: z.array(AntetPagina).optional(),
   termeni: z.array(TermenPoza),
   /** Ce scrie pe pagina si nu e masuratoare: „se vor calcula preturi industriale". */
   note: z.array(z.string()),
@@ -91,8 +116,23 @@ export const JSON_SCHEMA_POZA = {
   schema: {
     type: "object",
     additionalProperties: false,
-    required: ["termeni", "note"],
+    required: ["numar_pagina", "antete", "termeni", "note"],
     properties: {
+      numar_pagina: { type: ["number", "null"] },
+      antete: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["zona", "izolatie", "grosime_mm", "jacheta"],
+          properties: {
+            zona: { type: "string" },
+            izolatie: { type: ["string", "null"], enum: [...IZOLATII, null] },
+            grosime_mm: { type: ["number", "null"] },
+            jacheta: { type: ["string", "null"], enum: [...JACHETE, null] },
+          },
+        },
+      },
       termeni: {
         type: "array",
         items: {

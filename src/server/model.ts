@@ -39,7 +39,7 @@ export interface OptiuniModel {
   plafoane?: Plafoane;
   /** Inlocuibile in teste: fara retea, fara OpenAI. */
   extrage?: (linii: LinieDeExtras[], o: { apiKey: string; model: string; dimensiuneLot: number; concurenta: number }) => Promise<LinieExtrasa[]>;
-  citeste?: (imagine: string, o: { apiKey: string; model: string }) => Promise<Pick<RezultatPoza, "termeni" | "note" | "model">>;
+  citeste?: (imagine: string, o: { apiKey: string; model: string }) => Promise<Pick<RezultatPoza, "termeni" | "note" | "model"> & Partial<Pick<RezultatPoza, "numar_pagina" | "antete">>>;
   citesteAviz?: (fisier: string, o: { apiKey: string; model: string; nume?: string }) => Promise<CitireAviz & { model: string }>;
   /** Coloanele unei foi (`/api/mapare`, `import-firma.ts`); lipsa = `mapeazaFoaie`. */
   mapeaza?: (foaie: FoaieBruta, o: { apiKey: string; model: string }) => Promise<unknown>;
@@ -115,7 +115,7 @@ export function ruteModel(o: OptiuniModel): Hono {
     if (refuz) return c.json({ eroare: refuz }, 429);
     console.info(`model: citesc o poza de santier (${o.modelPoze})`);
     const r = await citeste(imagine, { apiKey: o.cheie, model: o.modelPoze });
-    return c.json({ termeni: r.termeni, note: r.note, model: r.model });
+    return c.json({ numar_pagina: r.numar_pagina ?? null, antete: r.antete ?? [], termeni: r.termeni, note: r.note, model: r.model });
   });
 
   /*

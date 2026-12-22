@@ -165,3 +165,31 @@ exact valoarea ofertei. Ecranul: din 22 octombrie 2026 pozele pentru ofertă
 sunt fila „Poze din carnet” din Cerere nouă, iar pagina „Măsurători” are doar
 „Pentru situație de lucrări” și „Pentru comanda de material” (`ui.md`). Nu avem încă poze reale din
 timpul lucrării: cerute firmei.
+
+## Paginile și locul (22 decembrie 2026, Adrian)
+
+Un carnet are mai multe pagini pe același loc (parterul pe ①–③), iar un loc poate reveni mai târziu („după 7 pagini de
+parter, încă un etaj 1”). Adrian: pe fiecare pagină e locul, izolația și grosimea, și numărul încercuit.
+
+- **Citirea** (`extrage-poza.ts`, `schema.ts`): `numar_pagina` = cifra încercuită (null fără ea; modelul nu numără
+  paginile), `antete` = fiecare antet de loc cu straturile scrise în el. Termenii de deasupra primului antet au `zona`
+  null și straturile null dacă nu sunt scrise: continuă pagina de dinainte. Fără câmp „începe cu antet”: se vede din
+  termenii fără zonă. Paginile salvate fără câmpurile astea se încarcă (`masuratori-local.ts`).
+- **Numele locului** (`src/santier/loc.ts`, `numeLoc` / `cheieLoc`): „PARTER”, „P”, „ET 1”, „ET1”, „Et. 1”, „E1”,
+  „ETAJ I”, „SUBSOL”, „PROMENADA AMERO / PARTER (VT 30)” → „Parter”, „Etaj 1”, „Subsol”; paranteza cu straturi și numele
+  proiectului ies. Ce nu e nivel (zonele Ecoterm) rămâne cum e scris. `agrega` și `pozitiiPentru` (potrivirea pe zonă din
+  ofertă) folosesc aceeași cheie.
+- **Continuarea** (`src/santier/pagini.ts`, pur, `tests/pagini-carnet.test.ts`): `inOrdine` după numărul paginii
+  (fără număr: după poza încărcată înainte); `continuaLocurile` dă rândurilor fără loc locul ultimei pagini
+  (`zona_continuata`), iar rândurilor fără straturi straturile locului din antet (`straturi_de_la`); un loc nou fără
+  izolație o ia de la locul de dinainte, marcat „izolația luată de la Parter”, fără să oprească rândul. Un loc care
+  revine se unește cu cel de dinainte. Straturile scrise de om pe rând rămân. Numărul schimbat pe ecran mută rândurile.
+- **Rezumatul** (`rezumatLocuri`, `intervalePagini`): pe loc, paginile („1–3, 7”), rândurile adunate pe izolație ›
+  dimensiune › piesă. Înainte de ofertă, situație și comandă, rândurile la fel de pe pagini diferite se adună
+  (`unesteRanduri` în `agrega.ts`).
+- **Valoarea în rezumat**: pentru situație, prețul din oferta șantierului doar pe rândurile potrivite (`PretRand`);
+  „nu e în ofertă” și „lucrare în plus” separat. Pentru ofertă, prețul din liste (`RandExecutat.pretLista`, prin import,
+  fără discount). Pentru comandă, fără valoare.
+- **Limita, de hotărât**: situația ține o cantitate și un text de loc pe poziție (`cantitati`, `locuri`). Aceeași poziție
+  pe Parter și pe Etaj 1 iese o cantitate, cu locul „Parter, Etaj 1”. O cantitate pe fiecare loc cere altă formă; nu s-a
+  făcut.

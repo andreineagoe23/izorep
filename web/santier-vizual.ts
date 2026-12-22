@@ -7,6 +7,9 @@ import type { Comparatie, StareComparatie } from "../src/lucrari/comparatie.js";
 import type { StareModel } from "./imagine.js";
 import type { PretRand } from "../src/lucrari/potrivire.js";
 import { celulaPret, type PretAratat } from "./pret-rand-vizual.js";
+import type { AntetPagina } from "../src/santier/schema.js";
+import { intervalePagini, type LegaturaPagina, type LocRezumat } from "../src/santier/pagini.js";
+import { cheieLoc } from "../src/santier/loc.js";
 
 /**
  * Marcajul ecranului „Măsurători". Pur, fara DOM, ca la import; regulile care
@@ -29,6 +32,13 @@ export interface PaginaSantier {
   verificata: boolean;
   /** Citirea automata nu e disponibila: randurile le scrie omul. */
   faraModel: boolean;
+  /**
+   * Cifra incercuita de pe pagina (citita sau scrisa de om): ordinea carnetului.
+   * Lipsa sau null = nu se stie; paginile salvate inainte de 22 decembrie 2026 n-o au.
+   */
+  numar?: number | null;
+  /** Anteturile de loc citite de model; lipsesc pe paginile vechi si pe cele scrise de mana. */
+  antete?: AntetPagina[];
 }
 
 export const ELEMENT: Record<Element, { nume: string; um: string }> = {
@@ -184,6 +194,7 @@ function randEditabil(p: PaginaSantier, r: RandSantier, preturi?: PreturiPagina)
     <td class="ver-stare"><div class="ver-actiuni">${actiune}
       <button type="button" class="cel-scoate" data-act="scoate-rand" ${atr} aria-label="${esc(`Scoate rândul ${cine}`)}" title="Scoate rândul">✕</button></div>
       ${motiv ? `<p class="ver-motiv">${esc(motiv)}</p>` : ""}
+      ${r.straturi_de_la && cheieLoc(r.straturi_de_la) !== cheieLoc(r.zona) ? `<p class="ver-motiv">Izolația luată de la ${esc(r.straturi_de_la)}.</p>` : ""}
       ${r.pret_dublu ? `<p class="ver-motiv sant-dublu">Pe foaie scrie „preț dublu”.
         <button type="button" class="legatura" data-act="fara-dublu" ${atr} aria-label="${esc(`Fără preț dublu, ${cine}`)}">Nu e dublu</button></p>` : ""}</td>
   </tr>`;
@@ -208,10 +219,16 @@ function tabelZona(p: PaginaSantier, zona: string, randuri: RandSantier[], pretu
  * întreabă întâi („Sigur scoți pagina?”, `deScos`): pleacă și poza, și ce s-a
  * verificat, fără drum înapoi.
  */
-export function cardPagina(p: PaginaSantier, nr: number, o: { destinatie: Destinatie; cuModel?: boolean; deScos?: boolean; preturi?: PreturiPagina }): string {
+export function cardPagina(p: PaginaSantier, _nr: number, o: {
+  destinatie: Destinatie; cuModel?: boolean; deScos?: boolean; preturi?: PreturiPagina;
+  /** Ce s-a legat pe pagina: locurile ei, de unde continua (`continuaLocurile`). */
+  legatura?: LegaturaPagina;
+  /** Cate pagini sunt: lista numerelor de ales merge putin peste. */
+  totalPagini?: number;
+}): string {
   const zone = [...new Set(p.randuri.map((r) => r.zona))];
   const nv = deVerificat(p);
-  const titlu = `Pagina ${nr}`;
+  const titlu = p.numar ? `Pagina ${p.numar}` : "Pagina fără număr";
   const antetStare = p.stare === "citeste" ? stare("Se citește…", "neutru")
     : p.stare === "eroare" ? stare("Nu s-a putut citi", "atentie")
     : p.verificata ? stare("Verificată", "ok")
@@ -254,12 +271,14 @@ export function cardPagina(p: PaginaSantier, nr: number, o: { destinatie: Destin
         <img src="${esc(p.url)}" alt="" /><span>Mărește</span>
       </button>
       <h2>${esc(titlu)} <span class="hint">· ${esc(p.nume)}</span></h2>
+      ${alegeNumar(p, o.totalPagini ?? 1)}
       ${antetStare}
       ${o.deScos
         ? `<button type="button" class="secundar" data-act="scoate-pagina" data-pag="${esc(p.id)}">Sigur scoți pagina?</button>`
         : `<button type="button" class="cel-scoate" data-act="scoate-pagina" data-pag="${esc(p.id)}"
             aria-label="${esc(`Scoate ${titlu.toLowerCase()}`)}" title="Scoate pagina">✕</button>`}
     </div>
+    ${o.legatura ? locurilePaginii(o.legatura) : ""}
     <div class="sant-pagina">
       <div class="sant-randuri">
         ${corp}
@@ -269,6 +288,112 @@ export function cardPagina(p: PaginaSantier, nr: number, o: { destinatie: Destin
         </div>
       </div>
     </div>
+  </section>`;
+}
+
+/**
+ * Numarul paginii, de ales (Adrian, 22 decembrie 2026: ordinea e cifra
+ * incercuita; omul o corecteaza cand modelul a citit-o gresit sau lipseste).
+ * O lista, nu o caseta: ordinea se schimba la alegere, nu la fiecare tasta.
+ */
+function alegeNumar(p: PaginaSantier, total: number): string {
+  const pana = Math.max(total + 5, p.numar ?? 0, 10);
+  const val = [["", "—"], ...Array.from({ length: pana }, (_, i) => [String(i + 1), String(i + 1)])];
+  return `<label class="hint">Nr. pagină <select data-sc="numar" data-pag="${esc(p.id)}" aria-label="${esc(`Numărul paginii, ${p.nume}`)}">${
+    val.map(([v, t]) => `<option value="${v}"${String(p.numar ?? "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+}
+
+/** „Etaj 1 (continuat de pe pagina 1) · izolația luată de la Parter”: unde s-a pus pagina. */
+function locurilePaginii(l: LegaturaPagina): string {
+  if (l.locuri.length === 0) return "";
+  const dePe = l.continuat ? (l.continuat.dePe.numar ? `pagina ${l.continuat.dePe.numar}` : "pagina de dinainte") : "";
+  const parti = l.locuri.map((loc) => {
+    const cont = l.continuat && cheieLoc(l.continuat.loc) === cheieLoc(loc) ? ` (continuat de pe ${dePe})` : "";
+    const de = l.straturiDeLa.find((x) => cheieLoc(x.loc) === cheieLoc(loc));
+    return `${loc}${cont}${de ? `, izolația luată de la ${de.de}` : ""}`;
+  });
+  return `<p class="hint" data-locuri>${esc(parti.join(" · "))}</p>`;
+}
+
+/** Ce vine în coloana de valoare a rezumatului, pe un rând de pe o pagină. */
+export type ValoareRand =
+  | { fel: "plan" | "plus" | "lista"; bani: number }
+  | { fel: "nu_e" | "de_ales" | "fara_pret" | "se_cauta" };
+
+const eurScurt = (n: number): string => `${n.toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+/**
+ * La sfarsitul citirii, pe fiecare loc (Adrian, 22 decembrie 2026): de pe ce
+ * pagini vine, ce s-a masurat, unit peste pagini, si cat face; apoi totalul.
+ * Valoarea o da ecranul (`valoare`): la situatie din oferta santierului, la
+ * oferta din liste; la comanda nu se socoteste.
+ */
+export function cardRezumat(locuri: readonly LocRezumat[], o: { scop: Scop; valoare?: (r: RandSantier) => ValoareRand | undefined }): string {
+  if (locuri.length === 0) return "";
+  const cuBani = o.scop !== "comanda" && !!o.valoare;
+  let total = 0;
+  let plus = 0;
+  let nuE = 0;
+  let deAles = 0;
+  let faraPret = 0;
+  let seCauta = 0;
+  const sectiuni = locuri.map((l) => {
+    let sumaLoc = 0;
+    const ordonate = [...l.randuri].sort((a, b) => straturi(a.rand).localeCompare(straturi(b.rand), "ro")
+      || diametru(a.rand).localeCompare(diametru(b.rand), "ro", { numeric: true }));
+    const randuri = ordonate.map((x) => {
+      let bani = 0;
+      const feluri = new Set<string>();
+      for (const r of x.surse) {
+        const v = o.valoare?.(r);
+        if (!v) continue;
+        feluri.add(v.fel);
+        if ("bani" in v) {
+          bani += v.bani;
+          if (v.fel === "plus") plus += v.bani; else total += v.bani;
+        } else if (v.fel === "nu_e") nuE++;
+        else if (v.fel === "de_ales") deAles++;
+        else if (v.fel === "fara_pret") faraPret++;
+        else seCauta++;
+      }
+      sumaLoc += bani;
+      const text = feluri.has("se_cauta") ? "se caută…"
+        : bani > 0 ? `${eurScurt(bani)}${feluri.has("plus") ? " · lucrare în plus" : ""}${feluri.size > 1 ? " · o parte fără preț" : ""}`
+        : feluri.has("nu_e") ? "nu e în ofertă"
+        : feluri.has("de_ales") ? "de ales în situație"
+        : feluri.has("fara_pret") ? "fără preț în listă" : "—";
+      return `<tr><td data-eticheta="Izolație">${esc(straturi(x.rand))}</td>
+        <td data-eticheta="Diametru">${esc(diametru(x.rand))}</td>
+        <td data-eticheta="Piesă">${esc(ELEMENT[x.rand.element].nume)}</td>
+        <td class="n" data-eticheta="Cantitate">${esc(`${cifra(x.cantitate)} ${ELEMENT[x.rand.element].um}`)}</td>
+        ${cuBani ? `<td class="n" data-eticheta="Valoare">${esc(text)}</td>` : ""}</tr>`;
+    });
+    const pagini = [l.pagini.length ? `${l.pagini.length === 1 ? "pagina" : "paginile"} ${intervalePagini(l.pagini)}` : "",
+      l.faraNumar ? (l.faraNumar === 1 ? "o pagină fără număr" : `${l.faraNumar} pagini fără număr`) : ""].filter(Boolean).join(" și ");
+    const capete = ["Izolație", "Diametru", "Piesă", "Cantitate", ...(cuBani ? ["Valoare"] : [])];
+    return `<section class="sant-zona">
+      <h3>${esc(l.loc)}${pagini ? ` <span class="hint">· ${esc(pagini)}</span>` : ""}${cuBani && sumaLoc > 0 ? ` <span class="hint">· ${esc(eurScurt(sumaLoc))}</span>` : ""}</h3>
+      ${l.straturiDeLa.length ? `<p class="hint">Izolația luată de la ${esc(l.straturiDeLa.join(", "))}.</p>` : ""}
+      ${tabel(capete, randuri)}
+    </section>`;
+  });
+  const sub: string[] = [];
+  if (o.scop === "situatie") {
+    if (plus > 0) sub.push(`Lucrare în plus, cu prețul scris de tine: ${eurScurt(plus)}.`);
+    if (nuE) sub.push(`${nuE === 1 ? "Un rând nu e" : `${nuE} rânduri nu sunt`} în oferta șantierului și n-au preț: nu intră în valoare.`);
+    if (deAles) sub.push(`${deAles === 1 ? "Un rând se potrivește" : `${deAles} rânduri se potrivesc`} pe mai multe poziții: alegi în situație, iar valoarea lor nu e aici.`);
+  }
+  if (o.scop === "oferta" && faraPret) sub.push(`${faraPret === 1 ? "Un rând n-are" : `${faraPret} rânduri n-au`} preț în listă: se vede la verificare.`);
+  if (seCauta) sub.push("Prețurile se caută…");
+  const titluTotal = o.scop === "situatie" ? "Total din oferta șantierului" : "Total după listele de prețuri";
+  return `<section class="imp-card" id="rezumat" aria-label="Pe fiecare loc">
+    <h2>Pe fiecare loc</h2>
+    <p class="hint">Rândurile de pe toate paginile, adunate pe loc. ${o.scop === "comanda" ? "La comanda de material nu se socotește valoarea."
+      : o.scop === "situatie" ? "Valoarea e din prețurile ofertei, doar pentru rândurile care sunt în ofertă."
+      : "Valoarea e din listele de prețuri, fără discount; oferta finală iese după verificare."}</p>
+    ${sectiuni.join("")}
+    ${cuBani ? `<p><strong>${titluTotal}: ${esc(eurScurt(total))}</strong>${o.scop === "situatie" && plus > 0 ? ` · cu lucrarea în plus: ${esc(eurScurt(total + plus))}` : ""}</p>` : ""}
+    ${sub.map((x) => `<p class="hint">${esc(x)}</p>`).join("")}
   </section>`;
 }
 

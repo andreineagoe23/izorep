@@ -1,4 +1,5 @@
 import type { Element, Izolatie, Jacheta, TermenPoza } from "./schema.js";
+import { numeLoc } from "./loc.js";
 
 /**
  * Din termenii cititi de model, randurile pe care le confirma omul.
@@ -40,9 +41,20 @@ export interface RandSantier {
   termeni: { text: string; cantitate: number; multiplicator: number; nesigur: boolean }[];
   /** Macar un termen e nesigur: omul trebuie sa se uite la poza. */
   nesigur: boolean;
+  /**
+   * Randul n-avea antet pe pagina lui: locul e al paginii de dinainte, pus de
+   * `continuaLocurile`, si se socoteste din nou cand se schimba ordinea paginilor.
+   */
+  zona_continuata?: boolean;
+  /**
+   * Straturile nu erau scrise pe rand si nici in antetul lui: sunt ale locului
+   * numit aici (acelasi loc, de pe alta pagina, sau locul de dinainte). Pleaca
+   * cand omul schimba straturile.
+   */
+  straturi_de_la?: string;
 }
 
-export type CampuriRand = Omit<RandSantier, "id" | "cantitate" | "termeni" | "nesigur" | "pret">;
+export type CampuriRand = Omit<RandSantier, "id" | "cantitate" | "termeni" | "nesigur" | "pret" | "zona_continuata" | "straturi_de_la">;
 
 /** Randurile fara antet pe foaie. */
 export const FARA_ZONA = "Fără zonă";
@@ -105,7 +117,8 @@ export function agrega(termeni: readonly TermenPoza[]): RandSantier[] {
   for (const t of termeni) {
     const cutie = esteCutie(t);
     const campuri: CampuriRand = {
-      zona: t.zona?.trim() || FARA_ZONA,
+      // „PROMENADA AMERO / PARTER (VT 30)” si „Parter” sunt acelasi loc: aceeasi zona, acelasi rand.
+      zona: numeLoc(t.zona) || FARA_ZONA,
       diametru_valoare: t.diametru_valoare,
       // Cutia are laturi, nu diametru: notatia citita (ø, DN) nu conteaza.
       diametru_tip: cutie ? "rectangular" : t.diametru_tip,
@@ -129,6 +142,25 @@ export function agrega(termeni: readonly TermenPoza[]): RandSantier[] {
     randuri.set(id, rand);
   }
   return [...randuri.values()];
+}
+
+/**
+ * Randurile de pe mai multe pagini, unite pe loc si element: parterul scris pe
+ * doua foi e un singur rand cu suma lor. Termenii raman toti, ca formula sa
+ * arate de unde vine suma. Ordinea e a primei aparitii.
+ */
+export function unesteRanduri(randuri: readonly RandSantier[]): RandSantier[] {
+  const out = new Map<string, RandSantier>();
+  for (const r of randuri) {
+    const k = cheieRand(r);
+    const v = out.get(k);
+    if (!v) { out.set(k, { ...r, termeni: [...r.termeni] }); continue; }
+    v.cantitate = rotunjeste(v.cantitate + r.cantitate);
+    v.termeni.push(...r.termeni);
+    v.nesigur ||= r.nesigur;
+    if (v.pret === undefined && r.pret !== undefined) v.pret = r.pret;
+  }
+  return [...out.values()];
 }
 
 const cifra = (n: number): string => n.toLocaleString("ro-RO", { maximumFractionDigits: 2 });

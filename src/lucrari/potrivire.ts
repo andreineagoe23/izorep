@@ -28,6 +28,7 @@ import { registruCerere } from "../santier/registru.js";
 import type { PlanSantier, PozitieNoua } from "./situatii.js";
 import { aceeasiLucrare, amprenta } from "./amprenta.js";
 import { adaugaLoc } from "./locuri.js";
+import { cheieLoc } from "../santier/loc.js";
 
 export { amprenta };
 
@@ -41,6 +42,12 @@ export interface RandExecutat {
   amprenta: string | null;
   /** Pretul scris de om (euro) la un rand care nu e in oferta: devine „lucrare in plus” (D20). */
   pret?: number;
+  /**
+   * Pretul unitar din listele firmei, cum il da importul (la „preț dublu”, de
+   * doua ori, ca la verificare). Lipsa = fara pret in liste. Doar pentru
+   * rezumatul pozelor pentru oferta: oferta adevarata iese dupa verificare.
+   */
+  pretLista?: number;
 }
 
 /**
@@ -61,6 +68,8 @@ export async function executatDinMasuratori(randuri: readonly RandSantier[], des
   return linii.map((c, i) => ({
     text: c.text, zona: c.zona, um: c.um, cantitate: c.cantitate,
     ...(surse[i]?.pret !== undefined ? { pret: surse[i]!.pret } : {}),
+    ...(izolatie[i]?.pret && izolatie[i]!.bruta.cantitate === c.cantitate
+      ? { pretLista: Math.round(izolatie[i]!.pret!.pret_unitar * (surse[i]?.pret_dublu ? 2 : 1) * 100) / 100 } : {}),
     // „Altceva” (o piesa nenumita) n-are forma, iar fara forma amprenta e a
     // metrului: trei piese ar fi intrat ca trei metri de teava.
     amprenta: surse[i]?.element !== "alt" && izolatie[i] && izolatie[i]!.bruta.cantitate === c.cantitate ? amprenta(izolatie[i]!) : null,
@@ -86,7 +95,8 @@ export interface Potrivire {
  */
 export function pozitiiPentru(plan: PlanSantier, rand: Pick<RandExecutat, "amprenta" | "zona">): number[] {
   const candidati = plan.pozitii.filter((x) => aceeasiLucrare(x.amprenta, rand.amprenta));
-  const inZona = candidati.length > 1 ? candidati.filter((x) => x.zona && normal(x.zona) === normal(rand.zona)) : candidati;
+  // Locul pe aceeasi forma de ambele parti: „ET. 1” din oferta e „Etaj 1” din carnet.
+  const inZona = candidati.length > 1 ? candidati.filter((x) => x.zona && cheieLoc(x.zona) === cheieLoc(rand.zona)) : candidati;
   return (inZona.length > 0 ? inZona : candidati).map((x) => x.nr);
 }
 
@@ -95,8 +105,6 @@ export const ePlanVechi = (plan: PlanSantier): boolean => {
   const aleOfertei = plan.pozitii.filter((x) => !x.peste);
   return aleOfertei.length > 0 && aleOfertei.every((x) => x.amprenta === undefined);
 };
-
-const normal = (s: string): string => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 export function potriveste(plan: PlanSantier, executat: readonly RandExecutat[]): Potrivire {
   const p: Potrivire = { cantitati: {}, puse: [], deAles: [], nepotrivite: [], planVechi: false };

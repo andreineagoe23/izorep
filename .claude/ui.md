@@ -1362,3 +1362,14 @@ folosesc când e disponibil: serverul (`src/server/model.ts`) expune
 `npm start` și cheia în `.env`, pipeline-ul e complet; pe Pages ruta lipsește
 și ecranele cad curat pe stratul determinist, respectiv pe scris de mână.
 Cheia stă în procesul serverului și nu ajunge în pagină.
+
+## Măsurători: paginile și „Pe fiecare loc” (22 decembrie 2026)
+
+- Titlul paginii e „Pagina 3” (sau „Pagina fără număr”), din cifra încercuită; lângă el lista „Nr. pagină” (`data-sc="numar"`),
+  care o mută în ordine pe loc. Sub titlu (`[data-locuri]`): „Parter (continuat de pe pagina 2) · Etaj 1, izolația luată
+  de la Parter”. Paginile se desenează în ordinea numerelor.
+- Pe rând, motivul „Izolația luată de la X.” când straturile vin din antetul locului.
+- Înaintea lui „Pune în situație” / „Trimite la ofertă”, cardul „Pe fiecare loc” (`cardRezumat` în
+  `web/santier-vizual.ts`, `#sant-rezumat`): pe loc titlul cu paginile și suma, apoi tabelul Izolație · Diametru · Piesă ·
+  Cantitate · Valoare; jos totalul („din oferta șantierului” sau „după listele de prețuri”), lucrarea în plus separat.
+  La comanda de material fără valoare. Verificat la 390 px: fără derulare laterală.
