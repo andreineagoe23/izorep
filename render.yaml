@@ -36,8 +36,7 @@ services:
       - key: OPENAI_API_KEY
         sync: false
       # Fisierele, in Cloudflare R2, jurisdictia UE (docs/plan-r2.md). Fara
-      # ele serverul nu porneste (optiuniDinMediu). Cheia are drept doar pe
-      # depozitul izorep-fisiere.
+      # ele serverul nu porneste (optiuniDinMediu).
       - key: R2_ENDPOINT
         sync: false
       - key: R2_BUCKET
@@ -49,6 +48,35 @@ services:
       # Contul OpenAI are 30.000 de tokeni pe minut pe gpt-4.1.
       - key: IZOREP_CONCURENTA
         value: "1"
+
+  # Copia saptamanala a fisierelor (docs/productie.md, „Backup”): duminica la
+  # 01:00 UTC (03:00 la Bucuresti iarna), tot din izorep-fisiere in
+  # izorep-fisiere-copie, doar ce lipseste, fara sa stearga ceva din copie; apoi
+  # potrivirea cu baza (iese cu 1, deci rularea pica si Render trimite email,
+  # daca un rand n-are fisierul). Baza pe adresa interna: fara IP in lista ei.
+  # Cron-ul nu are plan gratuit: minutele rulate, minimum 1 $ pe luna.
+  - type: cron
+    name: izorep-copie-fisiere
+    runtime: node
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass
+    schedule: "0 1 * * 0"
+    buildCommand: npm ci
+    startCommand: npm run fisiere-r2 -- --copie-in izorep-fisiere-copie && npm run fisiere-r2 -- --orfani
+    envVars:
+      - key: DATABASE_URL_PROPRIETAR
+        fromDatabase:
+          name: izorep-db
+          property: connectionString
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_BUCKET
+        value: izorep-fisiere
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
 
 databases:
   - name: izorep-db

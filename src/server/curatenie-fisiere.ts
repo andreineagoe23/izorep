@@ -114,6 +114,28 @@ export async function copiazaDepozitul(
   return r;
 }
 
+/**
+ * Tot depozitul în alt depozit (copia săptămânală de pe Render, `docs/productie.md`): ce lipsește din țintă, sau e
+ * acolo cu altă mărime, se aduce; **din țintă nu se șterge niciodată nimic**. Fiindcă obiectele nu se rescriu, ținta
+ * strânge tot ce a trecut vreodată prin depozit, și ce s-a șters între timp din aplicație. Tipul nu contează, ca la
+ * restaurare: serverul trimite tipul ținut pe rând.
+ */
+export async function copiazaInDepozit(
+  sursa: DepozitFisiere, tinta: DepozitFisiere, laObiect: (o: ObiectDepozit, adus: boolean) => void = () => undefined,
+): Promise<{ aduse: number; erau: number; octeti: number }> {
+  if (sursa.unde === tinta.unde) throw new Error(`Copia s-ar face în același depozit (${sursa.unde}).`);
+  const are = new Map((await tinta.lista()).map((o) => [o.cheie, o.marime]));
+  const r = { aduse: 0, erau: 0, octeti: 0 };
+  for (const o of await sursa.lista()) {
+    if (o.cheie.startsWith("_proba/")) continue;
+    if (are.get(o.cheie) === o.marime) { r.erau++; laObiect(o, false); continue; }
+    const octeti = await sursa.ia(o.cheie);
+    await tinta.pune(o.cheie, octeti, "application/octet-stream");
+    r.aduse++; r.octeti += octeti.length; laObiect(o, true);
+  }
+  return r;
+}
+
 async function* fisiereDin(dosar: string): AsyncGenerator<string> {
   for (const e of await readdir(dosar, { withFileTypes: true })) {
     const p = join(dosar, e.name);

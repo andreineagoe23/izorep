@@ -17,7 +17,7 @@ import {
 } from "../src/server/depozit-fisiere.js";
 import { NU_SE_ADUCE, NU_SE_SALVEAZA } from "../src/server/fisiere.js";
 import { mutaFisierele } from "../src/server/muta-fisiere.js";
-import { copiazaDepozitul, potrivire, restaureazaDepozitul, stergeOrfanii } from "../src/server/curatenie-fisiere.js";
+import { copiazaDepozitul, copiazaInDepozit, potrivire, restaureazaDepozitul, stergeOrfanii } from "../src/server/curatenie-fisiere.js";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -313,6 +313,29 @@ describe("copia depozitului pe disc (`--copie`, `--restaureaza`)", () => {
       await rau.pune("t1/../../iesit", Buffer.from("x"), "text/plain");
       await expect(copiazaDepozitul(rau, dosar)).rejects.toThrow(/nu se poate scrie pe disc/);
     } finally { await rm(dosar, { recursive: true, force: true }); }
+  });
+});
+
+describe("copia în alt depozit (`--copie-in`, jobul săptămânal)", () => {
+  it("aduce doar ce lipsește, nu șterge nimic din copie, sare proba de la pornire; în același depozit, refuz", async () => {
+    const sursa = depozitInMemorie("sursa");
+    const copie = depozitInMemorie("copie");
+    await sursa.pune("t1/cerere/c1/s1", Buffer.from("cererea"), "application/vnd.ms-excel");
+    await sursa.pune("t1/fisier/f1/s1", Buffer.from("pdf"), "application/pdf");
+    await sursa.pune("_proba/x", Buffer.from("izorep"), "text/plain");
+    expect(await copiazaInDepozit(sursa, copie)).toEqual({ aduse: 2, erau: 0, octeti: 10 });
+    expect([...copie.obiecte.keys()].sort()).toEqual(["t1/cerere/c1/s1", "t1/fisier/f1/s1"]);
+
+    // Ștearsă din aplicație: rămâne în copie. Una nouă: doar ea se aduce. Una stricată în copie: adusă iar.
+    await sursa.sterge(["t1/fisier/f1/s1"]);
+    await sursa.pune("t1/masuratoare/m1/s1", Buffer.from([1, 2]), "image/png");
+    copie.obiecte.set("t1/cerere/c1/s1", { octeti: Buffer.from("c"), tip: "x", cand: new Date() });
+    expect(await copiazaInDepozit(sursa, copie)).toEqual({ aduse: 2, erau: 0, octeti: 9 });
+    expect(copie.obiecte.has("t1/fisier/f1/s1")).toBe(true);
+    expect(copie.obiecte.get("t1/cerere/c1/s1")!.octeti.toString()).toBe("cererea");
+    expect(await copiazaInDepozit(sursa, copie)).toEqual({ aduse: 0, erau: 2, octeti: 0 });
+
+    await expect(copiazaInDepozit(sursa, sursa)).rejects.toThrow(/același depozit/);
   });
 });
 

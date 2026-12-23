@@ -69,10 +69,10 @@ export interface DepozitInMemorie extends DepozitFisiere {
   cazut: boolean;
 }
 
-export function depozitInMemorie(): DepozitInMemorie {
+export function depozitInMemorie(unde = "în memorie"): DepozitInMemorie {
   const obiecte = new Map<string, { octeti: Buffer; tip: string; cand: Date }>();
   const d: DepozitInMemorie = {
-    unde: "în memorie",
+    unde,
     obiecte,
     cazut: false,
     async pune(cheie, octeti, tip) {

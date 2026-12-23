@@ -7,24 +7,26 @@
  *   npm run fisiere-r2 -- --sterge-orfani     șterge obiectele fără rând mai vechi de o zi
  *   npm run fisiere-r2 -- --copie <dosar>     tot depozitul pe disc (doar ce lipsește de acolo)
  *   npm run fisiere-r2 -- --restaureaza <dosar>   pune în depozit ce lipsește, din copie
+ *   npm run fisiere-r2 -- --copie-in <depozit>    tot depozitul în alt depozit, cu aceeași cheie (doar ce lipsește;
+ *                                                 din copie nu se șterge nimic). Jobul săptămânal de pe Render.
  *
  * Ca proprietar (`DATABASE_URL_PROPRIETAR`), cu depozitul din aceleași variabile
  * ca serverul (`R2_*`; fără ele, SeaweedFS local). Pe Render, ca `npm run dosare`:
  * de pe laptop, cu IP-ul pus temporar în lista bazei și scos după, cu cheia R2 a
- * depozitului de producție doar în mediul comenzii. `--copie` și `--restaureaza`
- * nu folosesc baza.
+ * depozitului de producție doar în mediul comenzii. `--copie`, `--restaureaza` și
+ * `--copie-in` nu folosesc baza.
  */
 import { conecteaza, URL_PROPRIETAR } from "../src/db/client.js";
 import { tenant } from "../src/db/schema.js";
-import { copiazaDepozitul, potrivire, restaureazaDepozitul, stergeOrfanii } from "../src/server/curatenie-fisiere.js";
-import { deschideDepozitul } from "../src/server/depozit-fisiere.js";
+import { copiazaDepozitul, copiazaInDepozit, potrivire, restaureazaDepozitul, stergeOrfanii } from "../src/server/curatenie-fisiere.js";
+import { deschideDepozitul, depozitS3, optiuniDinMediu } from "../src/server/depozit-fisiere.js";
 import { mutaFisierele } from "../src/server/muta-fisiere.js";
 
-const FOLOSIRE = "Folosire: npm run fisiere-r2 [-- --scrie | --orfani | --sterge-orfani | --copie <dosar> | --restaureaza <dosar>]";
-const COMENZI = ["--scrie", "--orfani", "--sterge-orfani", "--copie", "--restaureaza"];
+const FOLOSIRE = "Folosire: npm run fisiere-r2 [-- --scrie | --orfani | --sterge-orfani | --copie <dosar> | --restaureaza <dosar> | --copie-in <depozit>]";
+const COMENZI = ["--scrie", "--orfani", "--sterge-orfani", "--copie", "--restaureaza", "--copie-in"];
 const arg = process.argv.slice(2);
 const [comanda, dosar] = arg;
-const cuDosar = comanda === "--copie" || comanda === "--restaureaza";
+const cuDosar = comanda === "--copie" || comanda === "--restaureaza" || comanda === "--copie-in";
 if ((comanda && !COMENZI.includes(comanda)) || arg.length > (cuDosar ? 2 : 1) || (cuDosar && !dosar)) {
   console.error(`Nu înțeleg „${arg.join(" ")}”. ${FOLOSIRE}`);
   process.exit(1);
@@ -38,7 +40,15 @@ try {
   if (avertisment && scrie) throw new Error(avertisment);
   console.log(`Depozitul: ${depozit.unde}${avertisment ? ` (${avertisment})` : ""}`);
 
-  if (comanda === "--copie") {
+  if (comanda === "--copie-in") {
+    // Același cont, aceeași cheie, alt depozit (`izorep-fisiere-copie`).
+    const o = optiuniDinMediu();
+    const tinta = depozitS3({ ...o, bucket: dosar! });
+    if (o.local) await tinta.asiguraLocul();
+    const inceput = Date.now();
+    const r = await copiazaInDepozit(depozit, tinta);
+    console.log(`Copia în ${tinta.unde}: ${r.aduse} aduse (${mb(r.octeti)}), ${r.erau} erau deja, în ${Math.round((Date.now() - inceput) / 1000)} s.`);
+  } else if (comanda === "--copie") {
     const r = await copiazaDepozitul(depozit, dosar!, (_, adus) => { if (adus) process.stdout.write("."); });
     console.log(`\nCopia în ${dosar}: ${r.aduse} aduse (${mb(r.octeti)}), ${r.erau} erau deja.`);
   } else if (comanda === "--restaureaza") {
