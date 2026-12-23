@@ -22,6 +22,16 @@ export function marimeText(octeti: number): string {
   return `${nr(octeti / 1_000_000, 1)} MB`;
 }
 
+/**
+ * Propoziția din Setări › Contul meu. Fișierele (cererile, pozele, PDF-urile) stau în afara bazei din
+ * 23 decembrie 2026 (`docs/plan-r2.md`): totalul le adună pe amândouă, fără să spună unde stau.
+ */
+export function textMarime(m: { total: number; separat?: number; dosare: number }): string {
+  if (!m.separat) return `Toate datele aplicației: ${marimeText(m.total)}, din care fișierele din dosare: ${marimeText(m.dosare)}.`;
+  return `Toate datele aplicației: ${marimeText(m.total)}. Din ele, fișierele puse (Excel, poze, PDF): ${marimeText(m.separat)}, `
+    + `din care în dosare: ${marimeText(m.dosare)}.`;
+}
+
 const lucrariText = (n: number): string => (n === 1 ? "o lucrare" : cate(n, "lucrări"));
 const fisiereText = (n: number): string => (n === 0 ? "niciun fișier" : n === 1 ? "un fișier" : cate(n, "fișiere"));
 

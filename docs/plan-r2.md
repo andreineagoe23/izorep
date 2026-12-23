@@ -127,6 +127,20 @@ adresa nu e cea obișnuită. `R2_BUCKET` e scris în `render.yaml` (`izorep-fisi
   numele original. Setări › Contul meu (`/api/marime`) arată mărimea din bază ca acum, plus cât e pe R2.
 - Mesajele noi (fișierul nu se poate aduce) în cuvintele obișnuite; nimic despre „R2” sau „depozit” pe ecran.
 
+**Făcut (23 decembrie 2026, `r2-faze-3-4`):**
+
+- `micsoreazaPoza` (`web/imagine.ts`), chemată de `adaugaFisiere` înaintea lui `problemaFisier`: JPEG, PNG și WebP peste
+  2048 px pe latura lungă se desenează la 2048 (`laturiMicsorate`), în **același fel de fisier și cu același nume**
+  (JPEG / WebP la 0,85). Rămân neschimbate: PDF, Excel, HEIC, GIF, poza care încape, cea care nu se deschide și cea care
+  ar ieși mai mare (sau un browser care nu scrie WebP). Limita de 15 MB se judecă după micșorare.
+- `/api/marime` dă și `baza` și `separat` (suma `marime` pe rândurile cu `cheie` din cele patru tabele, cu `tenant_id`);
+  `total` = baza + separat. Contul meu: „Toate datele aplicației: X. Din ele, fișierele puse (Excel, poze, PDF): Y, din
+  care în dosare: Z.” (`textMarime`). Mesajele de fișier lipsă (`NU_SE_ADUCE`) erau deja în cuvinte obișnuite din Faza 1.
+- Verificat: `tests/micsorare-poze.test.ts` (laturi, ce nu se atinge, propoziția), `/api/marime` în
+  `dosare-server.test.ts`; în Chromium (fără server, funcția din pagină): 4032×3024 JPEG 1,05 MB → 2048×1536, 235 kB;
+  PNG 3024×4032 → 1536×2048; WebP 4000×2000 → 2048×1024; numele și tipul aceleași; poza de 1200 px, PDF-ul și un JPEG
+  stricat, același fișier.
+
 ## Faza 4: backup-ul și curățenia (~½ zi)
 
 - **Baza**: ca azi (exportul Render, restaurat o dată, pașii în `docs/productie.md`). Fără fișiere în ea, exportul rămâne mic.
@@ -135,6 +149,31 @@ adresa nu e cea obișnuită. `R2_BUCKET` e scris în `render.yaml` (`izorep-fisi
   zile (de verificat la creare). Pașii în `docs/productie.md`, „Backup”, cu restaurarea încercată o dată.
 - **Curățenia**: `npm run fisiere-r2 -- --orfani` listează obiectele fără rând mai vechi de o zi; `--sterge-orfani`
   le șterge. Lunar, odată cu backup-ul.
+
+**Făcut (23 decembrie 2026, `r2-faze-3-4`):**
+
+- `lista(prefix)` pe depozit (ListObjectsV2, câte 1000, cu entitățile XML decodate; în memorie la fel).
+- `src/server/curatenie-fisiere.ts` + `npm run fisiere-r2 -- --orfani | --sterge-orfani | --copie <dosar> |
+  --restaureaza <dosar>`:
+  - `--orfani`: câte obiecte are depozitul, câte chei cere baza, orfanii mai vechi de o zi (cei mai noi pot fi ai unei
+    tranzacții care încă rulează: doar numărați), și **rândurile fără obiect** (atunci ieșirea e 1).
+  - `--sterge-orfani` refuză și nu șterge nimic când un rând n-are obiectul, sau când baza nu cere nicio cheie lângă un
+    depozit plin: semnul că s-a ales perechea greșită (baza de pe Render cu depozitul de dev), unde totul ar părea orfan.
+  - `--copie`: tot depozitul pe disc, cheia ca drum; ce e acolo cu aceeași mărime nu se mai aduce (obiectele nu se
+    rescriu niciodată). O cheie cu `..` sau `\` e refuz. Nu folosește baza (deci nici IP-ul în lista ei).
+  - `--restaureaza`: pune în depozit ce lipsește din copie; ce e acolo nu se atinge. Tipul nu contează: serverul trimite
+    tipul ținut pe rând.
+- **Fără `rclone`**: aceeași copie, din aceeași cheie ca serverul, fără încă o unealtă de instalat la firmă.
+- **Fără regulă de păstrare (Bucket Lock) pe R2**, hotărât de noi: ar opri exact ștergerile pe care le vrem
+  (lucrarea ștearsă de om, orfanii), iar un obiect șters greșit se ia din copia lunară. Se poate pune mai târziu, cu
+  câteva zile, dacă firma vrea și asta.
+- Verificat: 6 teste noi (`tests/fisiere-r2.test.ts`: potrivirea după scrierile serverului, orfanul nou lăsat și cel
+  vechi șters, cele două refuzuri, copia / a doua copie / fișierul stricat adus iar / restaurarea / cheia care iese din
+  dosar, `lista` pe SeaweedFS). Pe `izorep_r2` + SeaweedFS: `--orfani` 39 / 39, `--copie` 39 (4,2 MB), a doua 0;
+  un obiect șters din SeaweedFS → „RÂNDURI FĂRĂ OBIECT: 1”, `--restaureaza` l-a pus la loc, aceeași amprentă. Pe
+  `izorep-fisiere-dev` (R2 adevărat): `lista` cu două obiecte de probă (unul cu spațiu și „&” în cheie), șterse după;
+  `--sterge-orfani` cu baza locală a refuzat (39 de rânduri fără obiect), nimic șters.
+- Nefăcut: `--orfani` și `--copie` pe `izorep-fisiere` (producția); de făcut odată cu primul backup lunar.
 
 ## Faza 5: verificarea și unirea (~½ zi)
 

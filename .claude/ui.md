@@ -58,6 +58,9 @@ Ecran nou: creezi fișierul în `web/ecrane/`, îl adaugi în `ECRANE` din `main
   `#/beneficiari/<id>`, `#/beneficiari/<id>/<dosar>`; `#/clienti` duce aici. Orice document oficial se descarcă prin
   `descarcaInDosar` (`web/pastrare.ts`), nu prin `descarca`; conținutul lui nu are voie să poarte ora clicului. Cererea,
   avizele, facturile și pozele sunt doar arătate. Mărimea datelor: Setări › Contul meu.
+  Pozele puse în dosar (JPEG, PNG, WebP) pleacă micșorate la 2048 px pe latura lungă, cu același nume și tip
+  (`micsoreazaPoza` în `web/imagine.ts`, din `adaugaFisiere`); restul, neschimbat. Contul meu: `textMarime`
+  (`web/beneficiari-vizual.ts`), fără să spună unde stau fișierele.
 - **Situația**: sub fiecare poziție cu cantitate stă `randSub` (`web/situatie-vizual.ts`), cu locul și avertismentele; la
   tastă se reîmprospătează doar el (`reimprospateazaSub`). Orice completare în masă nouă se pune în stiva `completari`,
   ca să aibă „Anulează”. Prețul din poze: `web/pret-rand-vizual.ts`.

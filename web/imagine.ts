@@ -17,6 +17,52 @@ export async function micsoreaza(f: File): Promise<string> {
   return c.toDataURL("image/jpeg", 0.85);
 }
 
+/**
+ * Laturile pozei micsorate la `latura` pe partea lunga, sau null daca incape deja.
+ * Raportul ramane; nicio latura sub 1 px.
+ */
+export function laturiMicsorate(latime: number, inaltime: number, latura = LATURA): { latime: number; inaltime: number } | null {
+  const mare = Math.max(latime, inaltime);
+  if (!(mare > latura)) return null;
+  const k = latura / mare;
+  return { latime: Math.max(1, Math.round(latime * k)), inaltime: Math.max(1, Math.round(inaltime * k)) };
+}
+
+/** Pozele care se micsoreaza, cu tipul in care ies. HEIC si GIF raman cum sunt (browserul nu le scrie). */
+const SE_MICSOREAZA: Record<string, { tip: string; calitate?: number }> = {
+  "image/jpeg": { tip: "image/jpeg", calitate: 0.85 },
+  "image/png": { tip: "image/png" },
+  "image/webp": { tip: "image/webp", calitate: 0.85 },
+};
+
+/**
+ * Poza pusa intr-un dosar (docs/plan-r2.md, Faza 3): o poza de 12 MP de pe telefon
+ * ajunge la 2048 px pe latura lunga, in acelasi fel de fisier si cu acelasi nume.
+ * Orice altceva (PDF, Excel, HEIC, o poza mica, una care nu se deschide, una care
+ * micsorata ar iesi mai mare) pleaca neschimbat: micsorarea doar economiseste loc,
+ * nu are voie sa opreasca punerea.
+ */
+export async function micsoreazaPoza(f: File): Promise<File> {
+  const fel = SE_MICSOREAZA[f.type];
+  if (!fel || typeof createImageBitmap !== "function" || typeof document === "undefined") return f;
+  try {
+    const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
+    const l = laturiMicsorate(bmp.width, bmp.height);
+    if (!l) { bmp.close(); return f; }
+    const c = document.createElement("canvas");
+    c.width = l.latime;
+    c.height = l.inaltime;
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, fel.tip, fel.calitate));
+    // Un browser care nu scrie WebP da PNG: atunci ramane originalul.
+    if (!blob || blob.type !== fel.tip || blob.size >= f.size) return f;
+    return new File([blob], f.name, { type: fel.tip, lastModified: f.lastModified });
+  } catch {
+    return f;
+  }
+}
+
 /** Un fisier oarecare (PDF-ul avizului) ca data URL, neschimbat. */
 export function caDataUrl(f: File): Promise<string> {
   return new Promise((ok, nu) => {

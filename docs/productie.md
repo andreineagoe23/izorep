@@ -81,3 +81,25 @@ createdb izorep_restaurat && pg_restore -d izorep_restaurat --no-owner --no-priv
 #    sortarea după `md5(rând)`, nu după text: colația diferă între Render și local
 # 5. copia locală ștearsă (are datele firmei)
 ```
+
+### Fișierele (din 23 decembrie 2026)
+
+Cererile în Excel, pozele din carnet, avizele, facturile și fișierele din dosare nu mai sunt în bază, ci în Cloudflare
+R2 (`izorep-fisiere`, în UE; `docs/plan-r2.md`), deci exportul de mai sus nu le mai are. Pe rând rămâne cheia lor.
+O dată pe lună, de pe laptop, cu cheia R2 de producție **doar în mediul comenzii** (din pagina contului Cloudflare,
+sau din variabilele serviciului de pe Render):
+
+```bash
+# 1. copia: tot ce e în R2, pe disc; a doua oară aduce doar ce e nou. Nu atinge baza.
+R2_ENDPOINT=… R2_BUCKET=izorep-fisiere R2_ACCESS_KEY_ID=… R2_SECRET_ACCESS_KEY=… \
+  npm run fisiere-r2 -- --copie <dosar pe discul de backup>
+# 2. potrivirea cu baza (IP-ul pus în lista bazei și scos după, ca la `npm run dosare`):
+DATABASE_URL_PROPRIETAR=<adresa externă>?sslmode=require R2_…=… npm run fisiere-r2 -- --orfani
+#    „Rânduri fără obiect” ≠ 0: un fișier pierdut. Se ia din copie: `--restaureaza <dosar>`.
+#    Orfanii (obiecte fără rând, mai vechi de o zi): `--sterge-orfani`, care refuză singur dacă perechea e greșită.
+```
+
+Restaurarea încercată pe 23 decembrie 2026, local (SeaweedFS + `izorep_r2`): un obiect șters, „RÂNDURI FĂRĂ OBIECT: 1”,
+`--restaureaza` l-a pus la loc cu aceeași amprentă, `--orfani` din nou 39 / 39. Pe R2 nu e regulă de păstrare
+(Bucket Lock): ar opri ștergerea lucrărilor și a orfanilor; copia lunară ține locul ei. Copia are datele firmei: stă
+pe un disc al nostru sau al firmei, nu în repo.

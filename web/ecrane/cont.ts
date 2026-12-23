@@ -6,7 +6,7 @@
  */
 import { esc, type Ecran } from "./tip.js";
 import { eu, iesi, marimeDate, modDate, schimbaParola } from "../date.js";
-import { marimeText } from "../beneficiari-vizual.js";
+import { textMarime } from "../beneficiari-vizual.js";
 import { campParola, legaArataParola } from "../parola-vizual.js";
 
 export const ecran: Ecran = {
@@ -43,8 +43,7 @@ export const ecran: Ecran = {
     void marimeDate().then((m) => {
       const el = root.querySelector<HTMLElement>("#cat-ocupa");
       if (!el || !m) return;
-      el.innerHTML = `<h2>Cât loc ocupă datele</h2><p class="hint" style="margin:0">Toate datele aplicației: ${marimeText(m.total)}, din care
-        fișierele din dosare: ${marimeText(m.dosare)}.</p>`;
+      el.innerHTML = `<h2>Cât loc ocupă datele</h2><p class="hint" style="margin:0">${textMarime(m)}</p>`;
       el.hidden = false;
     });
     const f = root.querySelector<HTMLFormElement>("#form-cont")!;

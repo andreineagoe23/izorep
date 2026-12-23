@@ -1,7 +1,15 @@
 # Stare curentă
 
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
-> Ultima actualizare: 22 decembrie 2026.
+> Ultima actualizare: 23 decembrie 2026.
+
+## 23 decembrie 2026: fișierele pe R2, Fazele 3–4, pe `r2-faze-3-4`
+
+`docs/plan-r2.md`, Fazele 3 și 4, „Făcut”: pozele din dosare micșorate în browser la 2048 px; Contul meu cu fișierele
+ținute în afara bazei; `npm run fisiere-r2 -- --orfani | --sterge-orfani | --copie | --restaureaza`, pașii lunari în
+`docs/productie.md`. 1209 teste. Hotărât de noi: fără Bucket Lock pe R2 (ar opri ștergerea lucrărilor și a orfanilor;
+copia lunară ține locul); copia cu comanda noastră, nu cu `rclone` (nimic de instalat în plus). Neunită pe `main`.
+Urmează Faza 5 (după o săptămână fără probleme, coloanele `bytea` scoase).
 
 ## 22 decembrie 2026 (noaptea): fișierele pe R2, Fazele 1–2, pe `main` și pe Render
 
@@ -720,7 +728,7 @@ schimba din interfață.
 ## Comenzi
 
 ```bash
-npm test                                       # 1197 de teste (cu IZOREP_DB pe o bază de probă)
+npm test                                       # 1209 teste (cu IZOREP_DB pe o bază de probă)
 npm run typecheck
 npm run dev                                    # UI local, /izorep/
 npm run import -- ../attachments/clienti/cerere-de-oferta-spital.xlsx   # pipeline complet
@@ -734,4 +742,5 @@ python scripts/extract_price_lists.py ../attachments   # regenerează prețurile
 python scripts/extract_conversii.py ../attachments     # regenerează seriile de țevi
 npm run db:up && npm run db:migrate && npm run db:seed  # baza locală
 npm start                                      # baza, serverul (8787, doar local) și vite, împreună
+npm run fisiere-r2 -- --orfani | --copie <dosar>   # fișierele din depozit: potrivirea cu baza, copia lunară
 ```

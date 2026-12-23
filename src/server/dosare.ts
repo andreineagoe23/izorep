@@ -465,11 +465,19 @@ export function ruteDosare(inTenant: InTenant, fisiere: DepozitFisiere): Hono {
     });
   });
 
-  // Fișierele stau în bază: cât ocupă se vede în Setări, ca să știm din timp când trebuie mutate.
-  app.get("/marime", async (c) => c.json(await inTenant(c, async (tx) => {
+  // Cât ocupă datele, în Setări: baza, plus fișierele ținute în afara ei (depozitul, 0025), cu mărimea de pe rând.
+  // `tenant_id` explicit, ca la mutare: RLS îl pune oricum, dar suma rămâne a firmei și pe o conexiune care l-ar ocoli.
+  app.get("/marime", async (c) => c.json(await inTenant(c, async (tx, ctx) => {
+    const t = ctx.tenantId;
     const [b] = await tx.execute(sql`select pg_database_size(current_database())::text as total`) as unknown as { total: string }[];
     const [f] = await tx.select({ dosare: sql<string>`coalesce(sum(${fisier.marime}), 0)::text`, fisiere: sql<string>`count(*)::text` }).from(fisier);
-    return { total: Number(b!.total), dosare: Number(f!.dosare), fisiere: Number(f!.fisiere) };
+    const [d] = await tx.execute(sql`select coalesce(sum(m), 0)::text as separat from (
+      select marime::bigint as m from cerere where tenant_id = ${t} and cheie is not null
+      union all select marime from fisier where tenant_id = ${t} and cheie is not null
+      union all select marime from document_furnizor where tenant_id = ${t} and cheie is not null
+      union all select marime from masuratoare where tenant_id = ${t} and cheie is not null) x`) as unknown as { separat: string }[];
+    const baza = Number(b!.total), separat = Number(d!.separat);
+    return { total: baza + separat, baza, separat, dosare: Number(f!.dosare), fisiere: Number(f!.fisiere) };
   })));
 
   return app;

@@ -462,6 +462,11 @@ amprenta greșită, 400.
   patru tabele care uită `deSters` lasă obiecte orfane (le strânge curățenia, Faza 4).
 - `npm run fisiere-r2 [-- --scrie]` (`muta-fisiere.ts`): rândurile vechi cu `bytea` mutate în depozit, verificate pe
   sha256. Orice SQL rulat ca proprietar cere `tenant_id` explicit: local proprietarul e superuser și ocolește RLS.
+- Curățenia și copia (Faza 4, `curatenie-fisiere.ts`): `--orfani` (obiectele fără rând mai vechi de o zi, rândurile fără
+  obiect), `--sterge-orfani` (refuză când un rând n-are obiect sau baza e goală lângă un depozit plin: perechea greșită),
+  `--copie <dosar>` / `--restaureaza <dosar>` (doar ce lipsește; fără bază). `DepozitFisiere.lista(prefix)` le servește.
+  Fără Bucket Lock pe R2: ar opri ștergerile voite. Pașii lunari: `docs/productie.md`, „Fișierele”.
+- `/api/marime`: `baza` (`pg_database_size`), `separat` (suma `marime` pe rândurile cu `cheie`), `total` = suma lor.
 
 ## Faza 9 din planul v2, anularea (22 decembrie 2026)
 

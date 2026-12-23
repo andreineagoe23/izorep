@@ -17,6 +17,10 @@ import {
 } from "../src/server/depozit-fisiere.js";
 import { NU_SE_ADUCE, NU_SE_SALVEAZA } from "../src/server/fisiere.js";
 import { mutaFisierele } from "../src/server/muta-fisiere.js";
+import { copiazaDepozitul, potrivire, restaureazaDepozitul, stergeOrfanii } from "../src/server/curatenie-fisiere.js";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 describe("cheia și variabilele depozitului", () => {
   it("cheia e firma, tabelul, id-ul și scrierea; id-ul cu alte caractere intră prin amprentă", () => {
@@ -143,14 +147,17 @@ describe("baza ține de rând: o singură sursă, schimbat doar ca mutare", () =
     await inTenant((tx) => tx.execute(sql`insert into masuratoare (tenant_id, id, scop, poza, marime, tip_poza, randuri)
       values (${tenantId}, '00000000-0000-4000-8000-000000000001', 'oferta', ${Buffer.from("p")}, 1, 'image/png', '[]')`));
     const id = "00000000-0000-4000-8000-000000000001";
+    // O cheie ca a serverului, cu obiectul pus: curățenia de mai jos vede baza și depozitul potrivite.
+    const kPoza = cheieFisier(tenantId, "masuratoare", id, "s1");
+    await fisiere.pune(kPoza, Buffer.from("p"), "image/png");
     const muta = (cu: boolean, extra = sql``) => inTenant(async (tx) => {
       if (cu) await tx.execute(sql`select set_config('app.muta_fisier', ${tenantId}, true)`);
-      await tx.execute(sql`update masuratoare set poza = null, cheie = 'k-poza' ${extra} where id = ${id}`);
+      await tx.execute(sql`update masuratoare set poza = null, cheie = ${kPoza} ${extra} where id = ${id}`);
     });
     await expect(muta(false)).rejects.toThrow();
     await expect(muta(true, sql`, scop = 'situatie'`)).rejects.toThrow();
     await muta(true);
-    expect(await rand(sql`select poza, cheie, scop from masuratoare where id = ${id}`)).toEqual({ poza: null, cheie: "k-poza", scop: "oferta" });
+    expect(await rand(sql`select poza, cheie, scop from masuratoare where id = ${id}`)).toEqual({ poza: null, cheie: kPoza, scop: "oferta" });
     // Odată mutată, nici cu setarea nu se mai schimbă.
     await expect(inTenant(async (tx) => {
       await tx.execute(sql`select set_config('app.muta_fisier', ${tenantId}, true)`);
@@ -228,6 +235,87 @@ describe("mutarea rândurilor vechi în depozit (`npm run fisiere-r2`)", () => {
   });
 });
 
+describe("curățenia: obiectele fără rând (`--orfani`, `--sterge-orfani`)", () => {
+  const ZI = 24 * 60 * 60 * 1000;
+  const peste = (zile: number) => new Date(Date.now() + zile * ZI);
+
+  daca()("după ce a scris serverul, baza și depozitul se potrivesc: nimic orfan, nimic lipsă", async () => {
+    const p = await potrivire(prop.db, fisiere, { doar: tenantId });
+    expect(p.chei).toBeGreaterThan(0);
+    expect(p.obiecte).toBe(p.chei);
+    expect(p).toMatchObject({ orfani: [], preaNoi: 0, lipsa: [] });
+  });
+
+  daca()("un obiect fără rând: lăsat cât e nou, șters după o zi; rândurile rămân cu obiectele lor", async () => {
+    const orfan = `${tenantId}/cerere/c-picata/s1`;
+    await fisiere.pune(orfan, Buffer.from("tranzactie picata"), "application/octet-stream");
+    const nou = await potrivire(prop.db, fisiere, { doar: tenantId });
+    expect(nou).toMatchObject({ orfani: [], preaNoi: 1, lipsa: [] });
+
+    const sters = await stergeOrfanii(prop.db, fisiere, { doar: tenantId, acum: peste(2) });
+    expect(sters.sterse).toBe(1);
+    expect(sters.orfani.map((o) => o.cheie)).toEqual([orfan]);
+    expect(fisiere.obiecte.has(orfan)).toBe(false);
+    expect(await potrivire(prop.db, fisiere, { doar: tenantId })).toMatchObject({ orfani: [], lipsa: [] });
+  });
+
+  daca()("perechea greșită (un rând fără obiect, sau baza goală lângă un depozit plin): nu se șterge nimic", async () => {
+    const cheie = (await rand(sql`select cheie from cerere where id = 'c-oferta'`))!["cheie"] as string;
+    const obiect = fisiere.obiecte.get(cheie)!;
+    const orfan = `${tenantId}/fisier/f-picat/s1`;
+    await fisiere.pune(orfan, Buffer.from("x"), "application/octet-stream");
+    fisiere.obiecte.delete(cheie);
+    try {
+      const p = await potrivire(prop.db, fisiere, { doar: tenantId, acum: peste(2) });
+      expect(p.lipsa).toEqual([cheie]);
+      await expect(stergeOrfanii(prop.db, fisiere, { doar: tenantId, acum: peste(2) })).rejects.toThrow(/perechea bună/);
+      expect(fisiere.obiecte.has(orfan)).toBe(true);
+    } finally { fisiere.obiecte.set(cheie, obiect); }
+
+    // Altă firmă, fără niciun fișier în bază, cu depozitul nostru „al ei”: totul ar părea orfan.
+    const strain = depozitInMemorie();
+    await strain.pune(`${tenantId}/cerere/c-oferta/s9`, Buffer.from("y"), "application/octet-stream");
+    const [gol] = await prop.db.insert(tenant).values({ denumire: `R2-gol-${Date.now()}` }).returning();
+    try {
+      const fals = depozitInMemorie();
+      for (const [c, o] of strain.obiecte) fals.obiecte.set(c.replace(tenantId, gol!.id), { ...o, cand: new Date(0) });
+      await expect(stergeOrfanii(prop.db, fals, { doar: gol!.id })).rejects.toThrow(/niciun obiect/);
+      expect(fals.obiecte.size).toBe(1);
+    } finally { await purjeazaTenant(prop.db, gol!.id); }
+    await fisiere.sterge([orfan]);
+  });
+});
+
+describe("copia depozitului pe disc (`--copie`, `--restaureaza`)", () => {
+  it("copiază tot, a doua oară doar ce lipsește; restaurează doar ce nu e; cheia care iese din dosar e refuz", async () => {
+    const dosar = await mkdtemp(join(tmpdir(), "izorep-copie-"));
+    try {
+      const sursa = depozitInMemorie();
+      await sursa.pune("t1/cerere/c1/s1", Buffer.from("cererea"), "application/vnd.ms-excel");
+      await sursa.pune("t1/masuratoare/m1/s1", Buffer.from([0, 1, 2, 255]), "image/png");
+      expect(await copiazaDepozitul(sursa, dosar)).toEqual({ aduse: 2, erau: 0, octeti: 11 });
+      expect(await readFile(join(dosar, "t1", "cerere", "c1", "s1"), "utf8")).toBe("cererea");
+
+      await sursa.pune("t2/fisier/f1/s1", Buffer.from("nou"), "application/pdf");
+      expect(await copiazaDepozitul(sursa, dosar)).toEqual({ aduse: 1, erau: 2, octeti: 3 });
+      // Un fișier stricat pe disc (altă mărime) se aduce din nou.
+      await writeFile(join(dosar, "t2", "fisier", "f1", "s1"), "n");
+      expect((await copiazaDepozitul(sursa, dosar)).aduse).toBe(1);
+
+      const gol = depozitInMemorie();
+      await gol.pune("t1/cerere/c1/s1", Buffer.from("deja aici"), "application/vnd.ms-excel");
+      expect(await restaureazaDepozitul(gol, dosar)).toEqual({ puse: 2, erau: 1 });
+      expect(gol.obiecte.get("t1/cerere/c1/s1")!.octeti.toString()).toBe("deja aici");
+      expect(gol.obiecte.get("t1/masuratoare/m1/s1")!.octeti.equals(Buffer.from([0, 1, 2, 255]))).toBe(true);
+      expect((await gol.lista()).map((o) => o.cheie)).toEqual([...sursa.obiecte.keys()].sort());
+
+      const rau = depozitInMemorie();
+      await rau.pune("t1/../../iesit", Buffer.from("x"), "text/plain");
+      await expect(copiazaDepozitul(rau, dosar)).rejects.toThrow(/nu se poate scrie pe disc/);
+    } finally { await rm(dosar, { recursive: true, force: true }); }
+  });
+});
+
 /* -------------------------------------------------- S3 pe SeaweedFS */
 
 const s3 = depozitS3({ ...S3_LOCAL, timeoutMs: 5000 });
@@ -246,6 +334,18 @@ describe("același cod S3 ca pe R2, pe SeaweedFS", () => {
     const e = await rau.pune(cheie, octeti, "text/plain").catch((x: unknown) => x);
     expect(e).toBeInstanceOf(DepozitIndisponibil);
     expect((e as DepozitIndisponibil).stare).toBe(403);
+  });
+
+  it.skipIf(!areS3)("lista dă cheile de sub prefix, cu mărimea și data", async () => {
+    const prefix = `test/lista-${Date.now()}/`;
+    await s3.pune(`${prefix}b`, Buffer.from("doi"), "text/plain");
+    await s3.pune(`${prefix}a`, Buffer.from("unu1"), "text/plain");
+    try {
+      const l = await s3.lista(prefix);
+      expect(l.map((o) => [o.cheie, o.marime])).toEqual([[`${prefix}a`, 4], [`${prefix}b`, 3]]);
+      expect(Math.abs(l[0]!.modificat.getTime() - Date.now())).toBeLessThan(10 * 60 * 1000);
+      expect(await s3.lista(`${prefix}nu-e/`)).toEqual([]);
+    } finally { await s3.sterge([`${prefix}a`, `${prefix}b`]); }
   });
 
   it("un depozit care nu răspunde e `DepozitIndisponibil`, nu o eroare oarecare", async () => {

@@ -35,6 +35,44 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 23 decembrie 2026 · Andrei (neagoeandrei23) · `r2-faze-3-4` (neunită)
+
+Calculatorul: ca în intrarea de dedesubt (Docker cu Postgres și SeaweedFS, R2 de dev în `.env`). Cerut: „lasă cheile
+așa cum sunt. Poți continua cu implementarea” (Fazele 3–4 din `docs/plan-r2.md`).
+
+### Făcut
+
+- Faza 3 („Făcut” în plan): pozele puse în dosare micșorate în browser la 2048 px, cu același nume și tip
+  (`micsoreazaPoza`); Contul meu numără și fișierele ținute în afara bazei (`/api/marime`: `baza`, `separat`).
+- Faza 4 („Făcut” în plan): `lista` pe depozit; `npm run fisiere-r2 -- --orfani | --sterge-orfani | --copie <dosar> |
+  --restaureaza <dosar>` (`src/server/curatenie-fisiere.ts`); pașii lunari și restaurarea în `docs/productie.md`.
+  Hotărât de noi: fără Bucket Lock pe R2, fără `rclone` (motivele în plan și în `stare.md`).
+
+### Verificat
+
+- Typecheck, `build:server`, **1209 teste** (`IZOREP_DB=izorep_r2`, cu bază și SeaweedFS).
+- Micșorarea în Chromium: JPEG 4032×3024 1,05 MB → 2048×1536 235 kB, PNG și WebP la fel; poza mică, PDF-ul, JPEG-ul
+  stricat neatinse.
+- Local: `--orfani` 39 / 39, `--copie` 39 apoi 0, un obiect șters și pus la loc cu `--restaureaza` (aceeași amprentă).
+- Pe `izorep-fisiere-dev`: `lista` cu chei cu spațiu și „&”; `--sterge-orfani` cu baza locală a refuzat (perechea greșită).
+
+### Neverificat
+
+- Micșorarea prin pagina adevărată (Setări › Beneficiari, „Pune fișiere”), doar funcția în browser. Telefonul (HEIC
+  rămâne mare, neschimbat). `--orfani` / `--copie` pe producție.
+
+### Pentru cine urmează
+
+1. Andrei: unirea `r2-faze-3-4` pe `main` (publică pe Render; fără migrare).
+2. Primul backup lunar al fișierelor de pe producție (`docs/productie.md`, „Fișierele”), cu cheia de producție doar în
+   mediul comenzii, și `--orfani` pe baza de pe Render (IP pus și scos).
+3. Faza 5 din `plan-r2.md`, punctul 5: după o săptămână fără probleme, migrarea care scoate coloanele `bytea`, cu
+   exportul bazei înainte.
+
+### De hotărât de oameni
+
+- Unde stă copia lunară a fișierelor (discul firmei sau al nostru): are datele firmei.
+
 ## 22 decembrie 2026 (noaptea, și mai târziu) · Andrei (neagoeandrei23) · `r2-fisiere` → `main`
 
 Calculatorul: ca în intrarea de dedesubt. Cerut: „urcă ramura și treci la faza 2”.

@@ -236,8 +236,11 @@ describe("dosarele, pe server", () => {
   });
 
   daca()("mărimea datelor se poate citi", async () => {
-    const m = (await cere("/api/marime")).corp as { total: number; dosare: number; fisiere: number };
-    expect(m.total).toBeGreaterThan(1_000_000);
+    const m = (await cere("/api/marime")).corp as { total: number; baza: number; separat: number; dosare: number; fisiere: number };
+    expect(m.baza).toBeGreaterThan(1_000_000);
+    // Fișierele scrise de server stau în depozit: se adună la bază, cel puțin cât cele din dosare.
+    expect(m.separat).toBeGreaterThanOrEqual(m.dosare);
+    expect(m.total).toBe(m.baza + m.separat);
     expect(m.dosare).toBeGreaterThan(0);
     expect(m.fisiere).toBeGreaterThan(0);
   });

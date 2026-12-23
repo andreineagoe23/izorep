@@ -38,7 +38,11 @@ export interface DepozitFisiere {
   ia(cheie: string): Promise<Buffer>;
   /** Șterge cheile. O cheie care nu mai e nu e o eroare. */
   sterge(chei: readonly string[]): Promise<void>;
+  /** Toate obiectele de sub `prefix` (tot depozitul, fără el), pentru curățenie și copie (Faza 4). */
+  lista(prefix?: string): Promise<ObiectDepozit[]>;
 }
+
+export interface ObiectDepozit { cheie: string; marime: number; modificat: Date }
 
 /** Tabelele care țin fișiere: al doilea segment al cheii. */
 export type TabelFisier = "cerere" | "fisier" | "document_furnizor" | "masuratoare";
@@ -60,20 +64,20 @@ export function cheieFisier(tenantId: string, tabel: TabelFisier, id: string, sc
 /* ------------------------------------------------------------ în memorie */
 
 export interface DepozitInMemorie extends DepozitFisiere {
-  readonly obiecte: Map<string, { octeti: Buffer; tip: string }>;
+  readonly obiecte: Map<string, { octeti: Buffer; tip: string; cand: Date }>;
   /** Cât e `true`, orice operație aruncă `DepozitIndisponibil`, ca un R2 căzut. */
   cazut: boolean;
 }
 
 export function depozitInMemorie(): DepozitInMemorie {
-  const obiecte = new Map<string, { octeti: Buffer; tip: string }>();
+  const obiecte = new Map<string, { octeti: Buffer; tip: string; cand: Date }>();
   const d: DepozitInMemorie = {
     unde: "în memorie",
     obiecte,
     cazut: false,
     async pune(cheie, octeti, tip) {
       if (d.cazut) throw new DepozitIndisponibil("depozitul din memorie e oprit");
-      obiecte.set(cheie, { octeti: Buffer.from(octeti), tip });
+      obiecte.set(cheie, { octeti: Buffer.from(octeti), tip, cand: new Date() });
     },
     async ia(cheie) {
       if (d.cazut) throw new DepozitIndisponibil("depozitul din memorie e oprit");
@@ -84,6 +88,11 @@ export function depozitInMemorie(): DepozitInMemorie {
     async sterge(chei) {
       if (d.cazut) throw new DepozitIndisponibil("depozitul din memorie e oprit");
       for (const c of chei) obiecte.delete(c);
+    },
+    async lista(prefix = "") {
+      if (d.cazut) throw new DepozitIndisponibil("depozitul din memorie e oprit");
+      return [...obiecte].filter(([c]) => c.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([cheie, o]) => ({ cheie, marime: o.octeti.length, modificat: o.cand }));
     },
   };
   return d;
@@ -163,6 +172,24 @@ export function depozitS3(o: OptiuniS3): DepozitS3 {
         }));
       }
     },
+    async lista(prefix = "") {
+      // ListObjectsV2, câte 1000 pe pagină. Cheile noastre n-au nimic de codat (`cheieFisier`), dar un obiect pus de
+      // altcineva poate avea: XML-ul le dă cu entități.
+      const tot: ObiectDepozit[] = [];
+      let dupa: string | undefined;
+      do {
+        const q = new URLSearchParams({ "list-type": "2", "max-keys": "1000", ...(prefix ? { prefix } : {}), ...(dupa ? { "continuation-token": dupa } : {}) });
+        const r = await cere("GET", `${adresa()}?${q}`);
+        if (!r.ok) await refuzat(r, `lista ${prefix}`);
+        const xml = await r.text();
+        for (const [, bloc] of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+          const camp = (n: string): string => bloc!.match(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`))?.[1] ?? "";
+          tot.push({ cheie: faraEntitati(camp("Key")), marime: Number(camp("Size")), modificat: new Date(camp("LastModified")) });
+        }
+        dupa = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? faraEntitati(xml.match(/<NextContinuationToken>([^<]*)</)?.[1] ?? "") || undefined : undefined;
+      } while (dupa);
+      return tot;
+    },
     async asiguraLocul() {
       const r = await cere("HEAD", adresa());
       if (r.ok) return;
@@ -173,6 +200,10 @@ export function depozitS3(o: OptiuniS3): DepozitS3 {
     },
   };
 }
+
+const ENTITATI: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const faraEntitati = (t: string): string => t.replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
+  e[0] === "#" ? String.fromCodePoint(e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITATI[e.toLowerCase()]!);
 
 /* ------------------------------------------------------------- din mediu */
 

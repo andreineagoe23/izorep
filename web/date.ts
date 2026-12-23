@@ -48,6 +48,7 @@ import {
 } from "../src/stoc/inventar.js";
 import { miscariInchidere, valideazaInchidere, type RestNumarat } from "../src/lucrari/inchidere.js";
 import { FARA_DOSARE, problemaFisier, type LegaturaDocument, type RezultatPastrare, type StareDosare } from "../src/lucrari/dosare.js";
+import { micsoreazaPoza } from "./imagine.js";
 import * as dep from "./depozit-local.js";
 import * as luc from "./lucrari-local.js";
 import * as of from "./oferte-local.js";
@@ -1075,10 +1076,12 @@ export async function adaugaFisiere(
   const gresit = await inDosare(async () => {
     for (const [i, f] of fisiere.entries()) {
       pas(i + 1, f.name);
-      const problema = problemaFisier(f.name, f.size);
+      // Poza mare de pe telefon pleacă micșorată (`web/imagine.ts`), cu numele ei: 15 MB se judecă după micșorare.
+      const g = await micsoreazaPoza(f);
+      const problema = problemaFisier(g.name, g.size);
       if (problema) { r.gresite.push(problema); continue; }
       try {
-        const x = await api<{ rezultat: RezultatPastrare }>("/api/fisiere", "POST", { id: idNou(), ...unde, nume: f.name, fisier: base64(await f.arrayBuffer()) });
+        const x = await api<{ rezultat: RezultatPastrare }>("/api/fisiere", "POST", { id: idNou(), ...unde, nume: g.name, fisier: base64(await g.arrayBuffer()) });
         if (x.rezultat === "pus") r.puse++; else r.erau++;
       } catch (e) {
         r.gresite.push(`„${f.name}” nu s-a pus: ${e instanceof Error ? e.message : String(e)}`);
@@ -1117,8 +1120,8 @@ export const linkFisier = (id: string): string => `/api/fisiere/${enc(id)}`;
 export const linkCerere = (id: string): string => `/api/cereri/${enc(id)}/fisier`;
 export const linkPoza = (id: string): string => `/api/poze/${enc(id)}`;
 
-/** Cat ocupa datele, in octeti: tot si din care fisierele din dosare. */
-export async function marimeDate(): Promise<{ total: number; dosare: number; fisiere: number } | null> {
+/** Cat ocupa datele, in octeti: tot (baza + fisierele tinute separat), din care fisierele puse si cele din dosare. */
+export async function marimeDate(): Promise<{ total: number; baza: number; separat: number; dosare: number; fisiere: number } | null> {
   if (mod !== "server") return null;
   try { return await api("/api/marime"); } catch { return null; }
 }
