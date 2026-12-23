@@ -115,6 +115,9 @@ adresa nu e cea obișnuită. `R2_BUCKET` e scris în `render.yaml` (`izorep-fisi
   scris / a doua rulare goală, depozitul căzut la mutare care lasă rândul). Suita 1197, typecheck. Pe `izorep_r2` cu
   SeaweedFS: 39 de fișiere (4,2 MB) mutate, a doua rulare „nimic de mutat”, toate 37 de cereri cu amprenta din
   `cerere.sha256` egală cu a octeților din depozit.
+- **Pe Render, 23 decembrie**: după un export al bazei, 24 de fișiere (12,5 MB) mutate în `izorep-fisiere`, 24 / 24
+  egale pe sha256 cu ce era în bază, a doua rulare goală. De știut la IP: rețeaua laptopului poate ieși pe mai multe
+  adrese; cu una singură în listă, Render închide conexiunea la SSL.
 - Nefăcut: purjarea unui tenant (doar în teste) nu șterge obiectele; în depozitul din memorie nu contează, pe SeaweedFS
   rămân sub `test/` și sub tenanții de test, de strâns cu curățenia din Faza 4.
 

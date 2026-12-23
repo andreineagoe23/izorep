@@ -66,7 +66,12 @@ Calculatorul: ca în intrarea de dedesubt. Cerut: „urcă ramura și treci la f
 2. **Unită pe `main` și publicată** (`f2fc79e`, CI verde, cu SeaweedFS): pe Render 0025 a rulat, serverul scrie
    „Fișierele: https://…eu.r2.cloudflarestorage.com/izorep-fisiere”, `/api/viu` 200. Ramurile `r2-fisiere` și `plan-r2`
    șterse. Fișierele vechi sunt încă în baza de pe Render (se citesc din `bytea`).
-3. Mai departe: `npm run fisiere-r2` pe Render (IP-ul pus temporar, scos după), apoi `-- --scrie`.
+3. **Fișierele vechi mutate pe Render** (23 decembrie, cu acordul lui Andrei): export al bazei întâi (`2026-12-23T04:04Z`,
+   în lista de exporturi Render), IP-ul pus temporar (laptopul a ieșit pe două adrese: 213.233.84.191, apoi 82.76.87.30;
+   cu una singură, conexiunea se închidea la SSL), `fisiere-r2`: 24 de fișiere (3 cereri, 11 ale omului, 3 documente,
+   7 poze; 12,5 MB) mutate, a doua rulare „nimic de mutat”; 24 / 24 cu octeții din R2 pe amprenta luată înainte, coloana
+   goală. Prin aplicație: 3 cereri și 2 PDF-uri descărcate întregi. Lista de IP-uri a bazei golită după.
+
 4. Faza 3 (pozele micșorate în browser), Faza 4 (backup și curățenia orfanilor), Faza 5.
 
 ### De hotărât de oameni
