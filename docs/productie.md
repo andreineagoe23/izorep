@@ -99,6 +99,12 @@ DATABASE_URL_PROPRIETAR=<adresa externă>?sslmode=require R2_…=… npm run fis
 #    Orfanii (obiecte fără rând, mai vechi de o zi): `--sterge-orfani`, care refuză singur dacă perechea e greșită.
 ```
 
+**Primul backup, 23 decembrie 2026:** 24 de fișiere (12,5 MB) din `izorep-fisiere` în
+`~/Downloads/Radoia/backup-fisiere/` pe laptopul lui Andrei (lângă `attachments`, în afara repo-ului); a doua rulare
+n-a adus nimic. `--orfani` pe baza de pe Render: 24 de obiecte, 24 de chei, niciun orfan, nimic lipsă. Copia comparată
+cu baza: 24 / 24 (14 pe amprenta `sha256` a cererilor și a fișierelor din dosare, 10 pe mărime la documente și poze,
+care n-au amprentă pe rând). Cheia R2 luată din variabilele serviciului doar pentru comandă; lista de IP-uri golită după.
+
 Restaurarea încercată pe 23 decembrie 2026, local (SeaweedFS + `izorep_r2`): un obiect șters, „RÂNDURI FĂRĂ OBIECT: 1”,
 `--restaureaza` l-a pus la loc cu aceeași amprentă, `--orfani` din nou 39 / 39. Pe R2 nu e regulă de păstrare
 (Bucket Lock): ar opri ștergerea lucrărilor și a orfanilor; copia lunară ține locul ei. Copia are datele firmei: stă

@@ -35,6 +35,29 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 23 decembrie 2026 (după-amiaza) · Andrei (neagoeandrei23) · `main`
+
+Cerut: unirea Fazelor 3–4 (făcută: `660e167`, CI verde, live pe Render, `/api/marime` citit cu contul firmei), apoi
+„fă primul backup al fișierelor de pe producție”.
+
+### Făcut
+
+- Primul backup al fișierelor: 24 (12,5 MB) în `~/Downloads/Radoia/backup-fisiere/` pe laptopul lui Andrei; detaliile în
+  `docs/productie.md`, „Fișierele”. `--orfani` pe Render: 24 / 24, nimic orfan, nimic lipsă.
+
+### Verificat
+
+- Copia față de baza de pe Render: 24 / 24 (14 pe amprentă, 10 pe mărime). A doua copie: 0 aduse. Lista de IP-uri golită.
+
+### Pentru cine urmează
+
+1. Backup-ul lunar (următorul pe la 23 ianuarie 2027): aceeași comandă în același dosar aduce doar ce e nou.
+2. Faza 5 din `plan-r2.md`, după 30 decembrie, cu exportul bazei înainte.
+
+### De hotărât de oameni
+
+- Copia stă acum doar pe laptopul lui Andrei: de pus și pe un al doilea disc (al firmei), ca să nu fie un singur loc.
+
 ## 23 decembrie 2026 · Andrei (neagoeandrei23) · `r2-faze-3-4` (neunită)
 
 Calculatorul: ca în intrarea de dedesubt (Docker cu Postgres și SeaweedFS, R2 de dev în `.env`). Cerut: „lasă cheile
