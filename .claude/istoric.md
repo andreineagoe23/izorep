@@ -35,6 +35,35 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 23 decembrie 2026 (seara) · Andrei (neagoeandrei23) · `main`
+
+Cerut: „automatizează copia lunară pe Render, deși cred că ar trebui să fie săptămânală”.
+
+### Făcut
+
+- `npm run fisiere-r2 -- --copie-in <depozit>` (`copiazaInDepozit`; `426bbf5`) și cron job-ul `izorep-copie-fisiere`
+  pe Render (`crn-dclrrjnlk1mc73btnikg`, în `render.yaml`, făcut din API): duminica 01:00 UTC, `izorep-fisiere` →
+  `izorep-fisiere-copie` (R2, UE, depozit nou), apoi `--orfani`. Docs: `docs/productie.md`, „Backup” și „Fișierele”.
+
+### Verificat
+
+- 1210 teste, CI verde. Local: 39 aduse, a doua rulare 0; același depozit refuzat. Pe Render, rulat de mână: „24 aduse
+  (12,5 MB), 0 erau deja, în 6 s”, `--orfani` 24 / 24, „Cron job run finished successfully”.
+
+### Neverificat
+
+- Prima rulare programată (duminică, 27 decembrie, 01:00 UTC) și notificarea de eșec (n-a picat încă).
+
+### Pentru cine urmează
+
+1. Luni, 28 decembrie: logul rulării de duminică (pagina cron job-ului pe Render).
+2. Faza 5 din `plan-r2.md`, după 30 decembrie, cu exportul bazei înainte.
+
+### De hotărât de oameni
+
+- Copia de pe Render e în același cont Cloudflare; copia pe disc (laptopul lui Andrei) rămâne pentru pierderea
+  contului: de făcut din când în când, și pe un al doilea disc.
+
 ## 23 decembrie 2026 (după-amiaza) · Andrei (neagoeandrei23) · `main`
 
 Cerut: unirea Fazelor 3–4 (făcută: `660e167`, CI verde, live pe Render, `/api/marime` citit cu contul firmei), apoi

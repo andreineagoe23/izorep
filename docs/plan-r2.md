@@ -165,7 +165,7 @@ adresa nu e cea obișnuită. `R2_BUCKET` e scris în `render.yaml` (`izorep-fisi
     tipul ținut pe rând.
 - **Fără `rclone`**: aceeași copie, din aceeași cheie ca serverul, fără încă o unealtă de instalat la firmă.
 - **Fără regulă de păstrare (Bucket Lock) pe R2**, hotărât de noi: ar opri exact ștergerile pe care le vrem
-  (lucrarea ștearsă de om, orfanii), iar un obiect șters greșit se ia din copia lunară. Se poate pune mai târziu, cu
+  (lucrarea ștearsă de om, orfanii), iar un obiect șters greșit se ia din copia săptămânală (mai jos). Se poate pune mai târziu, cu
   câteva zile, dacă firma vrea și asta.
 - Verificat: 6 teste noi (`tests/fisiere-r2.test.ts`: potrivirea după scrierile serverului, orfanul nou lăsat și cel
   vechi șters, cele două refuzuri, copia / a doua copie / fișierul stricat adus iar / restaurarea / cheia care iese din
@@ -173,7 +173,13 @@ adresa nu e cea obișnuită. `R2_BUCKET` e scris în `render.yaml` (`izorep-fisi
   un obiect șters din SeaweedFS → „RÂNDURI FĂRĂ OBIECT: 1”, `--restaureaza` l-a pus la loc, aceeași amprentă. Pe
   `izorep-fisiere-dev` (R2 adevărat): `lista` cu două obiecte de probă (unul cu spațiu și „&” în cheie), șterse după;
   `--sterge-orfani` cu baza locală a refuzat (39 de rânduri fără obiect), nimic șters.
-- Nefăcut: `--orfani` și `--copie` pe `izorep-fisiere` (producția); de făcut odată cu primul backup lunar.
+- Pe producție, 23 decembrie 2026: primul backup pe disc (24 de fișiere, 12,5 MB), `--orfani` 24 / 24.
+- **Copia săptămânală, automată** (23 decembrie 2026, cerută de Andrei: „cred că ar trebui să fie săptămânală”):
+  `--copie-in <depozit>` (`copiazaInDepozit`: aduce ce lipsește sau are altă mărime, nu șterge nimic din țintă, refuză
+  același depozit) și cron job-ul `izorep-copie-fisiere` pe Render, duminica 01:00 UTC, în `izorep-fisiere-copie` (R2,
+  UE), urmat de `--orfani`. Rulat de mână: 24 aduse în 6 s, 24 / 24. Hotărât de noi: alt depozit R2, nu alt furnizor
+  (aceeași cheie, nimic nou de plătit în afară de 1 $/lună la Render); de pierderea contului Cloudflare apără copia pe
+  disc, făcută rar. Pașii: `docs/productie.md`, „Fișierele”.
 
 ## Faza 5: verificarea și unirea (~½ zi)
 

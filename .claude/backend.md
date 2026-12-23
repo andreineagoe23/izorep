@@ -465,7 +465,9 @@ amprenta greșită, 400.
 - Curățenia și copia (Faza 4, `curatenie-fisiere.ts`): `--orfani` (obiectele fără rând mai vechi de o zi, rândurile fără
   obiect), `--sterge-orfani` (refuză când un rând n-are obiect sau baza e goală lângă un depozit plin: perechea greșită),
   `--copie <dosar>` / `--restaureaza <dosar>` (doar ce lipsește; fără bază). `DepozitFisiere.lista(prefix)` le servește.
-  Fără Bucket Lock pe R2: ar opri ștergerile voite. Pașii lunari: `docs/productie.md`, „Fișierele”.
+  `--copie-in <depozit>` (`copiazaInDepozit`): în alt depozit S3, doar ce lipsește sau are altă mărime, fără să șteargă
+  din țintă; cron job-ul `izorep-copie-fisiere` de pe Render îl rulează duminica (`render.yaml`), apoi `--orfani`.
+  Fără Bucket Lock pe R2: ar opri ștergerile voite. Pașii: `docs/productie.md`, „Fișierele”.
 - `/api/marime`: `baza` (`pg_database_size`), `separat` (suma `marime` pe rândurile cu `cheie`), `total` = suma lor.
 - Cum stau împreună Render, baza și R2, ce se întâmplă când cade unul și cât de des se face fiecare backup:
   `docs/productie.md`, „Cum e făcută” și „Backup”.

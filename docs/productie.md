@@ -40,8 +40,8 @@ o factură exportată din Saga, ca să vedem formatul.
 
 - Conturile (găzduire, bază de date, domeniu) sunt **pe numele firmei**; noi
   avem acces de colaborator. Dacă ne oprim, aplicația și datele rămân ale lor.
-- **Backup**: baza are recuperare automată pe ultimele ~3 zile; exportul bazei și copia fișierelor le facem noi, lunar
-  (tabelul din „Backup”, mai jos). Restaurarea s-a încercat pentru amândouă.
+- **Backup**: baza are recuperare automată pe ultimele ~3 zile; fișierele se copiază singure, săptămânal, într-un al
+  doilea depozit; exportul bazei îl facem noi, lunar (tabelul din „Backup”, mai jos). Restaurarea s-a încercat pentru amândouă.
 - O singură instalare pentru toți, ca să nu fie nimic de întreținut la firmă.
 
 ## Cum e făcută: Render și Cloudflare R2 (23 decembrie 2026)
@@ -53,6 +53,7 @@ Aplicația are trei bucăți, fiecare la alt furnizor:
 | **Serverul** (aplicația) | Render, serviciul `izorep` (`srv-db8etiuq1p3s73ajg2bg`), Frankfurt, planul gratuit (adoarme după ~15 min fără folosire; prima pagină după aceea vine în ~1 min). Starter (7 $/lună) după cardul firmei | nimic al lui: pornește din cod la fiecare publicare |
 | **Baza de date** | Render Postgres 18 (`dpg-db8esphsrm7s73ed6klg-a`), Frankfurt, `basic-256mb`, 1 GB disc, 6 $/lună | lucrările, cererile (citite), ofertele, prețurile, stocul, situațiile, conturile, jurnalul; **și, pe fiecare rând cu fișier, cheia lui** în R2, mărimea și (la cereri și dosare) amprenta `sha256` |
 | **Fișierele** | Cloudflare R2, depozitul `izorep-fisiere`, jurisdicția UE; 0 $ până la 10 GB | cererile clienților (Excel), pozele din carnet, avizele și facturile, fișierele din dosare (și ofertele descărcate, care intră acolo) |
+| **Copia săptămânală** | Render, cron job `izorep-copie-fisiere` (`crn-dclrrjnlk1mc73btnikg`), Frankfurt, duminica 01:00 UTC; minimum 1 $/lună (se plătește pe minut, o rulare ține ~1 min) | nimic al lui: copiază `izorep-fisiere` în `izorep-fisiere-copie` (R2, UE) și verifică potrivirea cu baza |
 
 Pe lângă ele: **GitHub** (codul și CI-ul) și, pentru laptop, depozitul `izorep-fisiere-dev` în R2 (local fără R2:
 SeaweedFS din `docker-compose.yml`, același cod).
@@ -80,9 +81,11 @@ server.
 |---|---|---|
 | Render (serverul) cade | aplicația nu se deschide; nimic nu se pierde | așteptăm; Render îl repornește |
 | R2 cade | aplicația merge, dar fișierele nu se pot pune sau deschide (mesaj pe ecran) | așteptăm; nu se scrie nimic pe jumătate |
-| Cineva șterge greșit o lucrare | rândurile dispar din bază, fișierele din R2 | baza: recuperarea la moment, dacă e în ultimele ~3 zile, altfel ultimul export; fișierele: din ultima copie lunară (ce s-a pus după copie și s-a șters e pierdut) |
+| Cineva șterge greșit o lucrare | rândurile dispar din bază, fișierele din R2 | baza: recuperarea la moment, dacă e în ultimele ~3 zile, altfel ultimul export; fișierele: din `izorep-fisiere-copie` (copia nu șterge nimic, deci le are pe toate până la ultima duminică; ce s-a pus și s-a șters în aceeași săptămână e pierdut) |
 | Se strică baza | | recuperarea la moment (bază nouă), apoi aplicația legată de ea |
-| Se pierde cheia R2 / contul Cloudflare | fișierele nu se mai pot citi de server | cheie nouă din contul Cloudflare, pusă pe Render; în ultimă instanță, copia lunară în alt depozit (`--restaureaza`) |
+| Se pierde cheia R2 | fișierele nu se mai pot citi de server | cheie nouă din contul Cloudflare, pusă pe Render (și pe cron job) |
+| Se pierde contul Cloudflare | se pierd și `izorep-fisiere`, și copia (sunt în același cont) | copia de pe laptop (`--restaureaza <dosar>` într-un depozit nou); de aceea copia pe disc rămâne, din când în când |
+| Copia de duminică pică | Render trimite notificarea de eșec (după setările de notificări ale contului); fișierele nu sunt atinse | citit logul cron job-ului; „Rânduri fără obiect” ≠ 0 înseamnă un fișier pierdut, de luat din copie |
 
 ## Ordinea
 
@@ -99,20 +102,22 @@ funcționează și niciun test nu semnalează. Detalii în `.claude/backend.md` 
 
 ## Backup: ce avem și cum se restaurează
 
-**Cât de des, pe scurt** (23 decembrie 2026). Automat e doar recuperarea bazei de la Render; restul îl pornim noi, de
-pe laptop. Nimic nu e programat să ruleze singur.
+**Cât de des, pe scurt** (23 decembrie 2026). Automat: recuperarea bazei (Render) și copia fișierelor (cron job pe
+Render, duminica). Exportul bazei și copia pe disc le pornim noi, de pe laptop.
 
 | Ce | Cine îl face | Cât de des | Cât de departe înapoi | Ultimul |
 |---|---|---|---|---|
 | Baza: recuperarea la un moment dat | Render, singur, continuu | mereu | ~3 zile (pe 23 decembrie se putea întoarce până la 20 decembrie, 06:17) | — |
 | Baza: export (`pg_dump`) | noi, din API | lunar, și înaintea oricărei migrări care șterge ceva (Faza 5) | cât îl păstrăm | 23 decembrie 2026, 04:04 |
-| Fișierele din R2: copia pe disc | noi, `npm run fisiere-r2 -- --copie` | lunar (următorul pe la 23 ianuarie 2027) | ziua copiei | 23 decembrie 2026, 24 de fișiere în `~/Downloads/Radoia/backup-fisiere/` |
-| Potrivirea bază ↔ R2 | noi, `--orfani` | odată cu copia | — | 23 decembrie 2026: 24 / 24 |
+| Fișierele din R2: copia în `izorep-fisiere-copie` | cron job-ul `izorep-copie-fisiere`, singur (`--copie-in`) | săptămânal, duminica 01:00 UTC (04:00 la București) | tot ce a existat vreodată (copia nu șterge) | 23 decembrie 2026, 12:26 (rulat de mână): 24 aduse, 12,5 MB, 6 s |
+| Potrivirea bază ↔ R2 | același cron job, după copie (`--orfani`) | săptămânal | — | 23 decembrie 2026: 24 / 24 |
+| Fișierele din R2: copia pe disc | noi, `npm run fisiere-r2 -- --copie` | din când în când (o dată la câteva luni): e plasa pentru pierderea contului Cloudflare | ziua copiei | 23 decembrie 2026, 24 de fișiere în `~/Downloads/Radoia/backup-fisiere/` |
 
 R2 nu pierde fișiere singur (Cloudflare le ține în mai multe locuri), dar **ce se șterge din aplicație se șterge
-definitiv**: nu are coș și n-are regulă de păstrare (hotărât de noi, `docs/plan-r2.md`, Faza 4). Copia lunară e plasa
-pentru asta; un fișier pus și șters între două copii nu se mai poate aduce. Exporturile bazei stau în lista de
-exporturi de pe Render; copia fișierelor stă deocamdată **doar pe laptopul lui Andrei** (de pus și pe un al doilea disc).
+definitiv** din `izorep-fisiere`: nu are coș și n-are regulă de păstrare (hotărât de noi, `docs/plan-r2.md`, Faza 4).
+Copia săptămânală e plasa pentru asta: nu șterge nimic din `izorep-fisiere-copie`, deci un fișier șters rămâne acolo;
+doar unul pus și șters în aceeași săptămână nu se mai poate aduce. Ea stă în același cont Cloudflare: de pierderea
+contului apără doar copia pe disc. Exporturile bazei stau în lista de exporturi de pe Render.
 
 Baza de pe Render e pe planul plătit (`basic-256mb`, din 15 noiembrie 2026), care are:
 
@@ -142,8 +147,27 @@ createdb izorep_restaurat && pg_restore -d izorep_restaurat --no-owner --no-priv
 
 Cererile în Excel, pozele din carnet, avizele, facturile și fișierele din dosare nu mai sunt în bază, ci în Cloudflare
 R2 (`izorep-fisiere`, în UE; `docs/plan-r2.md`), deci exportul de mai sus nu le mai are. Pe rând rămâne cheia lor.
-O dată pe lună, de pe laptop, cu cheia R2 de producție **doar în mediul comenzii** (din pagina contului Cloudflare,
-sau din variabilele serviciului de pe Render):
+
+**Copia săptămânală, singură** (din 23 decembrie 2026). Cron job-ul `izorep-copie-fisiere` de pe Render (în
+`render.yaml`, făcut din API) pornește duminica la 01:00 UTC, din codul de pe `main`, și rulează:
+
+```bash
+npm run fisiere-r2 -- --copie-in izorep-fisiere-copie && npm run fisiere-r2 -- --orfani
+```
+
+- `--copie-in <depozit>` (`copiazaInDepozit` în `src/server/curatenie-fisiere.ts`): aduce în `izorep-fisiere-copie`
+  orice obiect care lipsește sau are altă mărime; **nu șterge nimic** din copie; refuză dacă ținta e chiar depozitul
+  sursă. Cu aceeași cheie R2 ca serverul (variabilele `R2_*` ale cron job-ului, copiate din serviciu).
+- `--orfani` pe baza de pe Render, prin adresa internă (`DATABASE_URL_PROPRIETAR`, fără lista de IP-uri). Iese cu cod
+  de eroare când un rând n-are obiect, deci rularea apare „failed” pe Render și vine notificarea.
+- Rulat de mână pe 23 decembrie 2026, 12:26: „24 aduse (12,5 MB), 0 erau deja, în 6 s”, apoi 24 / 24, niciun orfan.
+- De mână, oricând: pagina cron job-ului › „Trigger Run”, sau `POST /v1/cron-jobs/crn-dclrrjnlk1mc73btnikg/runs`.
+- Restaurarea din copie: aceeași comandă invers, de pe laptop, cu `R2_BUCKET=izorep-fisiere-copie` și
+  `--copie-in izorep-fisiere` (aduce doar ce lipsește), apoi `--orfani`.
+
+**Copia pe disc, din când în când** (o dată la câteva luni, și înainte de orice schimbare a contului Cloudflare), de pe
+laptop, cu cheia R2 de producție **doar în mediul comenzii** (din pagina contului Cloudflare, sau din variabilele
+serviciului de pe Render):
 
 ```bash
 # 1. copia: tot ce e în R2, pe disc; a doua oară aduce doar ce e nou. Nu atinge baza.
@@ -163,5 +187,5 @@ care n-au amprentă pe rând). Cheia R2 luată din variabilele serviciului doar 
 
 Restaurarea încercată pe 23 decembrie 2026, local (SeaweedFS + `izorep_r2`): un obiect șters, „RÂNDURI FĂRĂ OBIECT: 1”,
 `--restaureaza` l-a pus la loc cu aceeași amprentă, `--orfani` din nou 39 / 39. Pe R2 nu e regulă de păstrare
-(Bucket Lock): ar opri ștergerea lucrărilor și a orfanilor; copia lunară ține locul ei. Copia are datele firmei: stă
+(Bucket Lock): ar opri ștergerea lucrărilor și a orfanilor; copia săptămânală ține locul ei. Copia are datele firmei: stă
 pe un disc al nostru sau al firmei, nu în repo.

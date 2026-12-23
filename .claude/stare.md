@@ -3,6 +3,15 @@
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
 > Ultima actualizare: 23 decembrie 2026.
 
+## 23 decembrie 2026 (seara): copia fișierelor, săptămânal, pe Render
+
+Cerut de Andrei (copia lunară de pe laptop → automată, săptămânală). `npm run fisiere-r2 -- --copie-in <depozit>` și
+cron job-ul `izorep-copie-fisiere` pe Render (`crn-dclrrjnlk1mc73btnikg`, duminica 01:00 UTC, plan starter, ~1 $/lună):
+`izorep-fisiere` → `izorep-fisiere-copie` (R2, UE), apoi `--orfani` pe baza de pe Render (adresa internă). Rulat de mână:
+24 aduse, 12,5 MB, 6 s; 24 / 24. Hotărât de noi: copia nu șterge nimic (fișierele șterse din aplicație rămân în ea);
+alt depozit în același cont Cloudflare, nu alt furnizor: de pierderea contului apără doar copia pe disc, făcută rar.
+1210 teste. Detalii: `docs/productie.md`, „Backup”.
+
 ## 23 decembrie 2026: fișierele pe R2, Fazele 3–4, pe `r2-faze-3-4`
 
 `docs/plan-r2.md`, Fazele 3 și 4, „Făcut”: pozele din dosare micșorate în browser la 2048 px; Contul meu cu fișierele
@@ -728,7 +737,7 @@ schimba din interfață.
 ## Comenzi
 
 ```bash
-npm test                                       # 1209 teste (cu IZOREP_DB pe o bază de probă)
+npm test                                       # 1210 teste (cu IZOREP_DB pe o bază de probă)
 npm run typecheck
 npm run dev                                    # UI local, /izorep/
 npm run import -- ../attachments/clienti/cerere-de-oferta-spital.xlsx   # pipeline complet
@@ -742,5 +751,5 @@ python scripts/extract_price_lists.py ../attachments   # regenerează prețurile
 python scripts/extract_conversii.py ../attachments     # regenerează seriile de țevi
 npm run db:up && npm run db:migrate && npm run db:seed  # baza locală
 npm start                                      # baza, serverul (8787, doar local) și vite, împreună
-npm run fisiere-r2 -- --orfani | --copie <dosar>   # fișierele din depozit: potrivirea cu baza, copia lunară
+npm run fisiere-r2 -- --orfani | --copie <dosar> | --copie-in <depozit>   # potrivirea cu baza, copia pe disc / în alt depozit
 ```
