@@ -62,12 +62,12 @@ export async function puneFisier(ctx: Context, tabel: TabelFisier, id: string, o
   return cheie;
 }
 
-/** Ce citește o rută despre fișierul unui rând: cheia, sau octeții vechi. */
-export interface UndeE { cheie: string | null; octeti: Buffer | null }
+/** Ce citește o rută despre fișierul unui rând: cheia lui în depozit (din 0026, singurul loc). */
+export interface UndeE { cheie: string | null }
 
 /** Octeții fișierului, de unde sunt. `null` = rândul n-are fișier (o pagină din carnet fără poză). */
 export async function octetii(fisiere: DepozitFisiere, r: UndeE): Promise<Buffer | null> {
-  if (!r.cheie) return r.octeti;
+  if (!r.cheie) return null;
   try {
     return await fisiere.ia(r.cheie);
   } catch (e) {

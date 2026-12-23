@@ -179,6 +179,12 @@ DATABASE_URL_PROPRIETAR=<adresa externă>?sslmode=require R2_…=… npm run fis
 #    Orfanii (obiecte fără rând, mai vechi de o zi): `--sterge-orfani`, care refuză singur dacă perechea e greșită.
 ```
 
+**Migrarea 0026 (coloanele `bytea` scoase, `docs/plan-r2.md`, Faza 5):** rulează la pornire, ca orice migrare, și nu
+se întoarce fără restaurarea bazei. Deci înainte de publicare, un export nou al bazei de pe Render. Dacă vreun rând mai
+are fișierul în bază, migrarea refuză cu mesaj și serverul nu pornește: pe Render nu e cazul (24 / 24 mutate pe 23
+decembrie). O bază locală veche se mută întâi cu versiunea de dinainte (`git checkout 25b85f2`, `npm run fisiere-r2 --
+--scrie`), apoi se rulează migrările.
+
 **Primul backup, 23 decembrie 2026:** 24 de fișiere (12,5 MB) din `izorep-fisiere` în
 `~/Downloads/Radoia/backup-fisiere/` pe laptopul lui Andrei (lângă `attachments`, în afara repo-ului); a doua rulare
 n-a adus nimic. `--orfani` pe baza de pe Render: 24 de obiecte, 24 de chei, niciun orfan, nimic lipsă. Copia comparată

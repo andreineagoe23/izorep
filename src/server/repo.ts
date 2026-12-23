@@ -210,7 +210,7 @@ export async function listaCereri(tx: Baza): Promise<IntrareIstoric[]> {
     intrebari: sql<number | null>`(${cerere.lucru}->>'intrebari')::int`,
   }).from(cerere).orderBy(desc(cerere.cand));
   return rows.map(({ antet, deVerificat, intrebari, ...r }) => ({
-    ...meta({ ...r, tenantId: "", fisier: null, cheie: null, sha256: null, lucru: {}, creatDe: null, actualizatLa: r.cand, versiune: 0, actualizatDe: null }),
+    ...meta({ ...r, tenantId: "", cheie: "", sha256: null, lucru: {}, creatDe: null, actualizatLa: r.cand, versiune: 0, actualizatDe: null }),
     ...(antet ? { antet } : {}), ...(deVerificat !== null && deVerificat !== undefined ? { deVerificat } : {}),
     ...(intrebari !== null && intrebari !== undefined ? { intrebari } : {}),
   }));
@@ -225,7 +225,7 @@ export async function citesteCerere(tx: Baza, id: string): Promise<{ cerere: Cer
   if (!c) return null;
   return {
     cerere: { ...meta(c), ...(c.lucru as object), versiune: c.versiune } as CererePeFir,
-    fisier: { cheie: c.cheie, octeti: c.fisier },
+    fisier: { cheie: c.cheie },
   };
 }
 
@@ -1022,9 +1022,9 @@ export async function ataseazaDocument(
 }
 
 export async function fisierDocument(tx: Baza, id: string): Promise<{ nume: string; tip: string; fisier: UndeE } | null> {
-  const [r] = await tx.select({ nume: documentFurnizor.nume, tip: documentFurnizor.tipFisier, cheie: documentFurnizor.cheie, octeti: documentFurnizor.fisier })
+  const [r] = await tx.select({ nume: documentFurnizor.nume, tip: documentFurnizor.tipFisier, cheie: documentFurnizor.cheie })
     .from(documentFurnizor).where(eq(documentFurnizor.id, id));
-  return r ? { nume: r.nume, tip: r.tip, fisier: { cheie: r.cheie, octeti: r.octeti } } : null;
+  return r ? { nume: r.nume, tip: r.tip, fisier: { cheie: r.cheie } } : null;
 }
 
 /* --------------------------------------------- lista Conlit (Etapa 2, N7) */

@@ -41,7 +41,7 @@ export async function stareDosare(tx: Baza): Promise<StareDosare> {
     fel: fisier.fel, document: fisier.document, cand: fisier.creatLa,
   }).from(fisier).orderBy(asc(fisier.creatLa), asc(fisier.id));
   const poze = await tx.select({ id: masuratoare.id, santier: masuratoare.santierId, cand: masuratoare.creatLa }).from(masuratoare)
-    .where(and(or(isNotNull(masuratoare.poza), isNotNull(masuratoare.cheie)), isNotNull(masuratoare.santierId)))
+    .where(and(isNotNull(masuratoare.cheie), isNotNull(masuratoare.santierId)))
     .orderBy(asc(masuratoare.creatLa), asc(masuratoare.id));
   return {
     beneficiari: ben.map((b) => ({ id: b.id, firma: b.firma ?? "", denumire: b.denumire })),
@@ -425,7 +425,7 @@ export function ruteDosare(inTenant: InTenant, fisiere: DepozitFisiere): Hono {
     return c.json({ rezultat: await inTenant(c, (tx, ctx) => adaugaFisier(tx, ctx, { ...x, continut: Buffer.from(continut, "base64") })) });
   });
   app.get("/fisiere/:id", async (c) => {
-    const [f] = await inTenant(c, (tx) => tx.select({ nume: fisier.nume, tip: fisier.tip, cheie: fisier.cheie, octeti: fisier.continut }).from(fisier)
+    const [f] = await inTenant(c, (tx) => tx.select({ nume: fisier.nume, tip: fisier.tip, cheie: fisier.cheie }).from(fisier)
       .where(eq(fisier.id, c.req.param("id"))));
     if (!f) return c.json({ eroare: "Fișierul nu mai există." }, 404);
     return trimite(c, { nume: f.nume, tip: f.tip, continut: (await octetii(fisiere, f))! });
@@ -443,7 +443,7 @@ export function ruteDosare(inTenant: InTenant, fisiere: DepozitFisiere): Hono {
 
   /* Ce e deja în bază nu se copiază în dosar, doar se dă de aici. */
   app.get("/cereri/:id/fisier", async (c) => {
-    const [f] = await inTenant(c, (tx) => tx.select({ nume: cerere.nume, cheie: cerere.cheie, octeti: cerere.fisier }).from(cerere)
+    const [f] = await inTenant(c, (tx) => tx.select({ nume: cerere.nume, cheie: cerere.cheie }).from(cerere)
       .where(eq(cerere.id, c.req.param("id"))));
     if (!f) return c.json({ eroare: "Cererea nu mai există." }, 404);
     const nume = numeCurat(f.nume);
@@ -453,7 +453,7 @@ export function ruteDosare(inTenant: InTenant, fisiere: DepozitFisiere): Hono {
   });
   app.get("/poze/:id", async (c) => {
     const id = z.string().uuid().parse(c.req.param("id"));
-    const [r] = await inTenant(c, (tx) => tx.select({ cheie: masuratoare.cheie, octeti: masuratoare.poza, tip: masuratoare.tipPoza, cand: masuratoare.creatLa })
+    const [r] = await inTenant(c, (tx) => tx.select({ cheie: masuratoare.cheie, tip: masuratoare.tipPoza, cand: masuratoare.creatLa })
       .from(masuratoare).where(eq(masuratoare.id, id)));
     const poza = r ? await octetii(fisiere, r) : null;
     const p = r && poza ? { ...r, poza } : null;

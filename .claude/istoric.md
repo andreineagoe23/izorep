@@ -35,6 +35,43 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 24 decembrie 2026 · Andrei (neagoeandrei23) · `r2-faza-5` (neunită)
+
+Calculatorul: Docker cu Postgres și SeaweedFS, R2 de dev în `.env`. Cerut: „treci la faza 5 din plan-r2”.
+
+### Făcut
+
+- `scripts/proba-fisiere.ts`: proba fișierelor prin API (cerere → ofertă în dosar → fișierul omului → factura cu PDF →
+  poza din carnet, descărcate pe sha256, apoi ștergerea lucrării și depozitul fără obiectele ei).
+- Migrarea **0026** (`0026_fara_bytea.sql`): coloanele `bytea` scoase, `cheie` obligatorie, CHECK-urile și mutarea din
+  trigger-e scoase; refuză cu mesaj dacă vreun fișier mai e în bază. `muta-fisiere.ts` și `fisiere-r2 --scrie` scoase.
+  Detalii: `docs/plan-r2.md`, Faza 5, „Făcut”; `docs/productie.md`, „Fișierele”.
+
+### Verificat
+
+- Typecheck, `build:server`, `drizzle-kit check` / `generate`, **1207 teste** pe `izorep_f5` (copie a lui `izorep_r2`,
+  migrată la 0026). Verificarea din 0026: un rând vechi pus → refuz, nimic schimbat; scos → trece.
+- Proba prin API: local (`izorep_r2`, apoi `izorep_f5` după 0026) și pe `izorep-fisiere-dev`, totul identic, nimic rămas.
+  Drumul în browser (`e2e.mjs` din Faza 10) local, cu octeții din dosar verificați. `--orfani` 39 / 39.
+
+### Neverificat
+
+- Pe Render: proba prin API pe ISORAD (scrie în baza firmei; neîncercată). 0026 n-a rulat pe Render.
+
+### Pentru cine urmează
+
+1. Luni, 28 decembrie: logul rulării de duminică a cron job-ului de copie.
+2. **Nu uniți `r2-faza-5` pe `main` înainte de 30 decembrie**, și atunci doar după un export nou al bazei de pe Render:
+   0026 rulează la pornire. După publicare: proba pe Render (`IZOREP_PROBA_EMAIL/PAROLA` = contul firmei, `npx tsx
+   scripts/proba-fisiere.ts https://izorep.onrender.com --firma isorad`) și `--orfani`.
+3. Pe o bază locală care mai are fișiere în `bytea` (de ex. `izorep` a lui Andrei, dacă n-a rulat `--scrie`): întâi
+   `git checkout 25b85f2 && npm run fisiere-r2 -- --scrie`, apoi migrările de pe ramura nouă; altfel 0026 refuză.
+4. Bazele de probă `izorep_r2` (la 0025) și `izorep_f5` (la 0026) rămân; de șters când nu mai trebuie.
+
+### De hotărât de oameni
+
+- Nimic nou.
+
 ## 23 decembrie 2026 (seara) · Andrei (neagoeandrei23) · `main`
 
 Cerut: „automatizează copia lunară pe Render, deși cred că ar trebui să fie săptămânală”.

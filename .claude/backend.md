@@ -453,15 +453,18 @@ amprenta greșită, 400.
   `docker-compose.yml` (`npm run db:up`), în teste `depozitInMemorie()` (`serverCuCont` îl pune singur).
 - Cheia e `<tenant>/<tabel>/<id>/<scriere>` (`cheieFisier`; `<scriere>` nou la fiecare obiect), pe `cerere.cheie`, `fisier.cheie`, `document_furnizor.cheie`,
   `masuratoare.cheie`. Scrierea: `puneFisier` înaintea `insert`-ului, în tranzacție (depozit căzut: 503, niciun rând).
-  Citirea: `octetii` după tranzacție, din depozit sau din `bytea` pe rândurile încă nemutate.
-- CHECK: exact una din `bytea` / `cheie` (`masuratoare`: cel mult una). Trigger-ele (`doar_adaugare`, `fisier_neschimbat`)
-  lasă doar mutarea `bytea` → `cheie`, cu `app.muta_fisier = <tenant>`, local tranzacției.
+  Citirea: `octetii` după tranzacție, din depozit.
+- **0026** (Faza 5, ramura `r2-faza-5`): coloanele `bytea` au ieșit (`cerere.fisier`, `fisier.continut`,
+  `document_furnizor.fisier`, `masuratoare.poza`), `cheie` e `NOT NULL` (afară de `masuratoare`: fără ea, pagina scrisă de
+  mână); CHECK-urile, `mutare_fisier_permisa` și ramura de mutare din trigger-e au plecat (`doar_adaugare`,
+  `fisier_neschimbat` ca înainte de 0025). Migrarea refuză (în DO, cu mesaj) dacă mai e vreun rând cu fișierul în bază:
+  se mută întâi cu `25b85f2` (`npm run fisiere-r2 -- --scrie`), apoi se rulează din nou.
 - `cereri-dupa-fisier` citește `cerere.sha256`, nu mai calculează din fișier.
 - Ștergerea (Faza 2): orice `delete` pe un rând cu fișier are `returning cheie` → `deSters(ctx, …)`; `inTenant` șterge
   obiectele **după commit** (`stergeDupaCommit`, fără să aștepte; ce rămâne e doar în log). Un `delete` nou pe aceste
   patru tabele care uită `deSters` lasă obiecte orfane (le strânge curățenia, Faza 4).
-- `npm run fisiere-r2 [-- --scrie]` (`muta-fisiere.ts`): rândurile vechi cu `bytea` mutate în depozit, verificate pe
-  sha256. Orice SQL rulat ca proprietar cere `tenant_id` explicit: local proprietarul e superuser și ocolește RLS.
+- Mutarea rândurilor vechi (`muta-fisiere.ts`, `fisiere-r2 --scrie`) a plecat cu 0026; e în `25b85f2`. Orice SQL rulat
+  ca proprietar cere `tenant_id` explicit: local proprietarul e superuser și ocolește RLS.
 - Curățenia și copia (Faza 4, `curatenie-fisiere.ts`): `--orfani` (obiectele fără rând mai vechi de o zi, rândurile fără
   obiect), `--sterge-orfani` (refuză când un rând n-are obiect sau baza e goală lângă un depozit plin: perechea greșită),
   `--copie <dosar>` / `--restaureaza <dosar>` (doar ce lipsește; fără bază). `DepozitFisiere.lista(prefix)` le servește.

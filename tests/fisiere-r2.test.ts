@@ -1,8 +1,8 @@
 /**
- * Fișierele în depozit, nu în bază (docs/plan-r2.md, Faza 1, migrarea 0025):
- * ce scrie serverul pleacă în depozit cu cheia pe rând, rândurile vechi (cu
- * `bytea`) se citesc ca înainte, un depozit căzut nu lasă rânduri fără fișier,
- * iar trigger-ele lasă rândul să se schimbe doar ca mutare a fișierului.
+ * Fișierele în depozit, nu în bază (docs/plan-r2.md, migrările 0025 și 0026):
+ * ce scrie serverul pleacă în depozit cu cheia pe rând, un depozit căzut nu
+ * lasă rânduri fără fișier, un rând fără cheie nu intră, iar rândurile doar
+ * de adăugat nu se schimbă.
  * La sfârșit, același cod S3 pe SeaweedFS (local și în CI), ca pe R2.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -16,7 +16,6 @@ import {
   cheieFisier, depozitInMemorie, depozitS3, DepozitIndisponibil, FisierLipsa, S3_LOCAL, optiuniDinMediu,
 } from "../src/server/depozit-fisiere.js";
 import { NU_SE_ADUCE, NU_SE_SALVEAZA } from "../src/server/fisiere.js";
-import { mutaFisierele } from "../src/server/muta-fisiere.js";
 import { copiazaDepozitul, copiazaInDepozit, potrivire, restaureazaDepozitul, stergeOrfanii } from "../src/server/curatenie-fisiere.js";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -85,8 +84,8 @@ describe("drumul fișierelor prin server", () => {
   daca()("cererea: fișierul în depozit, în bază doar cheia și amprenta; înapoi aceiași octeți", async () => {
     const octeti = Buffer.from("PK\x03\x04 fisierul clientului");
     expect((await cere("/api/cereri/c-1", { method: "PUT", body: cerereCu("c-1", octeti) })).status).toBe(200);
-    const r = await rand(sql`select fisier, cheie, sha256 from cerere where id = 'c-1'`);
-    expect(r).toMatchObject({ fisier: null, cheie: expect.stringMatching(new RegExp(`^${tenantId}/cerere/c-1/`)) });
+    const r = await rand(sql`select cheie, sha256 from cerere where id = 'c-1'`);
+    expect(r).toMatchObject({ cheie: expect.stringMatching(new RegExp(`^${tenantId}/cerere/c-1/`)) });
     expect(r!["sha256"]).toMatch(/^[0-9a-f]{64}$/);
     expect(fisiere.obiecte.get(r!["cheie"] as string)!.octeti.equals(octeti)).toBe(true);
 
@@ -100,18 +99,11 @@ describe("drumul fișierelor prin server", () => {
     expect((await cere(`/api/cereri-dupa-fisier?amprenta=${sha}`)).corp).toEqual(["c-1"]);
   });
 
-  daca()("rândul vechi, cu fișierul în bază, se citește ca înainte", async () => {
-    await inTenant((tx) => tx.execute(sql`insert into cerere (tenant_id, id, nume, marime, cand, pozitii, tarifate, valoare, fisier, sha256, lucru)
-      values (${tenantId}, 'c-veche', 'veche.xlsx', 5, now(), 0, 0, 0, ${Buffer.from("vechi")}, 'x', '{}')`));
-    const inapoi = await cere("/api/cereri/c-veche");
-    expect(Buffer.from(inapoi.corp!["fisier"] as string, "base64").toString()).toBe("vechi");
-  });
-
   daca()("poza din carnet: în depozit, cu mărimea pe rând", async () => {
     const poza = Buffer.from("\xff\xd8\xff poza", "latin1");
     expect((await cere("/api/masuratori", { method: "POST", body: { scop: "oferta", poza: `data:image/jpeg;base64,${poza.toString("base64")}`, randuri: [] } })).status).toBe(200);
-    const r = await rand(sql`select id, poza, cheie, marime, tip_poza from masuratoare order by creat_la desc limit 1`);
-    expect(r).toMatchObject({ poza: null, marime: poza.length, tip_poza: "image/jpeg" });
+    const r = await rand(sql`select id, cheie, marime, tip_poza from masuratoare order by creat_la desc limit 1`);
+    expect(r).toMatchObject({ marime: poza.length, tip_poza: "image/jpeg" });
     expect(r!["cheie"]).toMatch(new RegExp(`^${tenantId}/masuratoare/${r!["id"]}/`));
     const descarcat = await server.request(`/api/poze/${r!["id"]}`);
     expect(Buffer.from(await descarcat.arrayBuffer()).equals(poza)).toBe(true);
@@ -135,34 +127,25 @@ describe("drumul fișierelor prin server", () => {
   });
 });
 
-describe("baza ține de rând: o singură sursă, schimbat doar ca mutare", () => {
-  daca()("un rând fără fișier și fără cheie, sau cu amândouă, nu intră", async () => {
+describe("baza ține de rând: doar cheia, rândul doar de adăugat neschimbat", () => {
+  daca()("o cerere fără cheie nu intră (coloana `bytea` nu mai e)", async () => {
     await expect(inTenant((tx) => tx.execute(sql`insert into cerere (tenant_id, id, nume, marime, cand, pozitii, tarifate, valoare, lucru)
-      values (${tenantId}, 'c-gol', 'gol.xlsx', 0, now(), 0, 0, 0, '{}')`))).rejects.toMatchObject({ cause: { code: "23514" } });
-    await expect(inTenant((tx) => tx.execute(sql`insert into cerere (tenant_id, id, nume, marime, cand, pozitii, tarifate, valoare, fisier, cheie, lucru)
-      values (${tenantId}, 'c-doua', 'd.xlsx', 1, now(), 0, 0, 0, ${Buffer.from("a")}, 'k', '{}')`))).rejects.toMatchObject({ cause: { code: "23514" } });
+      values (${tenantId}, 'c-gol', 'gol.xlsx', 0, now(), 0, 0, 0, '{}')`))).rejects.toMatchObject({ cause: { code: "23502" } });
+    const coloane = await rand(sql`select count(*)::int as n from information_schema.columns
+      where (table_name, column_name) in (('cerere','fisier'),('fisier','continut'),('document_furnizor','fisier'),('masuratoare','poza'))`);
+    expect(coloane).toEqual({ n: 0 });
   });
 
-  daca()("poza se mută din bază în depozit doar cu `app.muta_fisier`, și nimic altceva nu se schimbă", async () => {
-    await inTenant((tx) => tx.execute(sql`insert into masuratoare (tenant_id, id, scop, poza, marime, tip_poza, randuri)
-      values (${tenantId}, '00000000-0000-4000-8000-000000000001', 'oferta', ${Buffer.from("p")}, 1, 'image/png', '[]')`));
+  daca()("poza din carnet, odată intrată, nu se mai schimbă", async () => {
     const id = "00000000-0000-4000-8000-000000000001";
     // O cheie ca a serverului, cu obiectul pus: curățenia de mai jos vede baza și depozitul potrivite.
     const kPoza = cheieFisier(tenantId, "masuratoare", id, "s1");
     await fisiere.pune(kPoza, Buffer.from("p"), "image/png");
-    const muta = (cu: boolean, extra = sql``) => inTenant(async (tx) => {
-      if (cu) await tx.execute(sql`select set_config('app.muta_fisier', ${tenantId}, true)`);
-      await tx.execute(sql`update masuratoare set poza = null, cheie = ${kPoza} ${extra} where id = ${id}`);
-    });
-    await expect(muta(false)).rejects.toThrow();
-    await expect(muta(true, sql`, scop = 'situatie'`)).rejects.toThrow();
-    await muta(true);
-    expect(await rand(sql`select poza, cheie, scop from masuratoare where id = ${id}`)).toEqual({ poza: null, cheie: kPoza, scop: "oferta" });
-    // Odată mutată, nici cu setarea nu se mai schimbă.
-    await expect(inTenant(async (tx) => {
-      await tx.execute(sql`select set_config('app.muta_fisier', ${tenantId}, true)`);
-      await tx.execute(sql`update masuratoare set cheie = 'alta' where id = ${id}`);
-    })).rejects.toThrow();
+    await inTenant((tx) => tx.execute(sql`insert into masuratoare (tenant_id, id, scop, cheie, marime, tip_poza, randuri)
+      values (${tenantId}, ${id}, 'oferta', ${kPoza}, 1, 'image/png', '[]')`));
+    await expect(inTenant((tx) => tx.execute(sql`update masuratoare set cheie = 'alta' where id = ${id}`))).rejects.toThrow();
+    await expect(inTenant((tx) => tx.execute(sql`update masuratoare set scop = 'situatie' where id = ${id}`))).rejects.toThrow();
+    expect(await rand(sql`select cheie, scop from masuratoare where id = ${id}`)).toEqual({ cheie: kPoza, scop: "oferta" });
   });
 });
 
@@ -193,45 +176,6 @@ describe("ștergerea: obiectul pleacă după commit, nu înainte", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(fisiere.obiecte.has(cheie)).toBe(true);
     expect(await cheiaCererii("c-oferta")).toBe(cheie);
-  });
-});
-
-describe("mutarea rândurilor vechi în depozit (`npm run fisiere-r2`)", () => {
-  daca()("fără `scrie` doar numără; cu `scrie` mută, octeții sunt aceiași, a doua rulare nu mai găsește nimic", async () => {
-    await inTenant((tx) => tx.execute(sql`insert into masuratoare (tenant_id, id, scop, poza, marime, tip_poza, randuri)
-      values (${tenantId}, '00000000-0000-4000-8000-000000000002', 'oferta', ${Buffer.from("poza veche")}, 10, 'image/png', '[]')`));
-    const inainte = fisiere.obiecte.size;
-    const numarat = await mutaFisierele(prop.db, fisiere, tenantId, { scrie: false });
-    const pe = (r: typeof numarat, t: string) => r.find((x) => x.tabel === t)!;
-    expect(pe(numarat, "cerere")).toMatchObject({ randuri: 1, octeti: 5, mutate: 0 });
-    expect(pe(numarat, "masuratoare")).toMatchObject({ randuri: 1, octeti: 10, mutate: 0 });
-    expect(fisiere.obiecte.size).toBe(inainte);
-
-    const mutat = await mutaFisierele(prop.db, fisiere, tenantId, { scrie: true });
-    expect(pe(mutat, "cerere").mutate).toBe(1);
-    expect(pe(mutat, "masuratoare").mutate).toBe(1);
-    const c = await rand(sql`select fisier, cheie from cerere where id = 'c-veche'`);
-    expect(c!["fisier"]).toBeNull();
-    expect(fisiere.obiecte.get(c!["cheie"] as string)!.octeti.toString()).toBe("vechi");
-    const m = await rand(sql`select poza, cheie from masuratoare where id = '00000000-0000-4000-8000-000000000002'`);
-    expect(m!["poza"]).toBeNull();
-    expect(fisiere.obiecte.get(m!["cheie"] as string)!.tip).toBe("image/png");
-    // Serverul o citește acum din depozit, la fel.
-    expect(Buffer.from((await cere("/api/cereri/c-veche")).corp!["fisier"] as string, "base64").toString()).toBe("vechi");
-
-    const iar = await mutaFisierele(prop.db, fisiere, tenantId, { scrie: true });
-    expect(iar.every((r) => r.randuri === 0 && r.mutate === 0)).toBe(true);
-  });
-
-  daca()("depozitul căzut la mutare: rândul rămâne în bază, neatins", async () => {
-    await inTenant((tx) => tx.execute(sql`insert into masuratoare (tenant_id, id, scop, poza, marime, tip_poza, randuri)
-      values (${tenantId}, '00000000-0000-4000-8000-000000000003', 'oferta', ${Buffer.from("p3")}, 2, 'image/png', '[]')`));
-    fisiere.cazut = true;
-    try {
-      await expect(mutaFisierele(prop.db, fisiere, tenantId, { scrie: true })).rejects.toBeInstanceOf(DepozitIndisponibil);
-    } finally { fisiere.cazut = false; }
-    const m = await rand(sql`select poza, cheie from masuratoare where id = '00000000-0000-4000-8000-000000000003'`);
-    expect(m).toEqual({ poza: Buffer.from("p3"), cheie: null });
   });
 });
 

@@ -194,6 +194,30 @@ Ca la fazele v2, pe ramura `r2-fisiere`:
    proba din Faza 10 (`e2e.mjs`, ISORAD, ștearsă după) și descărcarea fișierelor vechi ale firmei.
 5. După o săptămână fără probleme: migrarea care scoate coloanele `bytea` (separat, cu backup-ul făcut înainte).
 
+**Făcut (24 decembrie 2026, ramura `r2-faza-5`, neunită):**
+
+- Punctul 1: CI-ul rulează suita cu Postgres și SeaweedFS din Faza 1. Aici: typecheck, `build:server`, **1207 teste**
+  (`IZOREP_DB=izorep_f5`, după 0026), `drizzle-kit check` și `generate` („No schema changes”).
+- Punctul 2, local (`build:server` pe SeaweedFS): `scripts/proba-fisiere.ts` (nou, prin API: cerere → ofertă în dosar →
+  fișierul omului → factura cu PDF → poza din carnet, fiecare descărcare pe sha256, apoi ștergerea lucrării: 404 pe ale
+  lucrării, fișierul omului rămas la beneficiar, niciun obiect al probei în depozit) trecut pe `izorep_r2` și din nou pe
+  `izorep_f5` după 0026 (cererea 8.571 B, oferta 8.300 B, factura 3.817 B, poza 1,03 MB). Drumul în browser (`e2e.mjs`
+  din Faza 10, cu verificarea octeților din dosar): Sun Plaza în lei, dosar, factura fără comandă, situație cu locuri,
+  aprobare, recepție, închidere / redeschidere / închidere, ștergere; oferta în fișierul clientului, situația și recepția
+  în Excel și PDF, toate în dosar cu aceiași octeți. `--orfani` după: 39 / 39. `--scrie` pe fișierele vechi: făcut în
+  Faza 2 (39 mutate, amprentele egale).
+- Punctul 3, pe `izorep-fisiere-dev` (R2 adevărat, de pe laptop): aceeași probă prin API, trecută, nimic rămas în depozit.
+- Punctul 5, **pregătit, nepublicat**: migrarea `0026_fara_bytea.sql` scoate cele patru coloane, face `cheie` obligatorie
+  (afară de `masuratoare`), scoate CHECK-urile, `mutare_fisier_permisa` și ramura de mutare din trigger-e. Începe cu o
+  verificare: dacă vreo firmă mai are un fișier în bază, refuză cu mesaj (probat: un rând vechi pus pe copie → refuz,
+  nimic schimbat; scos → trece). `npm run fisiere-r2` nu mai are `--scrie` (`muta-fisiere.ts` șters; rămâne în
+  `25b85f2`). Testele din `tests/fisiere-r2.test.ts` pe rândurile vechi au plecat; în locul lor, cererea fără cheie
+  refuzată (23502) și poza din carnet neschimbabilă.
+- Hotărât de noi: ramura **nu se unește pe `main` înainte de 30 decembrie** (o săptămână de la mutarea de pe Render, 23
+  decembrie), și atunci doar după un export nou al bazei de pe Render (Dashboard › baza › Backups / Export): 0026 rulează
+  la pornire și nu se poate întoarce fără restaurare.
+- Rămas: punctul 4 pe Render (proba prin API pe ISORAD, ștearsă după): neîncercat în sesiunea asta, scrie în baza firmei.
+
 ## Ce nu intră aici
 
 - **Importul istoricului firmei**: depinde de ce au (câți GB, poze, PDF-uri, Exceluri, cum sunt ordonate). Cu

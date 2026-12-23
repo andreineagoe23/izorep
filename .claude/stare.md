@@ -1,7 +1,16 @@
 # Stare curentă
 
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
-> Ultima actualizare: 23 decembrie 2026.
+> Ultima actualizare: 24 decembrie 2026.
+
+## 24 decembrie 2026: fișierele pe R2, Faza 5, pe `r2-faza-5` (neunită)
+
+`docs/plan-r2.md`, Faza 5, „Făcut”: proba fișierelor prin API (`scripts/proba-fisiere.ts`) și drumul în browser, local pe
+SeaweedFS și pe `izorep-fisiere-dev`, fiecare fișier identic pe sha256, ștergerea lucrării goală în depozit. Migrarea
+**0026** (coloanele `bytea` scoase, `cheie` obligatorie, cu verificare care refuză dacă un fișier mai e în bază), probată
+pe copia `izorep_f5`; `fisiere-r2 --scrie` scos. 1207 teste. Hotărât de noi: **nu se unește pe `main` înainte de 30
+decembrie** (o săptămână de la mutarea de pe Render) și doar după un export nou al bazei de pe Render, fiindcă 0026 nu
+se întoarce fără restaurare. Rămâne proba pe Render (lucrare de probă pe ISORAD, ștearsă după).
 
 ## 23 decembrie 2026 (seara): copia fișierelor, săptămânal, pe Render
 
@@ -737,7 +746,7 @@ schimba din interfață.
 ## Comenzi
 
 ```bash
-npm test                                       # 1210 teste (cu IZOREP_DB pe o bază de probă)
+npm test                                       # 1207 teste (cu IZOREP_DB pe o bază de probă)
 npm run typecheck
 npm run dev                                    # UI local, /izorep/
 npm run import -- ../attachments/clienti/cerere-de-oferta-spital.xlsx   # pipeline complet
