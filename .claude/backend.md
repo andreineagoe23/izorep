@@ -467,6 +467,8 @@ amprenta greșită, 400.
   `--copie <dosar>` / `--restaureaza <dosar>` (doar ce lipsește; fără bază). `DepozitFisiere.lista(prefix)` le servește.
   Fără Bucket Lock pe R2: ar opri ștergerile voite. Pașii lunari: `docs/productie.md`, „Fișierele”.
 - `/api/marime`: `baza` (`pg_database_size`), `separat` (suma `marime` pe rândurile cu `cheie`), `total` = suma lor.
+- Cum stau împreună Render, baza și R2, ce se întâmplă când cade unul și cât de des se face fiecare backup:
+  `docs/productie.md`, „Cum e făcută” și „Backup”.
 
 ## Faza 9 din planul v2, anularea (22 decembrie 2026)
 

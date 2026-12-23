@@ -40,8 +40,49 @@ o factură exportată din Saga, ca să vedem formatul.
 
 - Conturile (găzduire, bază de date, domeniu) sunt **pe numele firmei**; noi
   avem acces de colaborator. Dacă ne oprim, aplicația și datele rămân ale lor.
-- **Backup automat**, verificat din când în când că se poate restaura.
+- **Backup**: baza are recuperare automată pe ultimele ~3 zile; exportul bazei și copia fișierelor le facem noi, lunar
+  (tabelul din „Backup”, mai jos). Restaurarea s-a încercat pentru amândouă.
 - O singură instalare pentru toți, ca să nu fie nimic de întreținut la firmă.
+
+## Cum e făcută: Render și Cloudflare R2 (23 decembrie 2026)
+
+Aplicația are trei bucăți, fiecare la alt furnizor:
+
+| Ce | Unde | Ce ține |
+|---|---|---|
+| **Serverul** (aplicația) | Render, serviciul `izorep` (`srv-db8etiuq1p3s73ajg2bg`), Frankfurt, planul gratuit (adoarme după ~15 min fără folosire; prima pagină după aceea vine în ~1 min). Starter (7 $/lună) după cardul firmei | nimic al lui: pornește din cod la fiecare publicare |
+| **Baza de date** | Render Postgres 18 (`dpg-db8esphsrm7s73ed6klg-a`), Frankfurt, `basic-256mb`, 1 GB disc, 6 $/lună | lucrările, cererile (citite), ofertele, prețurile, stocul, situațiile, conturile, jurnalul; **și, pe fiecare rând cu fișier, cheia lui** în R2, mărimea și (la cereri și dosare) amprenta `sha256` |
+| **Fișierele** | Cloudflare R2, depozitul `izorep-fisiere`, jurisdicția UE; 0 $ până la 10 GB | cererile clienților (Excel), pozele din carnet, avizele și facturile, fișierele din dosare (și ofertele descărcate, care intră acolo) |
+
+Pe lângă ele: **GitHub** (codul și CI-ul) și, pentru laptop, depozitul `izorep-fisiere-dev` în R2 (local fără R2:
+SeaweedFS din `docker-compose.yml`, același cod).
+
+**Publicarea.** Un push pe `main` pornește CI-ul pe GitHub (typecheck, toate testele pe Postgres 18 și SeaweedFS,
+build). Doar cu CI-ul verde Render publică (`autoDeployTrigger: checksPass`): `npm ci && npm run build:server`, apoi
+la pornire `npm run db:migrate && npm run server`. Migrările noi rulează deci singure la publicare. Serverul nu pornește
+fără cele patru variabile `R2_*` (puse în setările serviciului pe Render, nu în repo) și verifică `/api/viu`.
+
+**Drumul unui fișier.** Pagina din browser vorbește doar cu serverul, niciodată direct cu R2; cheile R2 sunt doar pe
+server.
+
+- *Încărcat* (o cerere, o poză, un aviz, un fișier în dosar): serverul îl pune întâi în R2, sub o cheie nouă
+  `<firmă>/<tabel>/<id>/<scriere>`, apoi scrie rândul în bază cu cheia. Dacă R2 nu răspunde, omul primește un mesaj și
+  nu se salvează nimic (niciun rând fără fișier). Pozele mari puse în dosare pleacă din browser micșorate la 2048 px.
+- *Deschis / descărcat*: serverul citește cheia din bază, ia fișierul din R2 și îl trimite, cu tipul ținut pe rând.
+- *Șters* (o cerere, o lucrare, un fișier din dosar): se șterge rândul, iar după ce baza a confirmat, serverul șterge și
+  fișierul din R2. Dacă ștergerea din R2 nu reușește, rămâne un „orfan”, găsit de `npm run fisiere-r2 -- --orfani`.
+- Fișierele vechi (de dinainte de 22 decembrie) au fost mutate din bază în R2 pe 23 decembrie (24 de fișiere, 12,5 MB),
+  verificate pe amprentă. Coloanele vechi din bază sunt goale; se scot în Faza 5 din `docs/plan-r2.md`.
+
+**Ce se întâmplă dacă…**
+
+| | Efectul | Ce facem |
+|---|---|---|
+| Render (serverul) cade | aplicația nu se deschide; nimic nu se pierde | așteptăm; Render îl repornește |
+| R2 cade | aplicația merge, dar fișierele nu se pot pune sau deschide (mesaj pe ecran) | așteptăm; nu se scrie nimic pe jumătate |
+| Cineva șterge greșit o lucrare | rândurile dispar din bază, fișierele din R2 | baza: recuperarea la moment, dacă e în ultimele ~3 zile, altfel ultimul export; fișierele: din ultima copie lunară (ce s-a pus după copie și s-a șters e pierdut) |
+| Se strică baza | | recuperarea la moment (bază nouă), apoi aplicația legată de ea |
+| Se pierde cheia R2 / contul Cloudflare | fișierele nu se mai pot citi de server | cheie nouă din contul Cloudflare, pusă pe Render; în ultimă instanță, copia lunară în alt depozit (`--restaureaza`) |
 
 ## Ordinea
 
@@ -58,9 +99,24 @@ funcționează și niciun test nu semnalează. Detalii în `.claude/backend.md` 
 
 ## Backup: ce avem și cum se restaurează
 
+**Cât de des, pe scurt** (23 decembrie 2026). Automat e doar recuperarea bazei de la Render; restul îl pornim noi, de
+pe laptop. Nimic nu e programat să ruleze singur.
+
+| Ce | Cine îl face | Cât de des | Cât de departe înapoi | Ultimul |
+|---|---|---|---|---|
+| Baza: recuperarea la un moment dat | Render, singur, continuu | mereu | ~3 zile (pe 23 decembrie se putea întoarce până la 20 decembrie, 06:17) | — |
+| Baza: export (`pg_dump`) | noi, din API | lunar, și înaintea oricărei migrări care șterge ceva (Faza 5) | cât îl păstrăm | 23 decembrie 2026, 04:04 |
+| Fișierele din R2: copia pe disc | noi, `npm run fisiere-r2 -- --copie` | lunar (următorul pe la 23 ianuarie 2027) | ziua copiei | 23 decembrie 2026, 24 de fișiere în `~/Downloads/Radoia/backup-fisiere/` |
+| Potrivirea bază ↔ R2 | noi, `--orfani` | odată cu copia | — | 23 decembrie 2026: 24 / 24 |
+
+R2 nu pierde fișiere singur (Cloudflare le ține în mai multe locuri), dar **ce se șterge din aplicație se șterge
+definitiv**: nu are coș și n-are regulă de păstrare (hotărât de noi, `docs/plan-r2.md`, Faza 4). Copia lunară e plasa
+pentru asta; un fișier pus și șters între două copii nu se mai poate aduce. Exporturile bazei stau în lista de
+exporturi de pe Render; copia fișierelor stă deocamdată **doar pe laptopul lui Andrei** (de pus și pe un al doilea disc).
+
 Baza de pe Render e pe planul plătit (`basic-256mb`, din 15 noiembrie 2026), care are:
 
-- **Recuperare la un moment dat** (ultimele zile, din pagina bazei › Recovery): face o **bază nouă**, plătită
+- **Recuperare la un moment dat** (ultimele ~3 zile, din pagina bazei › Recovery): face o **bază nouă**, plătită
   separat, cu datele de la ora aleasă. De folosit doar la un accident; apoi aplicația se leagă de baza nouă.
 - **Export** (pagina bazei › Exports, sau `POST /v1/postgres/<id>/export` din API): un `pg_dump` în format
   director, arhivat, descărcabil. Nu costă.
