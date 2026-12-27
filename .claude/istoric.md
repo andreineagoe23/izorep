@@ -35,7 +35,38 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
-## 24 decembrie 2026 · Andrei (neagoeandrei23) · `r2-faza-5` (neunită)
+## 27 decembrie 2026 · Andrei (neagoeandrei23) · `main`
+
+Calculatorul: Docker cu Postgres și SeaweedFS, cheia Render în `.env`. Cerut: auditul planului R2, apoi „fă toți pașii
+acum, inclusiv push pe main”.
+
+### Făcut
+
+- `r2-faza-5` unită pe `main` (`c4cfb7f`) și publicată; ramura ștearsă. 0026 a rulat pe Render la 11:33 UTC. **Planul R2
+  (`docs/plan-r2.md`) e închis.**
+- Exporturile bazei de pe Render din 22, 23 și 27 decembrie descărcate în `~/Downloads/Radoia/backup-baza/` (laptopul lui
+  Andrei): Render le ține doar 7 zile. `docs/productie.md` corectat.
+
+### Verificat
+
+- Prima copie săptămânală programată (01:00 UTC): 24 / 24. Exportul din 23 decembrie, restaurat local: 24 de fișiere în bază.
+- 0026 pe copia exportului din 27 decembrie: 30 de tabele, 1589 de rânduri, identice în afară de coloanele scoase.
+- CI verde pe `main`: 1136 trecute, 71 sărite (fișierele clienților nu sunt în repo); toate 1207 local, pe 24 decembrie.
+- Pe Render, `proba-fisiere.ts` pe ISORAD, înainte și după 0026: trecută, nimic rămas. Datele firmei și cele 23 de fișiere
+  descărcate prin aplicație, identice înainte și după. Copia și `--orfani` după 0026 (cron job, de mână): 24 / 24, niciun orfan.
+
+### Pentru cine urmează
+
+1. Exportul bazei, lunar, **descărcat** (`docs/productie.md`, „Backup”); următorul pe la 27 ianuarie 2027.
+2. O bază locală cu fișiere încă în `bytea`: întâi `git checkout 25b85f2 && npm run fisiere-r2 -- --scrie`, apoi migrările.
+3. Bazele de probă `izorep_r2` (la 0025) și `izorep_f5` (la 0026): de șters când nu mai trebuie.
+
+### De hotărât de oameni
+
+- Cine plătește găzduirea mai târziu (cardul firmei sau noi, cu bani lunar de la ei). Până atunci, niciun plan plătit în plus.
+- Cheia R2 de producție: după istoric, Admin pe tot contul; de înlocuit cu una doar pe `izorep-fisiere` și `izorep-fisiere-copie`.
+
+## 24 decembrie 2026 · Andrei (neagoeandrei23) · `r2-faza-5` (unită pe 27 decembrie)
 
 Calculatorul: Docker cu Postgres și SeaweedFS, R2 de dev în `.env`. Cerut: „treci la faza 5 din plan-r2”.
 

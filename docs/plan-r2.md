@@ -225,6 +225,8 @@ deci așteptarea nu mai proba nimic):
   înainte și după.
 - Exportul din 23 decembrie (ultimul cu fișierele în bază) descărcat și restaurat de probă: 24 / 24. Export nou
   (`2026-12-27T11:24Z`), descărcat, restaurat local; 0026 rulată pe copia lui.
+- Pe `main` și pe Render (0026 la 11:33 UTC): proba din nou trecută, datele și fișierele firmei identice, `--orfani` 24 / 24.
+  **Planul e închis.**
 
 ## Ce nu intră aici
 
