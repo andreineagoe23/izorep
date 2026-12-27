@@ -454,7 +454,7 @@ amprenta greșită, 400.
 - Cheia e `<tenant>/<tabel>/<id>/<scriere>` (`cheieFisier`; `<scriere>` nou la fiecare obiect), pe `cerere.cheie`, `fisier.cheie`, `document_furnizor.cheie`,
   `masuratoare.cheie`. Scrierea: `puneFisier` înaintea `insert`-ului, în tranzacție (depozit căzut: 503, niciun rând).
   Citirea: `octetii` după tranzacție, din depozit.
-- **0026** (Faza 5, ramura `r2-faza-5`): coloanele `bytea` au ieșit (`cerere.fisier`, `fisier.continut`,
+- **0026** (Faza 5): coloanele `bytea` au ieșit (`cerere.fisier`, `fisier.continut`,
   `document_furnizor.fisier`, `masuratoare.poza`), `cheie` e `NOT NULL` (afară de `masuratoare`: fără ea, pagina scrisă de
   mână); CHECK-urile, `mutare_fisier_permisa` și ramura de mutare din trigger-e au plecat (`doar_adaugare`,
   `fisier_neschimbat` ca înainte de 0025). Migrarea refuză (în DO, cu mesaj) dacă mai e vreun rând cu fișierul în bază:

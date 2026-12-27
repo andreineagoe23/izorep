@@ -194,7 +194,7 @@ Ca la fazele v2, pe ramura `r2-fisiere`:
    proba din Faza 10 (`e2e.mjs`, ISORAD, ștearsă după) și descărcarea fișierelor vechi ale firmei.
 5. După o săptămână fără probleme: migrarea care scoate coloanele `bytea` (separat, cu backup-ul făcut înainte).
 
-**Făcut (24 decembrie 2026, ramura `r2-faza-5`, neunită):**
+**Făcut (24 decembrie 2026, ramura `r2-faza-5`; unită pe 27 decembrie, mai jos):**
 
 - Punctul 1: CI-ul rulează suita cu Postgres și SeaweedFS din Faza 1. Aici: typecheck, `build:server`, **1207 teste**
   (`IZOREP_DB=izorep_f5`, după 0026), `drizzle-kit check` și `generate` („No schema changes”).
@@ -217,6 +217,14 @@ Ca la fazele v2, pe ramura `r2-fisiere`:
   decembrie), și atunci doar după un export nou al bazei de pe Render (Dashboard › baza › Backups / Export): 0026 rulează
   la pornire și nu se poate întoarce fără restaurare.
 - Rămas: punctul 4 pe Render (proba prin API pe ISORAD, ștearsă după): neîncercat în sesiunea asta, scrie în baza firmei.
+
+**27 decembrie 2026, unirea** (cu acordul lui Andrei, înainte de 30 decembrie: de la mutare nu intrase niciun fișier nou,
+deci așteptarea nu mai proba nimic):
+
+- Punctul 4, pe Render, înainte de 0026: proba prin API pe ISORAD trecută, nimic rămas în depozit, datele firmei identice
+  înainte și după.
+- Exportul din 23 decembrie (ultimul cu fișierele în bază) descărcat și restaurat de probă: 24 / 24. Export nou
+  (`2026-12-27T11:24Z`), descărcat, restaurat local; 0026 rulată pe copia lui.
 
 ## Ce nu intră aici
 

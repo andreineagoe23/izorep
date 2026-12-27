@@ -73,7 +73,7 @@ server.
 - *Șters* (o cerere, o lucrare, un fișier din dosar): se șterge rândul, iar după ce baza a confirmat, serverul șterge și
   fișierul din R2. Dacă ștergerea din R2 nu reușește, rămâne un „orfan”, găsit de `npm run fisiere-r2 -- --orfani`.
 - Fișierele vechi (de dinainte de 22 decembrie) au fost mutate din bază în R2 pe 23 decembrie (24 de fișiere, 12,5 MB),
-  verificate pe amprentă. Coloanele vechi din bază sunt goale; se scot în Faza 5 din `docs/plan-r2.md`.
+  verificate pe amprentă. Coloanele vechi din bază se scot cu migrarea 0026 (Faza 5 din `docs/plan-r2.md`).
 
 **Ce se întâmplă dacă…**
 
@@ -108,7 +108,7 @@ Render, duminica). Exportul bazei și copia pe disc le pornim noi, de pe laptop.
 | Ce | Cine îl face | Cât de des | Cât de departe înapoi | Ultimul |
 |---|---|---|---|---|
 | Baza: recuperarea la un moment dat | Render, singur, continuu | mereu | ~3 zile (pe 23 decembrie se putea întoarce până la 20 decembrie, 06:17) | — |
-| Baza: export (`pg_dump`) | noi, din API | lunar, și înaintea oricărei migrări care șterge ceva (Faza 5) | cât îl păstrăm | 23 decembrie 2026, 04:04 |
+| Baza: export (`pg_dump`) | noi, din API | lunar, și înaintea oricărei migrări care șterge ceva (Faza 5) | cât îl păstrăm **noi**: Render îl șterge după 7 zile, deci se descarcă de fiecare dată | 27 decembrie 2026, 11:24, în `~/Downloads/Radoia/backup-baza/` (lângă cele din 22 și 23 decembrie) |
 | Fișierele din R2: copia în `izorep-fisiere-copie` | cron job-ul `izorep-copie-fisiere`, singur (`--copie-in`) | săptămânal, duminica 01:00 UTC (04:00 la București) | tot ce a existat vreodată (copia nu șterge) | 23 decembrie 2026, 12:26 (rulat de mână): 24 aduse, 12,5 MB, 6 s |
 | Potrivirea bază ↔ R2 | același cron job, după copie (`--orfani`) | săptămânal | — | 23 decembrie 2026: 24 / 24 |
 | Fișierele din R2: copia pe disc | noi, `npm run fisiere-r2 -- --copie` | din când în când (o dată la câteva luni): e plasa pentru pierderea contului Cloudflare | ziua copiei | 23 decembrie 2026, 24 de fișiere în `~/Downloads/Radoia/backup-fisiere/` |
@@ -117,7 +117,7 @@ R2 nu pierde fișiere singur (Cloudflare le ține în mai multe locuri), dar **c
 definitiv** din `izorep-fisiere`: nu are coș și n-are regulă de păstrare (hotărât de noi, `docs/plan-r2.md`, Faza 4).
 Copia săptămânală e plasa pentru asta: nu șterge nimic din `izorep-fisiere-copie`, deci un fișier șters rămâne acolo;
 doar unul pus și șters în aceeași săptămână nu se mai poate aduce. Ea stă în același cont Cloudflare: de pierderea
-contului apără doar copia pe disc. Exporturile bazei stau în lista de exporturi de pe Render.
+contului apără doar copia pe disc. Exporturile bazei stau pe Render doar 7 zile: se descarcă pe laptop, în `~/Downloads/Radoia/backup-baza/`.
 
 Baza de pe Render e pe planul plătit (`basic-256mb`, din 15 noiembrie 2026), care are:
 

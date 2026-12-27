@@ -1,9 +1,17 @@
 # Stare curentă
 
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
-> Ultima actualizare: 24 decembrie 2026.
+> Ultima actualizare: 27 decembrie 2026.
 
-## 24 decembrie 2026: fișierele pe R2, Faza 5, pe `r2-faza-5` (neunită)
+## 27 decembrie 2026: fișierele pe R2, Faza 5, unită pe `main`
+
+Unită înainte de 30 decembrie, cu acordul lui Andrei: de la mutare nu intrase niciun fișier nou, deci așteptarea nu proba
+nimic. Înainte: proba fișierelor pe Render (ISORAD, ștearsă după, datele firmei identice), exportul nou al bazei descărcat
+și restaurat local, 0026 probată pe copia lui. Găsit: Render ține exporturile bazei doar 7 zile, deci se descarcă în
+`~/Downloads/Radoia/backup-baza/`. Prima copie săptămânală programată (27 decembrie, 01:00 UTC): 24 / 24. Hotărât de Andrei:
+niciun plan plătit în plus momentan (serverul rămâne pe gratuit). Detalii: `docs/plan-r2.md`, Faza 5.
+
+## 24 decembrie 2026: fișierele pe R2, Faza 5, pe `r2-faza-5` (unită pe 27 decembrie)
 
 `docs/plan-r2.md`, Faza 5, „Făcut”: proba fișierelor prin API (`scripts/proba-fisiere.ts`) și drumul în browser, local pe
 SeaweedFS și pe `izorep-fisiere-dev`, fiecare fișier identic pe sha256, ștergerea lucrării goală în depozit. Migrarea
