@@ -24,7 +24,7 @@ import { legaPanouStergere } from "../confirmare.js";
 import { gasesteLucrarea, lucrariDin } from "../lucrare.js";
 
 const TITLU = "Beneficiari";
-const SUBTITLU = "Fiecare beneficiar, cu un dosar pentru fiecare lucrare. Ofertele, situațiile și comenzile intră singure când le descarci.";
+const SUBTITLU = "Câte un dosar pentru fiecare lucrare. Ce descarci din aplicație intră singur în el.";
 
 /** Ce s-a întâmplat pe pagina de dinainte (dosar șters, beneficiari uniți), spus o dată pe următoarea. */
 let mesajUrmator = "";

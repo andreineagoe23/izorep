@@ -293,7 +293,8 @@ export function exportPeEcran(d: DocumentOferta): string {
         <div><dt>Beneficiar</dt><dd>${camp(a.client)}</dd></div>
         <div><dt>Obiectiv</dt><dd>${camp(a.obiectiv)}</dd></div>
       </dl>
-      <button type="button" class="secundar" data-pas="3">Completează datele ofertei</button>
+      ${[a.numar, a.persoana, a.client, a.obiectiv].every((v) => v.trim()) ? ""
+        : `<button type="button" class="secundar" data-pas="3">Completează datele ofertei</button>`}
     </header>
     ${corp ? `<div class="tabelwrap ex-tabelwrap" tabindex="0"><table class="ex-tabel">
       <thead><tr>${col.map(([t, c]) => `<th scope="col" class="ex-col-${c}${c === "n" ? " n" : ""}">${t}</th>`).join("")}</tr></thead>

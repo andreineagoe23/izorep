@@ -93,7 +93,7 @@ const mesaje = (s: StarePagina): string =>
   `<p class="hint" role="status" id="dosar-info" style="margin:0"${s.info ? "" : " hidden"}>${esc(s.info ?? "")}</p>${
     s.eroare ? `<p class="alerta" role="alert" style="white-space:pre-line">${esc(s.eroare)}</p>` : ""}`;
 
-const inapoi = (href: string, text: string): string => `<p style="margin:0"><a class="legatura" href="${href}">← ${esc(text)}</a></p>`;
+const inapoi = (href: string, text: string): string => `<a class="legatura" href="${href}">← ${esc(text)}</a>`;
 
 function butoaneAdauga(s: StarePagina, cuDosarNou: boolean): string {
   const stop = s.lucreaza ? " disabled" : "";
@@ -128,14 +128,14 @@ function explicaFisier(f: FisierDosar): string {
 export interface RandFisier { nume: string; sub?: string; marime?: number; cand?: string; href: string; descarca: boolean; sterge?: string }
 
 function tabelFisiere(randuri: readonly RandFisier[], linkuriStergere: boolean): string {
-  return tabel(["Fișierul", "Mărimea", "Data", ""], randuri.map((r) => `<tr>
+  // Fără mărime (29 decembrie 2026): nu ajută la găsirea fișierului; rămâne la confirmarea ștergerii.
+  return `<div class="tabel-dosar">${tabel(["Fișierul", "Data", ""], randuri.map((r) => `<tr>
     <td><b style="overflow-wrap:anywhere">${esc(r.nume)}</b>${r.sub ?? ""}</td>
-    <td class="fix">${r.marime !== undefined ? marimeText(r.marime) : ""}</td>
     <td class="fix">${r.cand ? esc(dataScurta(r.cand)) : ""}</td>
     <td class="fix"><a class="secundar" href="${esc(r.href)}" ${r.descarca ? "download" : 'target="_blank" rel="noopener"'} aria-label="${
       r.descarca ? "Descarcă" : "Deschide"} ${esc(r.nume)}">${r.descarca ? "Descarcă" : "Deschide"}</a>${
       linkuriStergere && r.sterge ? ` <button type="button" class="secundar" data-act="sterge-fisier" data-id="${esc(r.sterge)}" aria-label="Șterge ${esc(r.nume)}">Șterge</button>` : ""}</td>
-  </tr>`));
+  </tr>`))}</div>`;
 }
 
 const randDin = (f: FisierDosar, link: (id: string) => string): RandFisier => ({
@@ -170,8 +170,7 @@ export function paginaBeneficiar(st: StareDosare, b: Beneficiar, s: StarePagina,
   const fisiere = st.fisiere.filter((f) => f.beneficiar === b.id && !f.dosar);
   const altii = st.beneficiari.filter((x) => x.firma === b.firma && x.id !== b.id);
   return `<div class="imp">
-    ${inapoi(adresaBeneficiari(b.firma), "Toți beneficiarii")}
-    <header class="pagina-antet"><div><p class="hint">${esc(firmaDupa(b.firma)?.scurt ?? b.firma)} · ${
+    <header class="pagina-antet"><div class="pagina-sus">${inapoi(adresaBeneficiari(b.firma), "Toți beneficiarii")}<p class="hint">${esc(firmaDupa(b.firma)?.scurt ?? b.firma)} · ${
       lucrari.length ? lucrariText(lucrari.length) : "nicio lucrare"}</p></div>${butoaneAdauga(s, true)}</header>
     ${mesaje(s)}
     ${s.formular === "dosar-nou" ? formularNume("form-dosar-nou", "Numele dosarului", "", "Fă dosarul") : ""}
@@ -225,9 +224,10 @@ export function paginaDosar(
   const puse = fisiere.filter((f) => f.fel === "incarcat");
   const copii = st.dosare.filter((x) => x.parinte === d.id).sort((x, y) => x.nume.localeCompare(y.nume, "ro"));
   const deLucrare = eDosarDeLucrare(d);
-  const sus = `${inapoi(adresaDosar(b.id, parinte?.id), parinte ? parinte.nume : b.denumire)}
-    <header class="pagina-antet"><div><p class="hint">${esc(b.denumire)}${parinte ? ` · ${esc(parinte.nume)}` : ""}${
-      deLucrare && a.lucrare ? ` · <a class="legatura" href="${esc(a.lucrare)}">Deschide lucrarea</a>` : ""}</p></div>${butoaneAdauga(s, deLucrare)}</header>
+  // Beneficiarul stă deja în „← Nisal”; se scrie doar când înapoi duce la alt dosar.
+  const sus = `<header class="pagina-antet"><div class="pagina-sus">${inapoi(adresaDosar(b.id, parinte?.id), parinte ? parinte.nume : b.denumire)}${
+      parinte ? `<p class="hint">${esc(b.denumire)}</p>` : ""}${
+      deLucrare && a.lucrare ? `<a class="legatura" href="${esc(a.lucrare)}">Deschide lucrarea</a>` : ""}</div>${butoaneAdauga(s, deLucrare)}</header>
     ${mesaje(s)}
     ${s.formular === "dosar-nou" ? formularNume("form-dosar-nou", "Numele dosarului", "", "Fă dosarul") : ""}
     ${s.formular === "redenumeste" ? formularNume("form-redenumeste", "Numele nou al dosarului", d.nume, "Salvează numele") : ""}`;
@@ -249,6 +249,5 @@ export function paginaDosar(
     ${grupe.map((g) => `<section class="imp-card"><h2>${g.titlu}</h2>${tabelFisiere(g.randuri, false)}</section>`).join("")}
     ${copii.length ? `<section class="imp-card"><h2>Dosare făcute de voi</h2>${tabelDosare(st, copii)}</section>` : ""}
     ${cardPuse}
-    <p class="hint" style="margin:0">Ofertele, situațiile, recepțiile și comenzile intră singure aici când le descarci, exact cum au plecat.</p>
   </div>`;
 }

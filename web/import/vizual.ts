@@ -7,7 +7,7 @@ import {
   FORME_EDITOR, MATERIAL, MATERIALE, MOTIV, STARE, grosimi,
   ajutorDiametru, inteles, motiveLinie, stareLinie, type CodMotiv, type Sistem, type Stare,
 } from "./text.js";
-import { numarScris } from "../celula.js";
+import { numarInCaseta, numarInCelula, numarScris } from "../celula.js";
 
 /**
  * Bucatile ecranului de import, ca functii pure: date in, HTML out.
@@ -275,7 +275,7 @@ export interface OptiuniEditor {
 }
 
 const MATERIALE_STRAT = MATERIALE.filter((s) => s !== "goluri_foc");
-const numarCamp = (v: number | null): string => (v === null ? "" : String(v));
+const numarCamp = numarInCaseta;
 
 /** Un strat peste primul, in editor: materialul, grosimea lui si „×". */
 export function randStrat(i: number, s: { sistem: Sistem; grosime_mm: number | null }): string {
@@ -322,7 +322,7 @@ export function editorPozitie(l: LinieProcesata, o: OptiuniEditor = {}): string 
   const liste = MATERIALE_STRAT.filter((m) => grosimi(m).length > 0).map((m) =>
     `<datalist id="ed-g-${i}-${m}">${grosimi(m).map((g) => `<option value="${g}"></option>`).join("")}</datalist>`).join("");
   const cantitate = `${c?.cantitate ? `<label>${esc(c.cantitate.eticheta.slice(0, 30))}
-      <input name="cantitate" data-cel="${c.cantitate.cel}" type="text" inputmode="decimal" step="any" min="0" value="${c.cantitate.v}" /></label>` : ""}
+      <input name="cantitate" data-cel="${c.cantitate.cel}" type="text" inputmode="decimal" step="any" min="0" value="${esc(numarInCaseta(c.cantitate.v))}" /></label>` : ""}
     ${c?.um ? `<label>${esc(c.um.eticheta.slice(0, 30))}
       <input name="um" data-cel="${c.um.cel}" value="${esc(String(c.um.v))}" list="ed-um-${i}" autocomplete="off" />
       <datalist id="ed-um-${i}"><option value="ml"></option><option value="buc"></option><option value="mp"></option></datalist></label>` : ""}`;
@@ -330,7 +330,7 @@ export function editorPozitie(l: LinieProcesata, o: OptiuniEditor = {}): string 
   const ajutor = ajutorDiametru(l);
   // Pretul pus de mana: pentru ce nu acopera listele (echipamente la comanda,
   // livrarea tevii cu izolatia inclusa). Gol = pretul din lista.
-  const manual = l.pret && "manual" in l.pret && l.pret.manual ? String(l.pret.pret_unitar) : "";
+  const manual = l.pret && "manual" in l.pret && l.pret.manual ? numarInCaseta(l.pret.pret_unitar) : "";
   const pretManual = `<label class="imp-editor-pret">Preț unitar pus de mână (€)
       <input name="pret_manual" type="text" inputmode="decimal" step="any" min="0" value="${manual}" placeholder="din listă" />
       <span class="imp-ajutor">Gol = prețul din listă. Pentru ce nu acoperă listele.</span></label>`;
@@ -493,7 +493,7 @@ export function detaliuValoare(adaosFoc: number, ajustare: number, discount = 0,
     adaosFoc > 0 ? `include ${suma(adaosFoc, simbol)}: +20 % pe totalul închiderilor la foc (ofertă industrială)` : "",
     discount > 0 ? `după discountul de ${String(discount).replace(".", ",")} %` : "",
   ].filter(Boolean);
-  return parti.length ? esc(parti.join(" · ")) : "Prețurile din liste, neajustate.";
+  return esc(parti.join(" · "));
 }
 
 /**
@@ -545,11 +545,10 @@ export function ecranOferta(o: OptiuniOferta): string {
         <p class="imp-ajutor" id="ajutor-curs">${ajutorCurs(o.antet)}</p>` : ""}
       </div>
       <div class="imp-campuri imp-oferta-procente">
-        ${camp("ajustare", "Ajustare prețuri (%)", String(o.ajustare),
+        ${camp("ajustare", "Ajustare prețuri (%)", numarInCelula(o.ajustare),
           'type="text" inputmode="decimal" min="-50" max="100" step="any" aria-describedby="ajutor-ajustare"')}
-        ${camp("discount", "Discount (%)", String(o.antet.discount), 'type="text" inputmode="decimal" min="0" max="100" step="any"')}
-        <p class="imp-ajutor" id="ajutor-ajustare">Ajustarea mută toate prețurile: 10 = cu 10 % mai mari, −5 = mai mici.
-          Pe un singur rând se pune la verificare, în căsuța „± %” de sub preț.</p>
+        ${camp("discount", "Discount (%)", numarInCelula(o.antet.discount), 'type="text" inputmode="decimal" min="0" max="100" step="any"')}
+        <p class="imp-ajutor" id="ajutor-ajustare">Ajustarea schimbă toate prețurile: 10 = cu 10 % mai mari, −5 = cu 5 % mai mici.</p>
       </div>
       ${o.areFoc ? `<label class="imp-bifa"><input type="checkbox" name="adaosFoc" value="da"${o.antet.adaosFoc !== false ? " checked" : ""} />
         Adaugă 20 % pe totalul închiderilor la foc</label>` : ""}
@@ -564,8 +563,8 @@ export function ecranOferta(o: OptiuniOferta): string {
             <button type="submit" name="fel" value="noi" class="secundar">Descarcă oferta în formatul nostru</button>`
           : `<button type="submit" name="fel" value="noi" class="${principal}">Descarcă oferta</button>`}
       </div>
-      ${o.inFisierulClientului ? `<p class="hint" style="margin:0">În fișierul clientului: foile lui, neschimbate. Prețurile intră
-        în coloanele lui de preț; totalul și calculul sunt pe foaia nouă „Calcul”.</p>` : ""}
+      ${o.inFisierulClientului ? `<p class="hint" style="margin:8px 0 0">În fișierul clientului prețurile intră în coloanele lui;
+        totalul e pe foaia nouă „Calcul”.</p>` : ""}
     </section>
   </form>`;
 }

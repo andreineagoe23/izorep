@@ -46,7 +46,7 @@ import { receptieDinCitire, type ReceptieCitita } from "../../src/stoc/aviz.js";
 import { pretPropus, preturiArticol } from "../../src/stoc/preturi-furnizori.js";
 import { denumireComanda, kgPeMp } from "../../src/stoc/produse.js";
 import { articolDin, type Articol, type Miscare } from "../../src/stoc/registru.js";
-import { numarScris } from "../celula.js";
+import { numarInCaseta, numarScris } from "../celula.js";
 
 const STARE: Record<StareComanda, [string, "ok" | "atentie" | "neutru"]> = {
   ciorna: ["ciornă", "neutru"],
@@ -255,9 +255,9 @@ export const ecran: Ecran = {
       if (s === "ciorna") {
         const randuri = c.linii.map((l) => `<tr>
           <td>${esc(denumireComanda(l.articol))}<br><span class="hint">${esc(numeArticol(l.articol))}</span></td>
-          <td class="n"><input name="q-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" value="${l.cantitate}" aria-label="Cantitate, ${unitate(l.articol.um)}" />
+          <td class="n"><input name="q-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" value="${numarInCaseta(l.cantitate)}" aria-label="Cantitate, ${unitate(l.articol.um)}" />
             ${unitate(l.articol.um)}${kg(l)}</td>
-          <td class="n"><input name="pr-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" value="${l.pret?.valoare ?? ""}" aria-label="Preț fără TVA, pe ${umDocument(l.articol)}" />
+          <td class="n"><input name="pr-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" value="${numarInCaseta(l.pret?.valoare)}" aria-label="Preț fără TVA, pe ${umDocument(l.articol)}" />
             <select name="mo-${esc(l.id)}" aria-label="Moneda prețului"><option value="RON"${l.pret?.moneda !== "EUR" ? " selected" : ""}>lei</option><option value="EUR"${l.pret?.moneda === "EUR" ? " selected" : ""}>€</option></select>
             <br><span class="hint">pe ${umDocument(l.articol)}${l.pret?.sursa ? ` · ${esc(l.pret.sursa)}` : l.pret ? " · scris de mână" : ` · ${esc(altFurnizor(l.articol, c.furnizor))}`}</span></td>
           <td class="fix">${c.linii.length > 1
@@ -394,9 +394,9 @@ export const ecran: Ecran = {
         const pretCitit = dinCitire?.pret?.valoare;
         return `<tr>
           <td>${esc(denumireComanda(l.articol))}</td>
-          <td class="n"><input name="r-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" value="${primitAcum}" aria-label="Primit, ${d.um}" />
+          <td class="n"><input name="r-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" value="${numarInCaseta(primitAcum)}" aria-label="Primit, ${d.um}" />
             <span class="hint">${d.um}</span></td>
-          <td class="n"><input name="p-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" value="${pretCitit ?? ""}"
+          <td class="n"><input name="p-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" value="${numarInCaseta(pretCitit)}"
             placeholder="${l.pret ? esc(`așteptat ${cifra(l.pret.valoare)}`) : ""}" aria-label="Preț unitar, pe ${d.um}" />
             <span class="hint">pe ${d.um}${l.pret ? ` · așteptat ${esc(bani(l.pret))}` : ""}</span></td>
         </tr>`;
@@ -418,8 +418,8 @@ export const ecran: Ecran = {
             <div class="imp-campuri">
               <label>Seria (opțional)<input name="serie" autocomplete="off" value="${esc(doc?.serie ?? "")}" /></label>
               <label>Moneda prețurilor<select name="moneda"><option value="RON"${sel("RON", r?.moneda ?? "RON")}>lei</option><option value="EUR"${sel("EUR", r?.moneda)}>euro</option></select></label>
-              <label>Cursul de pe factură (lei pentru 1 €)<input name="curs" type="text" inputmode="decimal" step="any" min="0" value="${r?.curs ?? ""}" /></label>
-              <label>Transport pe document (opțional, în moneda de mai sus)<input name="transport" type="text" inputmode="decimal" step="any" min="0" value="${r?.transport ?? ""}" /></label>
+              <label>Cursul de pe factură (lei pentru 1 €)<input name="curs" type="text" inputmode="decimal" step="any" min="0" value="${numarInCaseta(r?.curs)}" /></label>
+              <label>Transport pe document (opțional, în moneda de mai sus)<input name="transport" type="text" inputmode="decimal" step="any" min="0" value="${numarInCaseta(r?.transport)}" /></label>
               <label>Unde a ajuns marfa<select name="spre">${ALEGERI.map((d) =>
                 `<option value="${esc(d.id)}"${d.id === c.spre ? " selected" : ""}>${esc(d.nume)}</option>`).join("")}</select></label>
             </div>
@@ -445,7 +445,7 @@ export const ecran: Ecran = {
         const d = peDocument(l.articol, m.cantitate);
         const pret = r?.linii[l.id]?.pret?.valoare;
         return `<tr><td>${esc(denumireComanda(l.articol))}</td><td class="n">${cifra(d.valoare)} ${d.um}</td>
-          <td class="n"><input name="f-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" required value="${pret ?? ""}"
+          <td class="n"><input name="f-${esc(l.id)}" type="text" inputmode="decimal" step="any" min="0" required value="${numarInCaseta(pret)}"
             placeholder="${l.pret ? esc(`așteptat ${cifra(l.pret.valoare)}`) : ""}" aria-label="Preț unitar pe ${d.um}" />
             <span class="hint">pe ${d.um}${l.pret ? ` · așteptat ${esc(bani(l.pret))}` : ""}</span></td></tr>`;
       });
@@ -459,8 +459,8 @@ export const ecran: Ecran = {
             <label>Numărul facturii<input name="numar" autocomplete="off" required value="${esc(doc?.numar ?? "")}" /></label>
             <label>Data facturii<input name="data" type="date" value="${esc(doc?.data ?? azi())}" required /></label>
             <label>Moneda prețurilor<select name="moneda"><option value="RON">lei</option><option value="EUR"${r?.moneda === "EUR" ? " selected" : ""}>euro</option></select></label>
-            <label>Cursul de pe factură (lei pentru 1 €)<input name="curs" type="text" inputmode="decimal" step="any" min="0" value="${r?.curs ?? ""}" /></label>
-            <label>Transport pe factură (opțional)<input name="transport" type="text" inputmode="decimal" step="any" min="0" value="${r?.transport ?? ""}" /></label>
+            <label>Cursul de pe factură (lei pentru 1 €)<input name="curs" type="text" inputmode="decimal" step="any" min="0" value="${numarInCaseta(r?.curs)}" /></label>
+            <label>Transport pe factură (opțional)<input name="transport" type="text" inputmode="decimal" step="any" min="0" value="${numarInCaseta(r?.transport)}" /></label>
           </div>
           ${avizeFaraFactura(c).length > 1 || (st.miscari.some((m) => m.comanda?.id === c.id && m.document?.tip === "factura"))
               ? `<p class="hint" >Dacă factura e aceeași cu cea de pe alt aviz al comenzii, transportul se socotește o singură dată.</p>` : ""}

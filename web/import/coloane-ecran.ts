@@ -14,7 +14,7 @@ import { amprentaFoaie, coloanaDimensiune, coloaneCantitate } from "../../src/im
 import { reconstruieste } from "../../src/import/editare.js";
 import type { MapareSalvata } from "../../src/import/cache-mapari.js";
 import type { FoaieBruta } from "../../src/import/parse-workbook.js";
-import { esc } from "../ecrane/tip.js";
+import { cate, esc } from "../ecrane/tip.js";
 import { salveazaAlegerea } from "./mapari-firma.js";
 
 export interface StareColoane {
@@ -70,9 +70,22 @@ function alegere(s: StareColoane): string {
   </div>`;
 }
 
+/** „Cantitatea e în coloana E, pe toate cele 8 foi.”; cu coloane diferite, doar câte foi sunt. */
+function rezumatFoi(stari: readonly StareColoane[]): string {
+  const q = stari[0]!.citite?.cantitate ?? null;
+  return q !== null && stari.every((s) => s.citite?.cantitate === q)
+    ? `Cantitatea e în coloana ${coloana(q)}, pe toate cele ${cate(stari.length, "foi")}.`
+    : `De unde s-au citit cantitățile, pe ${cate(stari.length, "foi")}`;
+}
+
 export function randColoane(stari: readonly StareColoane[]): string {
   if (stari.length === 0) return "";
-  return `<div class="imp-coloane-rand">${stari.map((s) => propozitie(s) + (s.alegere ? alegere(s) : "")).join("")}</div>`;
+  const foi = stari.map((s) => propozitie(s) + (s.alegere ? alegere(s) : "")).join("");
+  // Mai multe foi: un singur rând, care se desface (29 decembrie 2026; opt foi împingeau verificarea sub ecran).
+  // Rămâne desfăcut cât se aleg coloanele și când pe vreo foaie nu s-au găsit.
+  if (stari.length === 1) return `<div class="imp-coloane-rand">${foi}</div>`;
+  const deschis = stari.some((s) => s.alegere || !s.citite);
+  return `<details class="imp-coloane-rand"${deschis ? " open" : ""}><summary>${rezumatFoi(stari)}</summary>${foi}</details>`;
 }
 
 export interface OptiuniControl {

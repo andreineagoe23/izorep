@@ -119,7 +119,7 @@ async function deseneazaLista(root: HTMLElement): Promise<void> {
     ${mesajLista ? `<p class="hint" role="status" style="margin:0">${esc(mesajLista)}</p>` : ""}
     <nav class="file" aria-label="Stadiul lucrărilor">${STADII.map(fila).join("")}</nav>
     ${pe.length === 0 ? `<p class="hint" style="margin:0">${gol[activ]}</p>`
-      : `<section class="imp-card">${tabel(
+      : `<section class="imp-card tabel-lucrari">${tabel(
         ["Lucrarea", "Oferta", ...(vedeCosturi() ? ["Valoare"] : []), "Urmează", ""], randuri,
         ["", "", ...(vedeCosturi() ? ["n"] : []), "", ""],
       )}</section>`}
@@ -263,10 +263,10 @@ async function deseneazaPagina(root: HTMLElement, idDinAdresa: string | null, se
     const detalii = `${refuzata(l) ? `${stare("refuzată", "atentie")} ` : ""}${l.plan?.inchis ? `${stare("închisă", "ok")} ` : ""}${
       esc(detaliiLucrare(l))}`.trim();
     const inapoi = `<a class="legatura" href="#/lucrari?firma=${firmaLucrare(l)}">← Toate lucrările</a>`;
-    // Fără nimic de spus sub titlu, „⋯” urcă lângă „← Toate lucrările”: singur pe un rând lăsa un gol.
-    elSus.innerHTML = `${detalii ? `<p style="margin:0">${inapoi}</p>` : ""}
-      <header class="pagina-antet${detalii ? "" : " doar-inapoi"}">
-        <div>${detalii ? `<p class="hint">${detalii}</p>` : inapoi}</div>
+    // Un singur rând: înapoi, ce e lucrarea, „⋯” (29 decembrie 2026; pe două rânduri, tabelul începea sub jumătatea ecranului).
+    elSus.innerHTML = `
+      <header class="pagina-antet doar-inapoi">
+        <div class="pagina-sus">${inapoi}${detalii ? `<p class="hint">${detalii}</p>` : ""}</div>
         <div class="mat-actiuni">${meniu(l)}</div>
       </header>
       ${randUrmeaza(s)}

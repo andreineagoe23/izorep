@@ -150,7 +150,7 @@ function zonaFisier(f: FormularFactura, citeste: boolean, pastreaza: boolean): s
       f.eAviz ? `<p class="alerta" role="alert">Documentul pare un aviz, nu o factură. Dacă ai comandat marfa din aplicație, apasă „A venit marfa” la comanda ei.</p>` : ""}` : "";
   return `<label class="imp-drop" style="min-height:0;padding:16px">
       <span class="imp-drop-buton">${citeste ? "Citește factura din poză sau PDF" : "Atașează factura (poză sau PDF)"}</span>
-      <span class="imp-drop-sub">${citeste ? "completează rândurile de mai jos; le verifici tu." : "rândurile le scrii tu mai jos."}</span>
+      <span class="imp-drop-sub">${citeste ? "Rândurile de mai jos se completează singure; le verifici tu." : "Rândurile le scrii tu mai jos."}</span>
       <input type="file" accept="image/*,application/pdf" data-fd-fisier />
     </label>${mesaj}`;
 }

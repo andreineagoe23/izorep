@@ -30,8 +30,8 @@ function cifre(toate: readonly Lucrare[]): string {
   const valoare = inLucru.reduce((t, l) => t + (l.oferta?.valoare ?? 0), 0);
   const indicatori = [
     indicator(nr(asteapta), "Oferte care așteaptă răspuns"),
-    indicator(nr(inLucru.length), "Lucrări deschise", "șantiere în lucru"),
-    ...(vedeCosturi() ? [indicator(eur(valoare), "Valoarea lor", "din oferte")] : []),
+    indicator(nr(inLucru.length), "Șantiere în lucru"),
+    ...(vedeCosturi() ? [indicator(eur(valoare), "Valoarea șantierelor în lucru")] : []),
   ];
   return `<div class="stats">${indicatori.join("")}</div>${vedeCosturi() ? "" : nota("Valorile nu se văd pe rolul ăsta.")}`;
 }
@@ -73,7 +73,6 @@ function grupuri(toate: readonly Lucrare[]): string {
 export const ecran: Ecran = {
   id: "tablou",
   titlu: "Acasă",
-  subtitlu: "Tot ce a rămas de făcut, pe fiecare lucrare.",
   async render(root) {
     const toate = lucrariDin(await listeaza(), citesteOferte(), citestePlanuri());
     root.innerHTML = `${cifre(toate)}${grupuri(toate)}`;

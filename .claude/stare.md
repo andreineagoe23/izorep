@@ -1,7 +1,21 @@
 # Stare curentă
 
 > Unde am ajuns, ce s-a decis și ce urmează. Actualizează la fiecare etapă.
-> Ultima actualizare: 27 decembrie 2026.
+> Ultima actualizare: 29 decembrie 2026.
+
+## 29 decembrie 2026: finisarea ecranelor, pe `ui-curatenie`
+
+Cerut de Andrei (pe Beneficiari „spațiul e imens între rânduri”): toate filele parcurse, 31 de pagini, pe copia bazei din
+27 decembrie. Regulile sunt în `.claude/ui.md`, „Finisarea din 29 decembrie”.
+
+| Ce s-a hotărât | De ce |
+|---|---|
+| Buguri: caseta de formular scrie numărul cu virgulă (`numarInCaseta`), la Închidere, Comenzi, Situații, Import | cu punct, 1,875 scris de aplicație se citea la salvare 1875; atingea cantități și prețuri cu exact trei zecimale |
+| Sub numele materialului se scrie doar ce nu e deja în coloane | „venit 50 ml · pe șantier 50 ml” repeta „Adus” |
+| Pus fără intrare: eticheta „Lipsește intrarea”, nu „Nu e pe listă” | asta are de făcut omul; pe Campus Ailinei sunt 30 |
+| Istoricul: fără id-uri, faptele la fel strânse („de 48 de ori”), câte 50 | 871 din ~1.150 de rânduri erau „a salvat cererea” |
+| Dosar: fără „Mărimea” | nu ajută la găsirea fișierului; rămâne la confirmarea ștergerii |
+| Coloanele citite, pe mai multe foi: un rând pliat | pe LISTA BOQ erau opt rânduri la fel |
 
 ## 27 decembrie 2026: fișierele pe R2, Faza 5, unită pe `main`
 

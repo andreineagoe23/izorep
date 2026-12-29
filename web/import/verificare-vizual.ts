@@ -236,7 +236,8 @@ function randText(p: PozitieOferta, l: LinieProcesata, o: OptiuniDocument, c: Co
     `<td data-camp="${camp}"${clasa ? ` class="${clasa}"` : ""} data-eticheta="${esc(et)}"><span class="ver-val">${v}</span></td>`;
   const mijloc = e.straturi_extra.filter((x) => !JACHETE.has(x.sistem));
   const rect = dimensiuniRectangulare(e, l.bruta.text);
-  const diametru = rect ? `${rect.a ?? "?"} × ${rect.b ?? "?"}`
+  // Fără nicio latură scrisă (tubulatura la m²) nu e nimic de întrebat: „? × ?” părea o lipsă.
+  const diametru = rect ? (rect.a === null && rect.b === null ? "—" : `${rect.a ?? "?"} × ${rect.b ?? "?"}`)
     : e.diametru_valoare === null ? "—"
       : `${eticheta(NOTATII, e.diametru_tip ?? "exterior")}${numarInCelula(e.diametru_valoare)}`;
   const desc = o.descriere?.(l)?.text ?? p.textClient;

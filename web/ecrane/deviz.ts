@@ -147,7 +147,7 @@ export const ecran: Ecran = {
             ["", "n", "n", "n"])}
           ${deVerificat.map((n) => `<p class="nota">${stare("De verificat", "atentie")} ${esc(n)}</p>`).join("")}
           ${(r.note ?? []).filter((n) => !deVerificat.includes(n)).map((n) => nota(esc(n))).join("")}
-          ${nota("Fiecare material se rotunjește la bani, apoi se adună. Al doilea strat se pune peste primul, deci prețul lui se caută la un diametru mai mare (cu de două ori grosimea primului).")}`;
+          ${r.straturi.length > 1 ? nota("Al doilea strat stă peste primul, deci prețul lui se ia la un diametru mai mare.") : ""}`;
       } catch (e) {
         const p = e instanceof PozitieNetarifata;
         $("#iesire").innerHTML = `

@@ -18,7 +18,7 @@ import { PRAG_PIERDERE, type ConsumMaterial, type ConsumSantier } from "../src/s
 import type { MaterialNecesar } from "../src/stoc/necesar.js";
 import { formularConsumMana, randPierdere } from "./consum-vizual.js";
 import { ATELIER, CENTRAL, inAtelier } from "../src/stoc/locuri.js";
-import { numarScris } from "./celula.js";
+import { numarInCelula, numarScris } from "./celula.js";
 
 const zi = (iso: string): string => new Date(iso).toLocaleDateString("ro-RO");
 const cant = (n: number, a: Articol): string => (n === 0 ? "—" : cantitate(n, a.um));
@@ -39,8 +39,12 @@ export interface RandLucrare {
   material?: MaterialNecesar;
   /** Trebuie, adus, comandat, rămas de comandat (ca în Materiale › De cumpărat). */
   d?: DeComandatSantier;
-  /** Ce s-a întâmplat cu el pe șantier: comandat, venit, pus, rămas, pierdere (text, neescapat). */
+  /** Ce nu se vede din coloane: cât s-a pus, cât a rămas, pierderea (text, neescapat). */
   intamplat: string[];
+  /** Cât a venit pe șantier, pentru „Adus” la materialul care nu e pe listă. */
+  venit?: number;
+  /** Pus mai mult decât a venit: lipsește o recepție sau o mutare. */
+  cuMinus?: boolean;
   /** Pierderea trece de prag. */
   pestePrag: boolean;
   /** Pe șantier peste ce mai trebuie (N15): se poate muta în depozit. */
@@ -58,18 +62,19 @@ export interface MaterialeLucrare {
 
 const PRAG_PROCENT = PRAG_PIERDERE * 100;
 
-/** Ce s-a întâmplat cu un material pe șantier; gol când nimic (atunci nici nu se scrie). */
+/**
+ * Ce s-a întâmplat cu un material pe șantier; gol când nimic (atunci nici nu se scrie). Din 29 decembrie 2026
+ * doar ce nu scrie deja pe rând: comandat, venit, ce mai trebuie și ce e în plus sunt în coloane și pe buton.
+ */
 function intamplat(r: RandMaterial | undefined, c: ConsumMaterial | undefined): { parti: string[]; pestePrag: boolean } {
   const parti: string[] = [];
   if (r) {
     const um = r.articol.um;
-    if (r.comandat) parti.push(`comandat ${cantitate(r.comandat, um)}`);
-    if (r.venit) parti.push(`venit ${cantitate(r.venit, um)}`);
-    if (r.pus) parti.push(`pus ${cantitate(r.pus, um)}`);
-    if (r.ramas > 0) parti.push(`pe șantier ${cantitate(r.ramas, um)}`);
-    if (r.pus > 0 && r.maiTrebuie > 0) parti.push(`mai trebuie ${cantitate(r.maiTrebuie, um)}`);
-    if (r.inPlus > 0) parti.push(`în plus ${cantitate(r.inPlus, um)}`);
-    if (r.ramas < 0) parti.push(`pus mai mult decât a venit cu ${cantitate(-r.ramas, um)}: lipsește recepția sau mutarea`);
+    // Nimic venit: „Adus —” și „Lipsește intrarea” spun deja că lipsește tot.
+    if (r.ramas < 0 && (r.venit > 0 || -r.ramas !== r.pus)) {
+      parti.push(`pus ${cantitate(r.pus, um)}, fără intrare pentru ${cantitate(-r.ramas, um)}`);
+    } else if (r.pus) parti.push(`pus ${cantitate(r.pus, um)}`);
+    if (r.ramas > 0 && r.ramas !== r.venit) parti.push(`pe șantier ${cantitate(r.ramas, um)}`);
   }
   let pestePrag = false;
   if (c && c.pierdereProcent !== null && Math.abs(c.pierdere) >= 0.005) {
@@ -102,34 +107,39 @@ export function randuriLucrare(x: MaterialeLucrare): { vazute: RandLucrare[]; st
     folosite.add(cheie);
     const i = prima ? intamplat(peCheie.get(cheie), consum.get(cheie)) : { parti: [], pestePrag: false };
     const plus = prima ? peCheie.get(cheie)?.inPlus ?? 0 : 0;
-    const rand: RandLucrare = { articol, material: m, ...(d ? { d } : {}), intamplat: i.parti, pestePrag: i.pestePrag, ...(plus ? { inPlus: plus } : {}) };
+    const rand: RandLucrare = { articol, material: m, ...(d ? { d } : {}), intamplat: i.parti, pestePrag: i.pestePrag, ...(plus ? { inPlus: plus } : {}),
+      ...(prima && (peCheie.get(cheie)?.ramas ?? 0) < 0 ? { cuMinus: true } : {}) };
     // Cu minus pe șantier (C-30) rândul nu se strânge: e motivul pentru care nu se poate închide.
-    const minus = prima && (peCheie.get(cheie)?.ramas ?? 0) < 0;
-    (felMaterial(m, d) === "gata" && !i.pestePrag && !plus && !minus ? strinse : vazute).push(rand);
+    (felMaterial(m, d) === "gata" && !i.pestePrag && !plus && !rand.cuMinus ? strinse : vazute).push(rand);
   }
   for (const r of x.santier.randuri) {
     const cheie = cheieBaza(r.articol);
     if (folosite.has(cheie)) continue;
     folosite.add(cheie);
     const i = intamplat(r, consum.get(cheie));
-    vazute.push({ articol: r.articol, intamplat: i.parti, pestePrag: i.pestePrag, ...(r.inPlus ? { inPlus: r.inPlus } : {}) });
+    vazute.push({ articol: r.articol, intamplat: i.parti, pestePrag: i.pestePrag, venit: r.venit,
+      ...(r.inPlus ? { inPlus: r.inPlus } : {}), ...(r.ramas < 0 ? { cuMinus: true } : {}) });
   }
   // Un singur rând strâns n-ar economisi nimic: se arată.
   return strinse.length < 2 ? { vazute: [...vazute, ...strinse], strinse: [] } : { vazute, strinse };
 }
 
+const LIPSESTE_INTRAREA = "Lipsește intrarea";
+
 function randLucrare(r: RandLucrare): string {
   const um = r.articol.um;
   const trebuie = r.d ? r.d.necesar : r.material ? (um === "ml" ? r.material.ml : r.material.m2) : 0;
-  const stareRand = r.material ? stareMaterial(r.material, r.d) : stare("Nu e pe listă", "neutru");
+  const adus = r.d ? r.d.adus : r.venit ?? 0;
+  const stareRand = `${r.material ? stareMaterial(r.material, r.d) : r.cuMinus ? "" : stare("Nu e pe listă", "neutru")}${
+    r.cuMinus ? ` ${stare(LIPSESTE_INTRAREA, "atentie")}` : ""}`.trim();
   return `<tr>
     <td>${esc(numeArticol(r.articol))}${r.material?.manual ? `<br><span class="hint">adăugat de mână: ${esc(r.material.manual)}</span>` : ""}${
       r.intamplat.length ? `<br><span class="hint">${esc(r.intamplat.join(" · "))}</span>` : ""}${
       r.pestePrag ? ` ${stare(`pierdere peste ${PRAG_PROCENT} %`, "atentie")}` : ""}</td>
     <td class="n">${trebuie > 0 ? cantitate(trebuie, um) : "—"}</td>
-    <td class="n">${r.d && r.d.adus > 0 ? cantitate(r.d.adus, um) : "—"}</td>
-    <td>${stareRand}${r.inPlus ? `<br><button type="button" class="secundar" data-act="muta-in-plus" data-cheie="${esc(cheieBaza(r.articol))}"
-      data-cant="${r.inPlus}">Mută ${cantitate(r.inPlus, um)} în depozit</button>` : ""}</td>
+    <td class="n">${adus > 0 ? cantitate(adus, um) : "—"}</td>
+    <td><div class="stare-buton"><span>${stareRand}</span>${r.inPlus ? `<button type="button" class="secundar" data-act="muta-in-plus" data-cheie="${esc(cheieBaza(r.articol))}"
+      data-cant="${r.inPlus}">Mută ${cantitate(r.inPlus, um)} în depozit</button>` : ""}</div></td>
   </tr>`;
 }
 
@@ -137,8 +147,8 @@ function randLucrare(r: RandLucrare): string {
  * Fila Materiale a lucrării: același tabel ca Materiale › De cumpărat
  * (Material · Trebuie · Adus pe șantier · Stare), cu „Comandă ce lipsește”.
  * Ce are tot stă într-un rând („Încă 6 materiale, toate pe șantier”), care se
- * desface (`desfacut`). Comandat, venit, pus, rămas și pierderea se scriu sub
- * numele materialului, doar unde s-a întâmplat ceva: până pe 15 noiembrie 2026
+ * desface (`desfacut`). Pus, rămas și pierderea se scriu sub numele
+ * materialului, doar unde s-a întâmplat ceva: până pe 15 noiembrie 2026
  * erau opt coloane, pe TRANSAVIA cele mai multe pline de „—”. Jos, costul
  * față de ofertă, pierderea pe tot șantierul și consumul de mână.
  *
@@ -169,13 +179,12 @@ export function cardMaterial(x: MaterialeLucrare, opt: { comanda?: "primar" | "s
       ${opt.comanda ? `<div class="mat-actiuni"><button type="button" class="${opt.comanda}" data-act="comanda-lipsa">Comandă ce lipsește</button></div>` : ""}
     </div>
     ${tabel(["Material", "Trebuie", "Adus pe șantier", "Stare"], randuri, ["", "n", "n", ""])}
-    ${m.randuri.some((r) => r.inPlus > 0) ? `<p class="hint">„În plus” e materialul de pe șantier peste ce mai trebuie pentru
-      lucrarea neexecutată (după situațiile aprobate). Îl poți muta acum în depozitul central; altfel rămâne pe șantier până la
-      închidere.</p>` : ""}
+    ${m.randuri.some((r) => r.ramas < 0) ? `<p class="hint">„${LIPSESTE_INTRAREA}”: s-a pus pe șantier mai mult decât a venit. Trece
+      factura, avizul sau mutarea care lipsește.</p>` : ""}
+    ${m.randuri.some((r) => r.inPlus > 0) ? `<p class="hint">Ce e peste cât mai trebuie se poate muta acum în depozit; altfel rămâne pe
+      șantier până la închidere.</p>` : ""}
     ${nimicVenit ? `<p class="hint">Costul materialului se vede aici după ce vine primul material pe șantier.</p>` : `${suma("Costul materialului, până acum", m.cost)}
-    <p class="hint">Costul e ce a rămas pe șantier (pus, pierdut sau încă acolo), la prețul cu care a venit: prețul facturii
-      pentru ce s-a cumpărat pentru șantier, prețul mediu pentru ce a venit din depozit sau de pe alt șantier. „În ofertă” e
-      cât plătește clientul pe aceste materiale, cu manopera.</p>`}
+    <p class="hint">Tot materialul rămas pe șantier, la prețul cu care a venit. Suma din ofertă are și manopera.</p>`}
     ${c ? randPierdere(c) : ""}
     ${c ? formularConsumMana(c) : ""}
   </section>`;
@@ -233,19 +242,27 @@ export function restulPeSantier(
   const cuMinus = stoc.filter((r) => r.scriptic < 0);
   if (cuMinus.length) {
     atentie.push(`${cuMinus.length === 1 ? "Un material e" : `${cuMinus.length} materiale sunt`} în registru cu minus: `
-      + "s-a pus pe șantier mai mult decât a venit. Fără recepția sau transferul lipsă, materialul acela nu are preț și nu intră în cost. "
-      + "Trece întâi intrările lipsă, apoi închide.");
+      + "s-a pus pe șantier mai mult decât a venit. "
+      + "Trece întâi facturile sau mutările lipsă; altfel materialul acela nu intră în cost.");
   }
   return { stoc, locuri, atentie };
 }
 
 const numar = (v: string | undefined): number => (numarScris(String(v ?? "").trim()) ?? NaN);
 
+/**
+ * Ce scrie în caseta „Numărat” până o schimbă omul. Cu virgulă: `String(1.875)` dădea „1.875”, iar `numarScris` îl
+ * citește o mie opt sute șaptezeci și cinci (29 decembrie 2026).
+ */
+const numaratImplicit = (r: RestPeSantier): string => numarInCelula(Math.max(0, r.scriptic));
+
 /** Ce a scris omul în formular → inventarul de închidere (o destinație pe material). */
 export function randuriInchidere(stoc: readonly RestPeSantier[], scris: FormularInchidere["scris"]): RestNumarat[] {
   return stoc.map((r) => {
     const s = scris[r.cheie] ?? {};
-    const numarat = s.numarat === undefined || s.numarat.trim() === "" ? Math.max(0, r.scriptic) : numar(s.numarat);
+    // Caseta neatinsă înseamnă exact cât arată registrul, nu numărul rotunjit din ea.
+    const neatins = s.numarat === undefined || s.numarat.trim() === "" || s.numarat.trim() === numaratImplicit(r);
+    const numarat = neatins ? Math.max(0, r.scriptic) : numar(s.numarat);
     const unde = destinatieDin(s.unde ?? IMPLICIT);
     return {
       cheie: r.cheie, scriptic: r.scriptic, numarat,
@@ -292,9 +309,9 @@ export function formularInchidere(f: FormularInchidere): string {
   };
   const randuri = f.stoc.map((r) => {
     const s = f.scris[r.cheie] ?? {};
-    const numarat = s.numarat ?? String(Math.max(0, r.scriptic));
+    const numarat = s.numarat ?? numaratImplicit(r);
     return `<tr>
-      <td>${esc(numeArticol(r.articol))}${r.scriptic < 0 ? `<br>${stare("în registru cu minus", "atentie")}` : ""}</td>
+      <td>${esc(numeArticol(r.articol))}</td>
       <td class="n">${cantitate(r.scriptic, r.articol.um)}</td>
       <td class="n"><input name="numarat" data-cheie="${esc(r.cheie)}" type="text" inputmode="decimal" min="0" step="any"
         value="${esc(numarat)}" aria-label="Numărat, ${esc(numeArticol(r.articol))}" style="width:100%;max-width:9rem" /></td>
@@ -305,10 +322,8 @@ export function formularInchidere(f: FormularInchidere): string {
   return `<section class="imp-card" id="inchidere">
     <h2>Închide șantierul</h2>
     <form id="form-inchidere">
-      <p class="hint">La sfârșitul lucrării, șeful de lucrare numără ce a rămas pe șantier. Scrie aici cât a găsit și unde pleacă
-        fiecare material: înapoi în depozit, pe alt șantier, înapoi la furnizor, sau dacă s-a pierdut, lipsește nejustificat ori merge la
-        reciclat. Diferența față de registru se scrie singură, ca diferență la inventar. Șantierul se închide doar când pe el
-        nu mai rămâne nimic; închis, nu mai primește situații sau material.</p>
+      <p class="hint">Scrie cât s-a numărat pe șantier la sfârșit și unde pleacă fiecare material. Diferența față de registru se
+        trece singură. Un șantier închis nu mai primește situații sau material.</p>
       ${f.atentie.map((t) => `<p class="hint">${stare("De știut", "atentie")} ${esc(t)}</p>`).join("")}
       ${f.stoc.length
         ? tabel(["Material", "În registru", "Numărat", "Unde pleacă"], randuri, ["", "n", "n", ""])

@@ -25,6 +25,13 @@ export function numarScris(text: string): number | null {
 export const numarInCelula = (n: number | null): string =>
   n === null ? "" : n.toLocaleString("ro-RO", { useGrouping: false, maximumFractionDigits: 3 });
 
+/**
+ * Numărul deja știut, pus într-o casetă de formular: cu virgulă, cu toate zecimalele lui.
+ * Cu punct, „1.875” s-ar citi la salvare ca o mie opt sute șaptezeci și cinci.
+ */
+export const numarInCaseta = (n: number | string | null | undefined): string =>
+  n === null || n === undefined ? "" : typeof n === "number" ? String(n).replace(".", ",") : n;
+
 export interface CelulaNumar {
   /** Ce face ecranul cu ea: „cant”, „pret” … */
   ed: string;

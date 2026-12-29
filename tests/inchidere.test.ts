@@ -246,7 +246,6 @@ describe("cumpărat față de pus (N15, demo-ul din 16 noiembrie)", () => {
   it("pe card: „în plus” cu „Mută … în depozit”, iar materialul nu se strânge printre cele care au tot", () => {
     const plan = { ...planMic, situatii: [aprobata] };
     const html = cardMaterial(lucrareX(plan, materialeMici, miscari(80)));
-    expect(html).toContain("în plus 25 m²");
     expect(html).toContain('data-act="muta-in-plus"');
     expect(html).toContain("Mută 25 m² în depozit");
   });
@@ -443,8 +442,8 @@ describe("fila Materiale a lucrării (planul UX, Faza 4)", () => {
     const { vazute, strinse } = randuriLucrare(lucrareX(p, materialeMici, miscari));
     expect(strinse.map((r) => r.articol.cheie)).toEqual([vata!.cheie, tabla!.cheie, el13!.cheie]);
     expect(vazute.map((r) => r.articol.cheie)).toEqual([elastomer!.cheie, vata30!.cheie]);
-    // Elastomerul a venit în parte: „venit” scris sub nume; vata de 30 n-a venit deloc, nimic sub nume.
-    expect(vazute[0]!.intamplat).toEqual(["venit 50 ml", "pe șantier 50 ml"]);
+    // Elastomerul a venit în parte: scrie deja în „Adus”, deci nimic sub nume; vata de 30 n-a venit deloc.
+    expect(vazute[0]!.intamplat).toEqual([]);
     expect(vazute[1]!.intamplat).toEqual([]);
   });
 
@@ -459,8 +458,18 @@ describe("fila Materiale a lucrării (planul UX, Faza 4)", () => {
     const x = lucrareX(p, materialeMici, [intrare(strain, 3)]);
     const { vazute } = randuriLucrare(x);
     expect(vazute.at(-1)!.material).toBeUndefined();
-    expect(vazute.at(-1)!.intamplat).toEqual(["venit 3 ml", "pe șantier 3 ml"]);
+    expect(vazute.at(-1)!.intamplat).toEqual([]);
+    expect(vazute.at(-1)!.venit).toBe(3);
     expect(cardMaterial(x)).toContain("Nu e pe listă");
+    expect(cardMaterial(x)).toMatch(/<td[^>]*>3 ml<\/td>/);
+  });
+
+  it("pus fără intrare: „Lipsește intrarea”, iar cât lipsește se scrie doar când a venit ceva", () => {
+    const consum = (a: typeof vata, q: number): Miscare => ({ id: id(), data: ZI0, tip: "consum", articol: a!, cantitate: q, din: p.id });
+    const sub = (m: Miscare[]) => randuriLucrare(lucrareX(p, materialeMici, m)).vazute.find((r) => r.articol.cheie === vata!.cheie)!;
+    expect(sub([consum(vata, 5)])).toMatchObject({ cuMinus: true, intamplat: ["pus 5 m²"] });
+    expect(sub([intrare(vata, 2), consum(vata, 5)]).intamplat).toEqual(["pus 5 m², fără intrare pentru 3 m²"]);
+    expect(cardMaterial(lucrareX(p, materialeMici, [consum(vata, 5)]))).toContain("Lipsește intrarea");
   });
 
   it("cardul: patru coloane, rândul strâns se desface, butonul de comandă doar când e cerut", () => {
@@ -525,7 +534,7 @@ describe("marcajul (web/inchidere-vizual.ts, web/rapoarte-vizual.ts)", () => {
     // Doar vata a venit și s-a pus: pierderea pe șantier e a ei (50 puși pe 27,5 din situație).
     const cu = cardMaterial({ ...lucrareX(p, materialeMici, miscari), consum: consumSantier(p, [materialeMici[0]!], miscari) });
     expect(fara).not.toContain("Pierdere");
-    expect(fara).toContain("venit 55 m² · pus 50 m² · pe șantier 5 m²");
+    expect(fara).toContain("pus 50 m² · pe șantier 5 m²");
     expect(cu).toContain("pierdere +");
     expect(cu).toContain("pierdere peste 10 %");
     expect(cu.match(/<h2>/g)).toHaveLength(1);
@@ -543,6 +552,9 @@ describe("marcajul (web/inchidere-vizual.ts, web/rapoarte-vizual.ts)", () => {
     expect(randuriInchidere(stoc, { [a.cheie]: { numarat: "6,5", unde: "furnizor:Isoline" } })[0]!.destinatii)
       .toEqual([{ unde: { fel: "furnizor", furnizor: "Isoline" }, cantitate: 6.5 }]);
     expect(randuriInchidere(stoc, { [a.cheie]: { numarat: "0" } })[0]!.destinatii).toEqual([]);
+    // Caseta trimisă neatinsă, la 1,875: exact cât e în registru, nu 1.875 (o mie opt sute).
+    const trei = [{ ...stoc[0]!, scriptic: 1.875 }];
+    expect(randuriInchidere(trei, { [a.cheie]: { numarat: "1,875" } })[0]!.numarat).toBe(1.875);
     for (const d of DESTINATII) expect(destinatieDin(valoareDestinatie(d))).toEqual(d);
   });
 });

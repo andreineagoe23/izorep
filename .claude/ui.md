@@ -102,6 +102,17 @@ Ecran nou: creezi fișierul în `web/ecrane/`, îl adaugi în `ECRANE` din `main
 - **Setări › Liste de prețuri** (`web/ecrane/preturi.ts`, `web/liste-vizual.ts`): ciornele stau în modul și nu se pierd la
   redesenare. Nimeni nu ține o listă de prețuri în afara unei funcții: catalogul se poate schimba oricând.
 
+## Finisarea din 29 decembrie 2026
+
+- Tabelele (`tabel()`), cât nu sunt pe carduri: textul pe mijlocul rândului, butoanele lipite de marginea din dreapta
+  (`td.fix`, `.sit-pasi`, `.doc-actiuni` ca ultimă celulă). Rândul cu `<details open>` se aliniază sus.
+- `.file-firme` are `flex: 1 1 260px`, gândit pentru un rând. Pus direct în `.imp` (coloană) devine 260 px **înălțime**;
+  de asta există `.imp > .file-firme { flex: none }`. La fel pentru orice `flex-basis` mutat într-o coloană.
+- Antetul paginilor de detaliu: „← Înapoi” și propoziția pe același rând, în `.pagina-sus`.
+- Un număr pus de aplicație într-o casetă de formular trece prin `numarInCaseta` (`web/celula.ts`), nu prin `String(n)`:
+  „1.875” se citește 1875. În celulele de tabel rămâne `numarInCelula` (cel mult trei zecimale).
+- O listă mai lungă de trei sub un rând se pliază („Material pus: 30 de materiale”).
+
 ## Anularea (plan v2, Faza 9, 22 decembrie 2026)
 
 - Fila Situații: „Nu am trimis-o încă” pe situația trimisă, „Anulează aprobarea” pe ultima aprobată (albe, doar pe

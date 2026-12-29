@@ -35,6 +35,39 @@ Calculatorul: ce are și ce nu (Docker, fișierele clienților, cheia de model).
 
 ---
 
+## 29 decembrie 2026 · Andrei (neagoeandrei23) · `ui-curatenie`
+
+Calculatorul: Docker cu Postgres și SeaweedFS. Cerut: Beneficiari are spațiu imens între rânduri; parcurse toate filele
+după alte probleme de UX/UI.
+
+### Făcut
+
+- Beneficiari reparat; tabelele aliniate peste tot; texte și coloane inutile scoase. Lista hotărârilor: `.claude/stare.md`,
+  29 decembrie; regulile: `.claude/ui.md`, „Finisarea din 29 decembrie”.
+- Bug de date: casetele cu trei zecimale („1.875”) se citeau înapoi ca mii (Închidere, Comenzi, Situații, Import).
+
+### Verificat
+
+- `tsc`, 1211 teste, ambele build-uri; 31 de pagini la 390, 768, 1440 și 1920 px, fără derulare laterală și fără erori în
+  consolă, pe o copie locală a bazei din 27 decembrie (ștearsă după).
+
+### Neverificat
+
+- Citirea cu model (poze, facturi, cereri): cheia oprită la probă.
+- Bugul cu trei zecimale are teste pe funcții; n-a fost refăcut cap-coadă pe o comandă reală.
+
+### Pentru cine urmează
+
+1. Baza locală `izorep` n-are ultimele migrări: `npm run db:migrate`, altfel pică 69 de teste de server.
+2. Pe localhost, a șaptea filă deschisă rămâne pe schelet: fiecare ține o conexiune (`/api/evenimente`), iar browserul dă
+   șase pe HTTP/1. Pe Render e HTTP/2.
+
+### De hotărât de oameni
+
+- Beneficiarul „1. I OFFER REQUEST OFM P&C Sun Plaza izolatii”, cu un dosar „test” gol: pare rămas de la probă; neatins.
+
+---
+
 ## 27 decembrie 2026 · Andrei (neagoeandrei23) · `main`
 
 Calculatorul: Docker cu Postgres și SeaweedFS, cheia Render în `.env`. Cerut: auditul planului R2, apoi „fă toți pașii

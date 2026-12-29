@@ -242,13 +242,14 @@ main:has(.ver-tabel:not([hidden] *)) { max-width: none; }
   :root[data-meniu="pliat"] .eticheta-item {
     position: absolute; left: calc(100% + 10px); top: 50%; z-index: 40;
     transform: translateY(-50%); pointer-events: none;
-    opacity: 0; transition: opacity .12s ease;
+    opacity: 0;
     background: #262b33; color: #fff; border: 1px solid #4a525c;
     padding: 6px 11px; border-radius: 7px; font-size: 13.5px; font-weight: 400;
     box-shadow: 0 6px 20px rgba(4, 7, 11, .5);
   }
   :root[data-meniu="pliat"] .item:hover .eticheta-item,
-  :root[data-meniu="pliat"] .item:focus-visible .eticheta-item { opacity: 1; }
+  /* Tranziția doar la apariție: pe regula de bază, etichetele clipeau peste pagină când pliai bara. */
+  :root[data-meniu="pliat"] .item:focus-visible .eticheta-item { opacity: 1; transition: opacity .12s ease; }
 }
 
 @media (max-width: 860px) {
@@ -517,7 +518,7 @@ button.filtru[aria-pressed="true"] .hint, button.filtru.activ .hint { color: inh
 
 .pret { font-size: 36px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .pret small { font-size: 15px; font-weight: 400; color: var(--slab); margin-left: 6px; }
-.total { margin-top: 3px; color: var(--slab); font-size: 15px; }
+.total { margin: 3px 0 12px; color: var(--slab); font-size: 15px; }
 
 .drop {
   position: relative; border: 2px dashed var(--linie-tare); border-radius: 12px;
@@ -1186,7 +1187,7 @@ main details.imp-card[open] > summary { margin-bottom: 12px; }
 .ver-col-gros { width: 4.5rem; }
 .ver-col-prot { width: 8.75rem; }
 .ver-col-diam { width: 7.75rem; }
-.ver-col-piesa { width: 6.75rem; }
+.ver-col-piesa { width: 7.25rem; }
 .ver-col-um { width: 4.25rem; }
 .ver-col-n { width: 5.25rem; }
 .ver-col-stare { width: 8.75rem; }
@@ -1271,7 +1272,7 @@ p.ver-text:not(.cel-ed) { padding: 10px 0; }
 .ver-compact .ver-col-gros { width: 4.5rem; }
 .ver-compact .ver-col-prot { width: 7.5rem; }
 .ver-compact .ver-col-diam { width: 4.75rem; }
-.ver-compact .ver-col-piesa { width: 5rem; }
+.ver-compact .ver-col-piesa { width: 5.5rem; }
 .ver-compact .ver-col-um { width: 3rem; }
 .ver-compact .ver-col-n { width: 4.5rem; }
 .ver-compact .ver-col-stare { width: 7.5rem; }
@@ -1447,6 +1448,8 @@ button.fila { background: none; border: 0; border-radius: 0; font: inherit; font
    dedesubt, ca să nu pară două rânduri de file egale. Pe telefon butonul trece dedesubt, pe toată lățimea. */
 .lucrari-sus:has(.file-firme) { justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
 .file-firme { flex: 1 1 260px; }
+/* Direct în pagină (Beneficiari) coloana e verticală: cei 260 px ar deveni înălțime (29 decembrie 2026). */
+.imp > .file-firme { flex: none; }
 .file-firme > .fila { font-size: 18px; min-height: 52px; }
 /* Rândul „Urmează”: o propoziție și butonul pasului de acum. */
 .urmeaza { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
@@ -1608,3 +1611,59 @@ tr.doc-sters td { color: var(--slab); }
 tr.doc-sters .doc-nr { text-decoration: line-through; }
 /* Coloana butonului destul de lată pentru „Șterge factura”; refuzul de sub el se rupe pe rânduri. */
 td.doc-actiuni { min-width: 13rem; }
+.doc-nr { white-space: nowrap; }
+
+/* ---- finisarea din 29 decembrie 2026: aerul dintre rânduri și alinierea tabelelor */
+/* Pe lat, textul stă pe mijlocul rândului, lângă buton; butonul, lipit de marginea din dreapta.
+   Rândul cu o listă deschisă rămâne aliniat sus. Pragurile sunt cele de la care tabelul nu mai e pe carduri. */
+@container (min-width: 561px) {
+  table.stiva:not(.lat) td { vertical-align: middle; }
+  table.stiva:not(.lat) tr:has(details[open]) > td { vertical-align: top; }
+  table.stiva:not(.lat) :is(td.fix, td.sit-pasi, td.doc-actiuni):last-child:not(:first-child) { width: 1%; padding-right: 0; text-align: right; }
+  table.stiva:not(.lat) :is(td.n + td:not(.n), th.n + th:not(.n)) { padding-left: 16px; }
+}
+@container (min-width: 901px) {
+  table.stiva.lat td { vertical-align: middle; }
+  table.stiva.lat tr:has(details[open]) > td { vertical-align: top; }
+  table.stiva.lat :is(td.fix, td.sit-pasi, td.doc-actiuni):last-child:not(:first-child) { width: 1%; padding-right: 0; text-align: right; }
+  table.stiva.lat :is(td.n + td:not(.n), th.n + th:not(.n)) { padding-left: 16px; }
+  .sit-pasi .imp-formular-butoane, .doc-actiuni .imp-formular-butoane { justify-content: flex-end; }
+  td.sit-pasi { min-width: 21rem; }
+  td.doc-actiuni { min-width: 19rem; }
+}
+@container (min-width: 561px) {
+  .tabel-lucrari table.stiva :is(th, td):first-child { min-width: 14rem; }
+  table.stiva:not(.lat) :is(td, th).n:last-child { padding-right: 0; }
+}
+:is(.sit-pasi, .doc-actiuni) .secundar { display: inline-flex; align-items: center; white-space: nowrap; text-decoration: none; }
+/* Dosarele beneficiarului: data și butonul cad pe aceeași verticală în toate cardurile paginii. */
+@container (min-width: 561px) {
+  .tabel-dosar table { table-layout: fixed; }
+  .tabel-dosar th:nth-child(2) { width: 9rem; }
+  .tabel-dosar th:nth-child(3) { width: 9rem; }
+}
+/* „← Înapoi” și ce mai e de spus, pe un singur rând. */
+.pagina-sus { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.pagina-antet .pagina-sus .hint { margin: 0; }
+.titlu-ecran:has(+ #continut .pagina-sus) { margin-bottom: 8px; }
+/* Ce se întâmplă cu un material și butonul lui „Mută…”. */
+.stare-buton { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* Listele lungi, pliate sub rândul lor: „Material pus: 30 de materiale”, „Coloanele citite”. */
+main details.sit-material > summary { font-size: 14px; font-weight: 400; color: var(--slab); }
+.sit-material ul { margin: 0 0 8px; padding-left: 18px; font-size: 14px; line-height: 1.6; color: var(--slab); }
+main details.imp-coloane-rand > summary { font-size: 15px; font-weight: 400; color: var(--slab); }
+main details.imp-card:not([open]) { padding-top: 6px; padding-bottom: 6px; }
+/* Setări: primul card nu se lipește de file sau de propoziția de sub ele. */
+.ecran-pagina > .file + #continut, .setari-sub + #continut { margin-top: 16px; }
+.mat-antet + .tabelwrap, .mat-antet + .imp-campuri, .imp-card .imp-campuri + .tabelwrap, .imp-card form .hint + .tabelwrap { margin-top: 12px; }
+/* Caseta cu unitatea ei stă sub antetul aliniat la dreapta și nu se întinde pe toată coloana. */
+@container (min-width: 561px) {
+  table.stiva:not(.lat) td.n > .cel-cu-um { justify-content: flex-end; }
+  table.stiva:not(.lat) td.n > .cel-cu-um > input { flex: 0 1 9rem; }
+}
+/* Între telefon și ecran lat, cursul pe scurt: altfel „Ieși” se lipea de marginea ecranului. */
+@media (max-width: 860px) { .antet-curs-lung { display: none; } }
+/* Rândul citit din tabelul importului: totul pe mijloc, cu eticheta de stare și „⋯”. */
+.ver-tabel tr.ver-citit > td { vertical-align: middle; }
+.ver-citit .cel-meniu-loc { margin-top: 0; }
+#detaliu-valoare:empty { display: none; }

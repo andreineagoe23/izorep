@@ -7,7 +7,7 @@
  * Logica e în `src/lucrari/situatii.ts`, `src/lucrari/inchidere.ts` și
  * `src/stoc/`; datele prin `web/date.ts`.
  */
-import { esc, stare, suma, tabel } from "./tip.js";
+import { cate, esc, stare, suma, tabel } from "./tip.js";
 import {
   adaugaPozitiePeste, anuleazaAprobarea, aprobaSituatiaPe, citesteDepozit, citestePlanuri, idNou, inchideSantier, linkDocument, puneComanda, salveazaSituatie, schimbaSituatia,
   nuAmTrimisSituatia, scrieDepozit, stergeUltimaSituatie, trimiteSituatia,
@@ -25,7 +25,7 @@ import { MIME_PDF, pdfSituatie } from "../situatie-pdf.js";
 import { logoPentru } from "../logo.js";
 import { preiaSituatie } from "../predare.js";
 import { citesteInceputa, refaPePlan, tineSituatia, uitaSituatia } from "../situatie-local.js";
-import { pastreazaCursorul, numarScris } from "../celula.js";
+import { numarInCaseta, pastreazaCursorul, numarScris } from "../celula.js";
 import type { Potrivire } from "../../src/lucrari/potrivire.js";
 import { cifreInchidere, materialSantier, valideazaInchidere } from "../../src/lucrari/inchidere.js";
 import { cardInchis, cardMaterial, formularInchidere, randuriInchidere, restulPeSantier } from "../inchidere-vizual.js";
@@ -243,8 +243,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     const randuri = docs.map((d) => randDocument(p, d));
     return `<section class="imp-card" id="documente-santier"><h2 tabindex="-1">Facturile și avizele șantierului · ${docs.length}</h2>
       ${tabel(["Documentul", "Ce a adus", "Valoarea", ""], randuri, ["", "", "n", ""])}
-      ${docs.some((d) => d.activ) && !p.inchis ? `<p class="hint">„Șterge factura” scoate din stoc tot ce a intrat cu ea:
-        materialul apare din nou la „Lipsește”, iar factura se poate trece din nou. Rândul rămâne aici, tăiat.</p>` : ""}
+      ${docs.some((d) => d.activ) && !p.inchis ? `<p class="hint">„Șterge factura” scoate din stoc tot ce a intrat cu ea. O poți
+        trece din nou.</p>` : ""}
     </section>`;
   }
 
@@ -253,9 +253,9 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     const fel = d.document.tip === "aviz" ? "avizul" : "factura";
     const nr = [d.document.serie, d.document.numar].filter(Boolean).join(" ");
     const titlu = `${d.document.tip === "aviz" ? "Aviz" : "Factură"} ${nr}`;
-    const adus = d.intrari.map((m) => `${esc(numeArticol(m.articol))} ${cant(m.cantitate, umScurt(m.articol.um))}`).join("; ");
+    const adus = d.intrari.map((m) => `${esc(numeArticol(m.articol))}: ${cant(m.cantitate, umScurt(m.articol.um))}`).join("; ");
     const valoare = d.valoare ? (d.valoare.lei !== undefined ? suma(d.valoare.lei, "lei") : suma(d.valoare.eur, "€")) : "—";
-    const fisier = d.atasat ? `<a href="${esc(linkDocument(d.atasat.id))}" target="_blank" rel="noopener">Vezi ${fel}</a>` : "";
+    const fisier = d.atasat ? `<a class="secundar" href="${esc(linkDocument(d.atasat.id))}" target="_blank" rel="noopener">Vezi ${fel}</a>` : "";
     const starea = d.inlocuitDe ? `<br>${stare(`înlocuit de factura ${d.inlocuitDe}`, "neutru")}`
       : d.anulat ? `<br>${stare(`${d.document.tip === "aviz" ? "șters" : "ștearsă"} pe ${zi(d.anulat)}`, "neutru")}` : "";
     const sigur = stergeDoc === rand;
@@ -264,7 +264,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         sigur ? `Sigur ștergi ${esc(fel)} ${esc(nr)}? Marfa ${d.document.tip === "aviz" ? "lui" : "ei"} iese din stoc.` : `Șterge ${esc(fel)}`}</button>`;
     const eroareRand = eroareDoc?.rand === rand ? `<p class="alerta" role="alert" style="margin:8px 0 0">${esc(eroareDoc.text)}</p>` : "";
     return `<tr${d.activ ? "" : ` class="doc-sters"`}>
-      <td><b class="doc-nr">${esc(titlu)}</b> · ${esc(zi(d.document.data))}<br><span class="hint">${esc(d.furnizor)}${
+      <td><b class="doc-nr">${esc(titlu)}</b><br><span class="hint">${esc(d.furnizor)} · ${esc(zi(d.document.data))}${
         d.dinFactura ? "" : " · pe o comandă"}</span>${starea}</td>
       <td>${adus}</td>
       <td class="n">${valoare}</td>
@@ -344,15 +344,18 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
         ];
       if (ultima && !p.inchis) pasi.push(`<button type="button" class="legatura pericol" data-act="scoate-situatie">Șterge</button>`);
       const pus = st === "aprobata" ? consumSituatie(miscari, s.id) : [];
-      const material = pus.length === 0 ? "" : `<br><span class="hint">Material pus: ${pus.map((m) =>
-        `${esc(numeArticol(m.articol))} ${cant(m.cantitate, umScurt(m.articol.um))}`).join("; ")}</span>`;
+      const lista = pus.map((m) => `${esc(numeArticol(m.articol))}: ${cant(m.cantitate, umScurt(m.articol.um))}`);
+      // Peste trei materiale lista se deschide la cerere: pe Campus erau 30, un paragraf de 14 rânduri.
+      const material = pus.length === 0 ? "" : pus.length <= 3 ? `<br><span class="hint">Material pus: ${lista.join("; ")}</span>`
+        : `<details class="sit-material"><summary>Material pus: ${cate(pus.length, "materiale")}</summary><ul>${
+          lista.map((x) => `<li>${x}</li>`).join("")}</ul></details>`;
       return `<tr>
         <td><b>Situația ${s.nr}</b> · ${esc(zi(s.data))}${s.nota ? `<br><span class="hint">${esc(s.nota)}</span>` : ""}${
           s.locuri ? `<br><span class="hint">Unde: ${esc(locuriPeScurt(s))}</span>` : ""}${material}</td>
         <td>${starea}</td>
         <td class="n">${b(t.curent.total)}</td>
         <td class="n">${b(t.cumulat.total)}</td>
-        <td class="fix"><div class="imp-formular-butoane" style="margin:0">${pasi.join("")}</div></td>
+        <td class="sit-pasi"><div class="imp-formular-butoane" style="margin:0">${pasi.join("")}</div></td>
       </tr>`;
     });
     return `<section class="imp-card"><h2>Situații de lucrări</h2>
@@ -426,7 +429,7 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
           x.poz.peste ? ` ${stare("în plus față de ofertă")}` : ""}</td>
         <td class="n">${x.poz.peste ? cant(x.anterior, x.poz.um) : `${cant(x.anterior, x.poz.um)} din ${cant(x.poz.cantitate, x.poz.um)}`}</td>
         <td class="n"><input name="cant-${x.poz.nr}" type="text" inputmode="decimal" min="0" step="any"
-          value="${x.curent || ""}" aria-label="Executat acum, poziția ${x.poz.nr}" style="width:100%;max-width:9rem" />${
+          value="${numarInCaseta(x.curent || null)}" aria-label="Executat acum, poziția ${x.poz.nr}" style="width:100%;max-width:9rem" />${
           x.pesteOferta && !x.poz.peste ? `<br>${stare("peste ofertă", "atentie")}` : ""}${
           trimisa ? `<br><span class="hint">trimis: ${cant(trimisa.cantitati[x.poz.nr] ?? 0, x.poz.um)}</span>` : ""}${
           dinCarnet.has(x.poz.nr) && x.curent > 0 ? `<br>${stare("din poze")}` : ""}</td>
@@ -477,9 +480,8 @@ export function montezaSantier(root: HTMLElement, opt: OptiuniSantier): ControlS
     const explica = mod === "aproba"
       ? `Scrie cantitățile aprobate de client. Unde a tăiat, schimbă cifra; unde a aprobat tot, las-o așa. După „Aprobă”
         situația nu se mai schimbă, iar materialul pus se scade de pe șantier.`
-      : `Scrie cât s-a executat în perioada asta (din pozele și notițele de pe șantier). Aici sunt doar pozițiile care mai
-        au de executat. „Tot restul” pune la toate pozițiile goale ce a mai rămas din ofertă. Situația pleacă întâi fără
-        prețuri la client, spre aprobare. Sub fiecare cantitate scrii și unde s-a executat.`;
+      : `Scrie cât s-a executat în perioada asta. „Tot restul” pune la pozițiile goale ce a mai rămas din ofertă. Situația
+        pleacă întâi la aprobare, fără prețuri.`;
     const salveaza = mod === "aproba" ? "Aprobă" : mod === "modifica" ? "Salvează schimbările" : "Salvează";
     return `<form class="imp-card" id="situatie">
       <h2>${titlu}</h2>

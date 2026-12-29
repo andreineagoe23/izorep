@@ -92,8 +92,8 @@ describe("sistemele", () => {
     expect(numePlacaFoc("pirorock", 40)).toBe("Pirorock (Techrock) 40 mm");
     const a = articolDin({ sistem: "conlit_ei120", grosime_mm: 60, rand: null }, "Rockwool");
     expect(denumireComanda(a)).toBe("Conlit EI120 60 mm (Rockwool)");
-    expect(numeArticol(a)).toBe("Conlit EI120 60 mm · placă, m² · Rockwool");
-    expect(numeArticol(articolDin({ sistem: "pirorock", grosime_mm: 40, rand: null }))).toBe("Pirorock (Techrock) 40 mm · placă, m²");
+    expect(numeArticol(a)).toBe("Conlit EI120 60 mm · placă · Rockwool");
+    expect(numeArticol(articolDin({ sistem: "pirorock", grosime_mm: 40, rand: null }))).toBe("Pirorock (Techrock) 40 mm · placă");
   });
 
   it("placă pe m², fără kg, fără ambalaj implicit, 10 % pierdere, de la Banda Tech", () => {

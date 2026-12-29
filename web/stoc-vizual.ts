@@ -19,12 +19,12 @@ export const unitate = (um: UM): string => umScurt(um);
 
 export const cantitate = (n: number, um: UM): string => `${cifra(n)} ${unitate(um)}`;
 
-/** Cum se numește forma în care se cumpără, pentru om. */
-const NUME_FORMA: Record<Categorie, string> = { tub: "tub", saltea: "saltea, m²", placa: "placă, m²", tabla: "m²" };
+/** Cum se numește forma în care se cumpără, pentru om. Fără unitate: stă mereu lângă cantitate („placă, m² 44,8 m²”). */
+const NUME_FORMA: Record<Categorie, string> = { tub: "tub", saltea: "saltea", placa: "placă", tabla: "" };
 
 /**
- * „Vată minerală 50 mm · tub ø114", „Vată minerală 50 mm · saltea, m²",
- * „Elastomer 19 mm · placă, m²", „Tablă aluminiu 0,8 mm · m²". Cochilia de
+ * „Vată minerală 50 mm · tub ø114", „Vată minerală 50 mm · saltea",
+ * „Elastomer 19 mm · placă", „Tablă aluminiu 0,8 mm". Cochilia de
  * vată și tubul de elastomer au ø; saltelele, plăcile și tabla se cumpără pe
  * suprafață.
  */
@@ -35,13 +35,13 @@ export function numeArticol(a: {
   // Accesoriul (adeziv, banda, suruburi): denumirea din lista de produse a firmei.
   if (esteAccesoriu(a)) return denumireAccesoriu({ cheie: a.cheie ?? "", ...(a.denumire ? { denumire: a.denumire } : {}) });
   const forma = a.categorie ?? formaArticol(a);
-  // „Conlit EI60 60 mm · placă, m²”, „Pirorock (Techrock) 40 mm · placă, m²”: nu „vată minerală”.
+  // „Conlit EI60 60 mm · placă”, „Pirorock (Techrock) 40 mm · placă”: nu „vată minerală”.
   const foc = numePlacaFoc(a.sistem, a.grosime_mm);
-  if (foc) return `${foc} · ${NUME_FORMA[forma]}${a.marca ? ` · ${a.marca}` : ""}`;
+  if (foc) return [foc, NUME_FORMA[forma], a.marca].filter(Boolean).join(" · ");
   const material = MATERIAL[a.sistem as Sistem] ?? a.sistem;
   const grosime = a.grosime_mm !== null ? ` ${cifra(a.grosime_mm)} mm` : "";
   const cum = forma === "tub" && a.rand !== null ? `tub ø${a.rand}` : NUME_FORMA[forma];
-  return `${material}${grosime} · ${cum}${a.marca ? ` · ${a.marca}` : ""}`;
+  return [`${material}${grosime}`, cum, a.marca].filter(Boolean).join(" · ");
 }
 
 /**
